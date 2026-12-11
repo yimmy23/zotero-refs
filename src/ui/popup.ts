@@ -11,7 +11,12 @@ import type { TagElementProps } from "zotero-plugin-toolkit";
 import type { RefTag } from "../core/types";
 import { getNumPref, getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
-import { clearTimeout, getDoc, setTimeout } from "../utils/window";
+import {
+  captureLibrarySelection,
+  clearTimeout,
+  getDoc,
+  setTimeout,
+} from "../utils/window";
 
 /**
  * Floating reference-detail card shown next to a hovered reference.
@@ -71,13 +76,20 @@ export class PopupCard {
   private lastZoomStamp = -1;
   private ownerWindow?: Window;
   private returnFocus?: HTMLElement;
+  private readonly selectLibraryItem: ReturnType<
+    typeof captureLibrarySelection
+  >;
   private translationScope = "";
   private translationEntries = new WeakMap<HTMLElement, TranslationEntry>();
   private onResize = () => {
     if (this.container?.isConnected) this.place();
   };
 
-  constructor(private readonly doc: Document = getDoc()) {
+  constructor(
+    private readonly doc: Document = getDoc(),
+    anchor?: Element,
+  ) {
+    this.selectLibraryItem = captureLibrarySelection(doc, anchor);
     this.fadeMs = getNumPref("popupFadeMs", 100);
     this.removeTipAfterMillisecond = getNumPref("popupRemoveDelay", 500);
   }
@@ -586,13 +598,9 @@ export class PopupCard {
                 } else if (tag.itemID) {
                   const { itemID } = tag;
                   this.clear();
-                  const win = this.doc
-                    .defaultView as _ZoteroTypes.MainWindow | null;
-                  void Promise.resolve()
-                    .then(() => win?.ZoteroPane?.selectItem(itemID))
-                    .catch((error) =>
-                      ztoolkit.log("[popup] locate failed", error),
-                    );
+                  void this.selectLibraryItem(itemID).catch((error) =>
+                    ztoolkit.log("[popup] locate failed", error),
+                  );
                 } else {
                   this.copyText(String(tag.text));
                 }

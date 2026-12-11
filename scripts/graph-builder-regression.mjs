@@ -981,7 +981,6 @@ test("label geometry is measured once and captions stay inside resized canvas ed
           );
           continue;
         }
-        assert.equal(caption.style.visibility, "visible");
         assert.ok(x - m.width / 2 >= -width / 2 + 4);
         assert.ok(x + m.width / 2 <= width / 2 - 4);
         assert.ok(y - m.ascent >= -height / 2 + 4);
@@ -992,6 +991,28 @@ test("label geometry is measured once and captions stay inside resized canvas ed
       labels.every((label) => label.measurements === 1),
       "resizing must reuse text geometry",
     );
+  } finally {
+    view.destroy();
+  }
+});
+
+test("overlapping graph captions hide and return when their nodes separate", async () => {
+  const { view, dom } = await graphViewFixture();
+  try {
+    dom.flush();
+    const origin = view.data.nodes.find((node) => node.kind === "origin");
+    const related = view.data.nodes.find((node) => node.id === "WR");
+    const originLabel = view.labelEls.get(origin.id);
+    const relatedLabel = view.labelEls.get(related.id);
+    origin.x = origin.y = related.x = related.y = 0;
+    view.updatePositions();
+    assert.equal(originLabel.style.visibility, "visible");
+    assert.equal(relatedLabel.style.visibility, "hidden");
+
+    related.x = 125;
+    view.updatePositions();
+    assert.equal(relatedLabel.style.visibility, "visible");
+    assert.equal(relatedLabel.measurements, 1);
   } finally {
     view.destroy();
   }

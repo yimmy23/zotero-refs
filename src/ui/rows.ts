@@ -2,7 +2,11 @@ import { setListMessage } from "./controls";
 import { formatCitationText } from "./citationText";
 import { getNumPref, getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
-import { setTimeout, clearTimeout } from "../utils/window";
+import {
+  captureLibrarySelection,
+  setTimeout,
+  clearTimeout,
+} from "../utils/window";
 import {
   collapseText,
   cleanText,
@@ -180,10 +184,14 @@ export function showRefPopup(
   rect: PopupRect,
   position: "left" | "top center",
   idText?: string,
-  actions?: { onImport?: () => void; ownerDocument?: Document },
+  actions?: {
+    onImport?: () => void;
+    ownerDocument?: Document;
+    anchor?: Element;
+  },
 ): PopupCard {
   closePopup();
-  const popup = new PopupCard(actions?.ownerDocument);
+  const popup = new PopupCard(actions?.ownerDocument, actions?.anchor);
   popup.onInit(rect, position);
   currentPopup = popup;
 
@@ -422,13 +430,17 @@ function setActionState(action: HTMLElement, state: "+" | "↔" | "-" | "") {
 }
 
 /** ctrl+click: locate in library, else open in browser */
-async function locateReference(ref: RefItem, libraryID: number, doc: Document) {
-  const win = doc.defaultView as _ZoteroTypes.MainWindow | null;
+async function locateReference(
+  ref: RefItem,
+  libraryID: number,
+  row: HTMLElement,
+) {
+  const selectItem = captureLibrarySelection(row.ownerDocument, row);
   // Revalidate the binding in the current library; an item may have been
   // edited/deleted since the row or its cache was first populated.
   const local = await libraryIndex.match(ref, libraryID);
   if (local) {
-    await win?.ZoteroPane?.selectItem(local.id);
+    await selectItem(local.id);
     return;
   }
   let url =
@@ -708,7 +720,10 @@ export function renderRefRow(
   details.textContent = getString("row-details");
   details.title = getString("row-details-tip");
   details.setAttribute("aria-haspopup", "dialog");
-  row.append(details, action);
+  const actions = doc.createElement("div");
+  actions.className = "references-row-actions";
+  actions.append(details, action);
+  row.append(actions);
 
   const openDetails = () => {
     if (!row.isConnected) return;
@@ -722,7 +737,7 @@ export function renderRefRow(
       { x: rect.x - 5, y: rect.y, width: rect.width, height: rect.height },
       position,
       idText(),
-      { ownerDocument: doc },
+      { ownerDocument: doc, anchor: row },
     );
     popup.focusFrom(details);
   };
@@ -825,7 +840,7 @@ export function renderRefRow(
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) {
-      void locateReference(ref, ctx.hostItem.libraryID, doc).catch((error) =>
+      void locateReference(ref, ctx.hostItem.libraryID, row).catch((error) =>
         ztoolkit.log("[rows] locate failed", error),
       );
       return;
@@ -842,19 +857,14 @@ export function renderRefRow(
     e.stopPropagation();
   });
   row.addEventListener("mouseup", (event: MouseEvent) => {
-    if (
-      event.button !== 0 ||
-      editing ||
-      (event.target as HTMLElement) === action ||
-      details.contains(event.target as Node)
-    )
+    if (event.button !== 0 || editing || actions.contains(event.target as Node))
       return;
     event.preventDefault();
     event.stopPropagation();
     if (event.ctrlKey || event.metaKey) {
       clearTimeout(editTimer);
       editTimer = undefined;
-      void locateReference(ref, ctx.hostItem.libraryID, doc).catch((error) =>
+      void locateReference(ref, ctx.hostItem.libraryID, row).catch((error) =>
         ztoolkit.log("[rows] locate failed", error),
       );
       return;
@@ -914,7 +924,7 @@ export function renderRefRow(
         },
         position,
         idText(),
-        { ownerDocument: doc },
+        { ownerDocument: doc, anchor: row },
       );
       if (!row.classList.contains("active")) {
         popup.container.style.display = "none";

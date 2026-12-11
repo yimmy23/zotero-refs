@@ -279,6 +279,9 @@ function fixture(options = {}) {
     );
     return module.exports;
   };
+  windowTools.captureLibrarySelection = load(
+    "src/utils/window.ts",
+  ).captureLibrarySelection;
   const text = load("src/core/text.ts"),
     types = load("src/core/types.ts");
   const storage = load("src/core/storage.ts", {
@@ -1970,7 +1973,7 @@ test("graph navigation revalidates cached bindings in the current library and re
     const pending = graph.nodeClicked(
       node,
       2,
-      { defaultView: win },
+      { ownerDocument: { defaultView: win }, closest: () => null },
       () => current,
     );
     if (scenario === "detached") current = false;

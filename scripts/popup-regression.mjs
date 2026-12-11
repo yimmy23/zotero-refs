@@ -103,6 +103,8 @@ function environment() {
     "./types": types,
   });
   const windowTools = {
+    captureLibrarySelection: load("src/utils/window.ts")
+      .captureLibrarySelection,
     setTimeout: (callback) => {
       globalThis.queueMicrotask(callback);
       return 1;
@@ -564,12 +566,37 @@ test("locating a row revalidates a stale binding before selecting an item", asyn
   const owner = {
     defaultView: { ZoteroPane: { selectItem: (id) => env.selected.push(id) } },
   };
-  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, owner);
+  const row = { ownerDocument: owner, closest: () => null };
+  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, row);
   assert.deepEqual(env.selected, []);
   assert.deepEqual(env.launched, ["https://doi.org/10.5555%2Fsynthetic"]);
   env.libraryIndex.match = async () => ({ id: 99 });
-  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, owner);
+  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, row);
   assert.deepEqual(env.selected, [99]);
+});
+
+test("an asynchronous locate action retains its originating library tab", async () => {
+  const env = environment();
+  const { locateReference } = env.rows("\nexport { locateReference };\n");
+  const sourceView = { isConnected: true };
+  const otherView = { isConnected: true };
+  const pane = {
+    libraryView: sourceView,
+    selectItem: (id, options) => env.selected.push([id, options?.libraryView]),
+  };
+  const row = {
+    ownerDocument: { defaultView: { ZoteroPane: pane } },
+    closest: () => sourceView,
+  };
+  env.libraryIndex.match = async () => {
+    pane.libraryView = otherView;
+    return { id: 99 };
+  };
+  await locateReference(makeRef(), 1, row);
+  assert.deepEqual(env.selected, [[99, sourceView]]);
+  sourceView.isConnected = false;
+  await locateReference(makeRef(), 1, row);
+  assert.deepEqual(env.selected, [[99, sourceView]]);
 });
 
 test("validated library metadata retains full authors and does not fabricate January", () => {

@@ -342,6 +342,25 @@ test("collapsed native panels are scoped to the direct body and retain expanded 
   }
 });
 
+test("Zotero 11 uses one native search clear control and older hosts get the fallback", async () => {
+  const env = environment();
+  const doc = document();
+  const createSearch = env.shared["./controls"].createSearch;
+  env.globals.Zotero.platformMajorVersion = 140;
+  const older = append(doc.root, "div");
+  const input = createSearch(older, "Filter papers");
+  const button = older.querySelector(".references-search-clear");
+  assert.equal(button.hidden, true);
+  input.value = "paper";
+  await input.emit("input");
+  assert.equal(button.hidden, false);
+
+  env.globals.Zotero.platformMajorVersion = 153;
+  const current = append(doc.root, "div");
+  assert.equal(createSearch(current, "Filter papers").type, "search");
+  assert.equal(current.querySelector(".references-search-clear"), null);
+});
+
 function rowsModule(
   env,
   match = async () => undefined,
@@ -1060,6 +1079,9 @@ test("details opens from keyboard activation without hover or citation copying",
     height: 40,
   });
   const trigger = row.querySelector(".references-row-details");
+  const actions = row.querySelector(".references-row-actions");
+  const action = row.querySelector(".references-row-action");
+  assert.deepEqual(actions.children, [trigger, action]);
   assert.equal(trigger.localName, "button");
   assert.equal(trigger.getAttribute("aria-haspopup"), "dialog");
   assert.equal(opened, 0);
@@ -1069,6 +1091,7 @@ test("details opens from keyboard activation without hover or citation copying",
   assert.equal(focused, trigger);
   assert.equal(doc.activeElement, rows.getCurrentPopup().container);
   await row.emit("mouseup", { target: trigger, button: 0 });
+  await row.emit("mouseup", { target: action, button: 0 });
   assert.deepEqual(env.copied, [], "the details action must not copy the row");
   await row
     .querySelector(".references-row-label")

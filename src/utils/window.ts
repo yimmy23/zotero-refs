@@ -9,6 +9,26 @@ function getDoc(): Document {
   return getWin().document;
 }
 
+type LibraryPane = _ZoteroTypes.MainWindow["ZoteroPane"] & {
+  libraryView?: Element;
+  selectItem(id: number, options: { libraryView: Element }): Promise<boolean>;
+};
+
+/** Preserve the source tab if a Zotero 11 action finishes after a tab switch. */
+export function captureLibrarySelection(
+  doc: Document | null,
+  anchor?: Element,
+) {
+  const win = doc?.defaultView as _ZoteroTypes.MainWindow | null;
+  const pane = win?.ZoteroPane as LibraryPane | undefined;
+  const view = anchor?.closest("library-view") ?? pane?.libraryView;
+  return async (id: number) => {
+    if (!pane || win?.closed || (view && !view.isConnected)) return;
+    if (view) return pane.selectItem(id, { libraryView: view });
+    return pane.selectItem(id);
+  };
+}
+
 /*
  * The plugin sandbox has no timers of its own. Gecko's timer module keeps
  * shared requests and delayed work alive when an individual window closes.

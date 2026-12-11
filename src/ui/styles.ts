@@ -38,6 +38,7 @@ export function registerStyles(win: Window) {
       flex-direction: column;
       width: 100%;
       --refs-font-secondary: calc(var(--zotero-font-size, 13px) * .923);
+      --refs-row-button-size: max(26px, calc(var(--zotero-font-size, 13px) * 1.8));
     }
     .references-panel { box-sizing: border-box; min-width: 0; padding: 8px 10px 12px 12px; gap: 8px; }
     /* Native collapsible sections keep their body in the layout while closed.
@@ -180,7 +181,7 @@ export function registerStyles(win: Window) {
       row-gap: 3px;
     }
     .references-related-reason {
-      grid-column: 2 / 4;
+      grid-column: 2 / -1;
       font-size: .85em;
       color: var(--fill-secondary);
       line-height: 1.45;
@@ -209,31 +210,42 @@ export function registerStyles(win: Window) {
       color: #fff;
       background-color: #c8102e;
     }
-    /* + / − affordance: quiet grey glyph, coloured only on hover (native
-       rows reveal actions on hover; a permanent red minus reads as delete) */
-    .references-row-details {
+    /* One action group keeps the related row's icon, title and controls in
+       the same three columns as its source note. */
+    .references-row-actions {
+      display: flex;
       flex: 0 0 auto;
-      align-self: flex-start;
-      font-size: var(--refs-font-secondary);
-      padding: 2px 5px;
+      align-items: center;
+      gap: 4px;
+    }
+    .references-row-actions > button {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      min-inline-size: var(--refs-row-button-size);
+      min-block-size: var(--refs-row-button-size);
+      margin: 0;
+      line-height: 1.2;
       color: var(--fill-secondary);
     }
+    .references-row-details {
+      font-size: var(--refs-font-secondary);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
     .references-row-action {
-      flex: 0 0 26px;
-      width: 26px;
-      min-height: 26px;
+      inline-size: var(--refs-row-button-size);
       border: 1px solid var(--fill-quinary);
       background-color: transparent;
       padding: 0;
       font-family: inherit;
-      text-align: center;
       font-weight: 600;
       font-size: 1.05em;
-      line-height: 1.3;
       cursor: pointer;
       user-select: none;
-      border-radius: 4px;
-      color: var(--fill-tertiary);
+      border-radius: 6px;
     }
     .references-row:hover .references-row-action.is-plus { color: var(--refs-accent-strong); }
     .references-row:hover .references-row-action.is-minus { color: var(--fill-secondary); }
@@ -275,7 +287,7 @@ export function registerStyles(win: Window) {
       border-radius: 50%;
       display: inline-block;
     }
-    .references-graph-legend-hint { color: var(--fill-tertiary); white-space: nowrap; }
+    .references-graph-legend-hint { color: var(--fill-tertiary); min-width: 0; overflow-wrap: anywhere; }
     .references-graph-container {
       box-sizing: border-box;
       width: 100%;

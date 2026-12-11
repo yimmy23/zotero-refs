@@ -9,22 +9,11 @@ export function createSearch(body: HTMLElement, placeholder: string) {
   input.type = "search";
   input.placeholder = placeholder;
   input.setAttribute("aria-label", placeholder);
-  const clear = doc.createElement("button");
-  clear.type = "button";
-  clear.className = "references-search-clear";
-  clear.textContent = "×";
-  clear.title = getString("panel-clear-search");
-  clear.setAttribute("aria-label", clear.title);
-  clear.hidden = true;
-  input.addEventListener("input", () => {
-    clear.hidden = !input.value;
-  });
   const reset = () => {
     input.value = "";
     input.dispatchEvent(new doc.defaultView!.Event("input", { bubbles: true }));
     input.focus();
   };
-  clear.addEventListener("click", reset);
   input.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.key === "Escape" && input.value) {
       event.preventDefault();
@@ -34,7 +23,22 @@ export function createSearch(body: HTMLElement, placeholder: string) {
   const count = doc.createElement("span");
   count.className = "references-filter-count";
   count.setAttribute("aria-live", "polite");
-  box.append(input, count, clear);
+  box.append(input, count);
+  // Gecko 153+ gives chrome search inputs their own clear button.
+  if (!(Zotero.platformMajorVersion >= 153)) {
+    const clear = doc.createElement("button");
+    clear.type = "button";
+    clear.className = "references-search-clear";
+    clear.textContent = "×";
+    clear.title = getString("panel-clear-search");
+    clear.setAttribute("aria-label", clear.title);
+    clear.hidden = true;
+    input.addEventListener("input", () => {
+      clear.hidden = !input.value;
+    });
+    clear.addEventListener("click", reset);
+    box.append(clear);
+  }
   body.append(box);
   return input;
 }

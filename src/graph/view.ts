@@ -666,6 +666,12 @@ export class GraphView {
       el.setAttribute("x2", String((t.x ?? 0) - (dx * end) / length));
       el.setAttribute("y2", String((t.y ?? 0) - (dy * end) / length));
     }
+    const captions: Array<{
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }> = [];
     for (const node of this.data?.nodes || []) {
       const c = this.nodeEls.get(node.id);
       if (c) {
@@ -675,19 +681,8 @@ export class GraphView {
       const t = this.labelEls.get(node.id);
       if (t) {
         const metrics = this.labelMetrics.get(node.id);
-        // A caption wider than a very narrow pane cannot fit at any x.
-        // Keep the font intact and restore it as soon as space is available;
-        // the node remains interactive and exposes its complete title.
-        t.style.visibility =
-          metrics &&
-          (metrics.width > this.width - LABEL_PADDING * 2 ||
-            metrics.ascent + metrics.descent > this.height - LABEL_PADDING * 2)
-            ? "hidden"
-            : "visible";
-        const boundX = Math.max(
-          0,
-          this.width / 2 - LABEL_PADDING - (metrics?.width || 0) / 2,
-        );
+        const width = metrics?.width ?? 0;
+        const boundX = Math.max(0, this.width / 2 - LABEL_PADDING - width / 2);
         const x = Math.max(-boundX, Math.min(boundX, node.x ?? 0));
         const ascent = metrics?.ascent ?? 10.5;
         const descent = metrics?.descent ?? 3;
@@ -700,6 +695,28 @@ export class GraphView {
         );
         t.setAttribute("x", String(x));
         t.setAttribute("y", String(y));
+        // Keep the earlier captions, including the origin, readable. Omitted
+        // captions can reappear as nodes separate, without another DOM measurement.
+        const box = {
+          left: x - width / 2 - 2,
+          right: x + width / 2 + 2,
+          top: y - ascent - 2,
+          bottom: y + descent + 2,
+        };
+        const fits =
+          width <= this.width - LABEL_PADDING * 2 &&
+          ascent + descent <= this.height - LABEL_PADDING * 2;
+        const visible =
+          fits &&
+          !captions.some(
+            (other) =>
+              box.left < other.right &&
+              box.right > other.left &&
+              box.top < other.bottom &&
+              box.bottom > other.top,
+          );
+        t.style.visibility = visible ? "visible" : "hidden";
+        if (visible) captions.push(box);
       }
     }
   }
