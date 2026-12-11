@@ -63,7 +63,6 @@ function windowDouble() {
 }
 function readerFixture() {
   let clock = 0;
-  let delayHook;
   const win = windowDouble();
   const primaryCalls = [],
     secondaryCalls = [],
@@ -88,23 +87,37 @@ function readerFixture() {
   };
   const secondary = {
     _iframeWindow: {},
+    initializedPromise: Promise.resolve(),
     navigate: (location) => secondaryCalls.push(location),
   };
   const internal = { _primaryView: view, _secondaryView: secondary };
-  const reader = { _internalReader: internal };
+  const reader = { _internalReader: internal, _iframeWindow: {} };
   const prefs = { clickLink: true, clickLinkCmd: "splitHorizontally" };
   const { ReaderLinks } = compile(
     "src/pdf/readerLinks.ts",
-    { "../utils/prefs": { getPref: (key) => prefs[key] } },
+    {
+      "../utils/prefs": { getPref: (key) => prefs[key] },
+      "../utils/window": {
+        setTimeout: globalThis.setTimeout,
+        clearTimeout: globalThis.clearTimeout,
+      },
+    },
     {
       ztoolkit: { log() {} },
+      Components: {
+        utils: {
+          cloneInto(location, realm) {
+            assert.equal(realm, reader._iframeWindow);
+            return globalThis.structuredClone(location);
+          },
+        },
+      },
       Date: { now: () => clock },
       Zotero: {
         Reader: { _readers: [reader] },
         Promise: {
           delay: async (ms) => {
             clock += ms;
-            await delayHook?.(ms);
           },
         },
       },
@@ -126,9 +139,6 @@ function readerFixture() {
     primaryReceivers,
     secondaryCalls,
     nativePopup,
-    setDelay: (fn) => {
-      delayHook = fn;
-    },
     advanceClock: (ms) => {
       clock += ms;
     },
@@ -452,8 +462,7 @@ for (const overlap of ["creation", "settling"]) {
         if (overlap === "creation") await gate.promise;
         f.internal._secondaryView = f.secondary;
       };
-      if (overlap === "settling")
-        f.setDelay((ms) => (ms === 300 ? gate.promise : undefined));
+      if (overlap === "settling") f.secondary.initializedPromise = gate.promise;
       f.links.attach(f.reader);
       await settle();
       splitGesture(f, 1);
@@ -475,6 +484,23 @@ for (const overlap of ["creation", "settling"]) {
     },
   );
 }
+await check(
+  "native PDF initialization precedes an Alt jump in an existing split",
+  async () => {
+    const f = readerFixture(),
+      gate = deferred();
+    f.secondary.initializedPromise = gate.promise;
+    f.links.attach(f.reader);
+    await settle();
+    splitGesture(f, 3);
+    await settle();
+    assert.equal(f.secondaryCalls.length, 0);
+    gate.resolve(true);
+    await settle();
+    assert.equal(f.secondaryCalls[0].position.pageIndex, 3);
+    assert.equal(f.primaryCalls.length, 0);
+  },
+);
 await check(
   "failed shared split only falls back for the latest gesture",
   async () => {
@@ -548,6 +574,8 @@ await check(
     f.links.attach(f.reader);
     await settle();
     splitGesture(f, 1);
+    await settle();
+    assert.equal(f.secondaryCalls.length, 1);
     splitGesture(f, 2);
     await settle();
     gate.resolve();

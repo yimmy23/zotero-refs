@@ -11,7 +11,7 @@ import type { TagElementProps } from "zotero-plugin-toolkit";
 import type { RefTag } from "../core/types";
 import { getNumPref, getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
-import { clearTimeout, getDoc, getWin, setTimeout } from "../utils/window";
+import { clearTimeout, getDoc, setTimeout } from "../utils/window";
 
 /**
  * Floating reference-detail card shown next to a hovered reference.
@@ -77,7 +77,7 @@ export class PopupCard {
     if (this.container?.isConnected) this.place();
   };
 
-  constructor() {
+  constructor(private readonly doc: Document = getDoc()) {
     this.fadeMs = getNumPref("popupFadeMs", 100);
     this.removeTipAfterMillisecond = getNumPref("popupRemoveDelay", 500);
   }
@@ -125,7 +125,8 @@ export class PopupCard {
   private resolveColors(): { background: string; color: string } {
     const custom = (getPref("popupBackgroundColor") || "").trim();
     const dark =
-      getWin().matchMedia("(prefers-color-scheme: dark)")?.matches ?? false;
+      this.doc.defaultView?.matchMedia("(prefers-color-scheme: dark)")
+        ?.matches ?? false;
     if (!custom) {
       return {
         background: "var(--material-background, Canvas)",
@@ -146,13 +147,14 @@ export class PopupCard {
   private resolveTitleColor(): string {
     const pref = String(getPref("popupTitleColor") || "").trim();
     const dark =
-      getWin().matchMedia("(prefers-color-scheme: dark)")?.matches ?? false;
+      this.doc.defaultView?.matchMedia("(prefers-color-scheme: dark)")
+        ?.matches ?? false;
     if (dark && (!pref || pref.toLowerCase() === "#2270d9")) return "#7fb0ff";
     return pref;
   }
 
   private buildContainer() {
-    const doc = getDoc();
+    const doc = this.doc;
     this.ownerWindow = doc.defaultView || undefined;
     const { background, color } = this.resolveColors();
     this.container = ztoolkit.UI.createElement(doc, "div", {
@@ -582,11 +584,15 @@ export class PopupCard {
                   // remote metadata may carry arbitrary schemes — http(s) only
                   if (isHttpUrl(tag.url)) Zotero.launchURL(tag.url);
                 } else if (tag.itemID) {
+                  const { itemID } = tag;
                   this.clear();
-                  Zotero.ProgressWindowSet.closeAll();
-                  const win = getWin();
-                  win.Zotero_Tabs.select("zotero-pane");
-                  win.ZoteroPane.selectItem(tag.itemID);
+                  const win = this.doc
+                    .defaultView as _ZoteroTypes.MainWindow | null;
+                  void Promise.resolve()
+                    .then(() => win?.ZoteroPane?.selectItem(itemID))
+                    .catch((error) =>
+                      ztoolkit.log("[popup] locate failed", error),
+                    );
                 } else {
                   this.copyText(String(tag.text));
                 }

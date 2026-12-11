@@ -274,6 +274,9 @@ function mergeSameLine(items: PDFItem[]): PDFLine[] {
  * "12 Author". 0 when absent. Rejects "10.1016/…" (digit after the dot),
  * years ("2019 …", four digits) and page numbers glued to text.
  */
+const REFERENCE_NUMBER_PREFIX =
+  /^(?:[[(]\d{1,3}[\])](?:\s*[.．])?\s*|\d{1,3}(?:\s*[.)．）]\s*|\s+))/;
+
 function numAtStart(text: string): number {
   // JAMA sets the number in bold as its own text run: "1 . Sung H" — allow
   // whitespace between the number and its punctuation; Chinese PDFs use
@@ -303,19 +306,25 @@ function compactLeadingDigits(t: string): string {
       .replace(/[０-９]/g, (digit) =>
         String(digit.charCodeAt(0) - "０".charCodeAt(0)),
       );
-  return t
-    .replace(
-      /^([[(［（])\s*([0-9０-９](?:\s*[0-9０-９]){0,2})\s*([\])］）])/,
-      (prefix, open, value, close) => {
-        const square = open === "[" || open === "［";
-        if (square ? !/[\]］]/.test(close) : !/[)）]/.test(close))
-          return prefix;
-        return `${square ? "[" : "("}${digits(value)}${square ? "]" : ")"}`;
-      },
-    )
-    .replace(/^([0-9０-９](?:\s*[0-9０-９]){0,2})(?=\s*[.)．）])/, (_, value) =>
-      digits(value),
-    );
+  return (
+    t
+      // An unmapped superscript glyph can leave a control code after an AIP
+      // reference number. Keep the recovery confined to the numbered prefix.
+      .replace(/^(\d{1,3}\s+)\p{Cc}+\s*(?=\p{L})/u, "$1")
+      .replace(
+        /^([[(［（])\s*([0-9０-９](?:\s*[0-9０-９]){0,2})\s*([\])］）])/,
+        (prefix, open, value, close) => {
+          const square = open === "[" || open === "［";
+          if (square ? !/[\]］]/.test(close) : !/[)）]/.test(close))
+            return prefix;
+          return `${square ? "[" : "("}${digits(value)}${square ? "]" : ")"}`;
+        },
+      )
+      .replace(
+        /^([0-9０-９](?:\s*[0-9０-９]){0,2})(?=\s*[.)．）])/,
+        (_, value) => digits(value),
+      )
+  );
 }
 
 /**
@@ -3142,11 +3151,29 @@ async function getRefLines(
       const dated = probe.filter((entry) =>
         /\b(1[89]|20)\d{2}\b/.test(entry.text),
       ).length;
-      const supported = probe.filter((entry) =>
-        hasCitationEvidence(entry.text),
-      ).length;
+      const supported = probe.filter(({ text }) => {
+        if (hasCitationEvidence(text)) return true;
+        // AIP and other physical-science journals put the year after the
+        // volume and comma-separated pages. In older AIP text layers %
+        // can encode the range dash. A recognized author and venue still
+        // have to corroborate this publication suffix.
+        if (
+          !/\b\d{1,4}\s*(?:\(\d{1,3}\)\s*)?,\s*[A-Za-z]?\d{1,7}(?:\s*[-–‒%]\s*\d{1,7})?\s*\(\s*(?:18|19|20)\d{2}\s*\)\s*\.?\s*$/.test(
+            text,
+          )
+        )
+          return false;
+        const citation = numAtStart(text)
+          ? compactLeadingDigits(text.trim()).replace(
+              REFERENCE_NUMBER_PREFIX,
+              "",
+            )
+          : text;
+        const parsed = refTextToInfo(citation);
+        return parsed.authors.length > 0 && !!parsed.primaryVenue;
+      }).length;
       if (
-        !probe.length ||
+        probe.length < 3 ||
         dated / probe.length < 0.5 ||
         supported / probe.length < 0.5
       ) {
@@ -3275,10 +3302,7 @@ async function parsePDFReferencesImpl(
       const text = (
         numAtStart(raw) > 0 ||
         (sequentialNumbers && yearFirstNumber(raw) === i + 1)
-          ? raw.replace(
-              /^(?:[[(]\d{1,3}[\])](?:\s*[.．])?\s*|\d{1,3}(?:\s*[.)．）]\s*|\s+))/,
-              "",
-            )
+          ? raw.replace(REFERENCE_NUMBER_PREFIX, "")
           : raw
       ).trim();
       const item: RefItem = {

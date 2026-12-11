@@ -2,7 +2,7 @@ import { actionButton } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
 import { getNumPref, getPref } from "../utils/prefs";
-import { clearTimeout, getWin, setTimeout } from "../utils/window";
+import { clearTimeout, setTimeout } from "../utils/window";
 import { itemStateKey } from "../core/storage";
 import type { GraphData, GraphNode, Identifiers, RefItem } from "../core/types";
 import { buildGraph } from "../graph/build";
@@ -66,17 +66,17 @@ function graphVisible(body: HTMLElement): boolean {
 async function nodeClicked(
   node: GraphNode,
   libraryID: number,
+  doc: Document | null,
   current: () => boolean,
 ) {
   if (!current()) return;
   try {
-    const win = getWin();
+    const win = doc?.defaultView as _ZoteroTypes.MainWindow | null;
     // A cached binding can now describe another work, or a deleted item.
     // Resolve the reference again in the graph's own library before selecting.
     const local = await libraryIndex.match(node.ref, libraryID);
     if (!local || !current()) return;
-    win.Zotero_Tabs.select("zotero-pane");
-    win.ZoteroPane.selectItem(local.id);
+    await win?.ZoteroPane?.selectItem(local.id);
   } catch (error) {
     ztoolkit.log("[graph] locate failed", error);
   }
@@ -191,8 +191,8 @@ function showNodeMenu(
     requests.get(body) === generation &&
     itemStateKey(item) === stateKey &&
     addon.data.alive;
-  const win = getWin();
-  const doc = win.document;
+  const doc = body.ownerDocument;
+  if (!doc) return;
   const id = `${config.addonRef}-graph-node-menu`;
   let popup = doc.getElementById(id) as any;
   if (!popup) {
@@ -221,7 +221,7 @@ function showNodeMenu(
   if (ref.libItemID) {
     add(
       getString("graph-menu-locate"),
-      () => void nodeClicked(node, item.libraryID, current),
+      () => void nodeClicked(node, item.libraryID, doc, current),
     );
   } else {
     add(
@@ -337,6 +337,7 @@ function makeHoverHandler(
         if (!current()) return;
         const view = views.get(body);
         ownedPopup = showRefPopup(node.ref, rect, "left", undefined, {
+          ownerDocument: body.ownerDocument ?? undefined,
           onImport: () => {
             if (current()) void importNode(item, node, view);
           },
@@ -429,7 +430,8 @@ async function renderGraph(
     }
     if (!view) {
       view = new GraphView(container, {
-        onSelect: (node) => void nodeClicked(node, item.libraryID, current),
+        onSelect: (node) =>
+          void nodeClicked(node, item.libraryID, body.ownerDocument, current),
         onOpen: nodeOpened,
         onHover: makeHoverHandler(body, item),
         onContext: (node, sx, sy) =>

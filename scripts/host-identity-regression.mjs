@@ -616,6 +616,42 @@ function referencesPanel(env, section) {
   };
 }
 
+test("old DOI-bearing front matter is ignored and missing Crossref authors can be recovered from PDF", async () => {
+  const api = [
+    { ...reference("A structured reference"), source: "crossref", authors: [] },
+  ];
+  for (const withFrontMatter of [false, true]) {
+    const item = host();
+    const frontMatter = withFrontMatter
+      ? [
+          {
+            ...pdfReferences(1)[0],
+            authors: [],
+            identifiers: { DOI: item.getField("DOI") },
+          },
+        ]
+      : [];
+    const { store } = repairFixture({
+      API: api,
+      FUSED: [...frontMatter, ...api],
+      ...(withFrontMatter ? { PDF: frontMatter } : {}),
+    });
+    assert.equal(await store.needsPDFRefresh(item), true);
+    assert.equal(await store.get(item, "FUSED"), undefined);
+    assert.equal((await store.get(item, "API")).length, 1);
+    const fixed = pdfReferences(3);
+    assert.equal(
+      await store.commitPDFRepair(item, fixed, fixed, {
+        pdf: true,
+        fused: true,
+      }),
+      true,
+    );
+    assert.equal(await store.needsPDFRefresh(item), false);
+    assert.equal((await store.get(item, "FUSED")).length, 3);
+  }
+});
+
 test("continuation cache rejection is narrow, anchored, and preserves the raw file", async () => {
   for (const marker of [
     "（上接第85页）",
@@ -1891,7 +1927,11 @@ test("graph navigation revalidates cached bindings in the current library and re
       selected = [],
       matchedLibraries = [];
     const win = {
-      Zotero_Tabs: { select: () => {} },
+      Zotero_Tabs: {
+        select: () => {
+          throw new Error("Native item selection chooses the library tab");
+        },
+      },
       ZoteroPane: { selectItem: (id) => selected.push(id) },
     };
     const graph = env.load(
@@ -1900,7 +1940,9 @@ test("graph navigation revalidates cached bindings in the current library and re
         ...env.shared,
         "../utils/window": {
           ...env.shared["../utils/window"],
-          getWin: () => win,
+          getWin: () => {
+            throw new Error("Use the document's owning window");
+          },
         },
         "../graph/build": {},
         "../graph/view": {},
@@ -1925,7 +1967,12 @@ test("graph navigation revalidates cached bindings in the current library and re
       ref: { ...reference("Originally matched paper"), libItemID: 77 },
     };
     let current = scenario !== "obsolete-before-start";
-    const pending = graph.nodeClicked(node, 2, () => current);
+    const pending = graph.nodeClicked(
+      node,
+      2,
+      { defaultView: win },
+      () => current,
+    );
     if (scenario === "detached") current = false;
     wait.resolve(scenario === "stale-binding" ? undefined : { id: 99 });
     await pending;

@@ -342,10 +342,14 @@ test("collapsed native panels are scoped to the direct body and retain expanded 
   }
 });
 
-function rowsModule(env, match = async () => undefined) {
+function rowsModule(
+  env,
+  match = async () => undefined,
+  isRelated = () => true,
+) {
   return env.load("src/ui/rows.ts", {
     ...env.shared,
-    "../core/libmatch": { libraryIndex: { match }, isRelated: () => true },
+    "../core/libmatch": { libraryIndex: { match }, isRelated },
     "../core/importer": {},
     "../sources": {},
     "../sources/cnki": {},
@@ -361,6 +365,22 @@ const ref = (title, extras = {}) => ({
   ...extras,
 });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test("a library match without a relation offers linking instead of import", async () => {
+  const env = environment(),
+    doc = document();
+  const list = append(doc.root, "div", "references-list");
+  const rows = rowsModule(
+    env,
+    async () => ({ id: 2, itemType: "journalArticle" }),
+    () => false,
+  );
+  rows.renderRefRow({ hostItem: host(), list }, [ref("Existing item")], 0);
+  await tick();
+  const action = list.querySelector(".references-row-action");
+  assert.equal(action.textContent, "↔");
+  assert.equal(action.title, "row-relate-tip");
+});
 
 function formatter() {
   const env = environment();

@@ -1505,6 +1505,30 @@ await check(
 );
 
 await check(
+  "headingless numbered AIP bibliography retains the printed authors",
+  async () => {
+    const refs = await parse([
+      ["R. W. Young", "H. Fletcher", "A. N. Example"].map((author, i) =>
+        item(
+          `${i === 1 ? "2 \u0013" : i + 1} ${author}, “An example title,” J. Acoust. Soc. Am. 24(1), 267 % 273 (1952).`,
+          100,
+          650 - i * 14,
+          8,
+          230,
+        ),
+      ),
+    ]);
+    assert.equal(refs.length, 3);
+    assert.deepEqual(
+      refs.map((ref) => ref.number),
+      [1, 2, 3],
+    );
+    assert.deepEqual(refs[0].authors, ["R. W. Young"]);
+    assert.equal(refs[0].title, "An example title");
+  },
+);
+
+await check(
   "year-first unnumbered entries retain years and mixed author types",
   async () => {
     const refs = await parse([

@@ -1,21 +1,4 @@
-export {
-  isWindowAlive,
-  getWin,
-  getDoc,
-  setTimeout,
-  clearTimeout,
-  setInterval,
-  clearInterval,
-};
-
-/**
- * Check if the window is alive.
- * Useful to prevent opening duplicate windows.
- * @param win
- */
-function isWindowAlive(win?: Window) {
-  return win && !Components.utils.isDeadWrapper(win) && !win.closed;
-}
+export { getWin, getDoc, setTimeout, clearTimeout, setInterval, clearInterval };
 
 /** The active Zotero main window. */
 function getWin(): _ZoteroTypes.MainWindow {
@@ -27,53 +10,65 @@ function getDoc(): Document {
 }
 
 /*
- * Timer helpers (the plugin sandbox has no timers of its own).
- *
- * Timers are bound to whichever main window is active at schedule time, so
- * each handle records its window: with several Zotero windows open, raw
- * window timer ids would otherwise be cleared against the wrong window.
- * Handles are plain numbers from our own sequence.
+ * The plugin sandbox has no timers of its own. Gecko's timer module keeps
+ * shared requests and delayed work alive when an individual window closes.
  */
-let timerSeq = 1;
+type TimerHost = Pick<
+  Window,
+  "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval"
+>;
+const nativeTimers: TimerHost | undefined =
+  typeof Zotero !== "undefined" && Zotero.platformMajorVersion >= 153
+    ? (ChromeUtils.importESModule(
+        "resource://gre/modules/Timer.sys.mjs",
+      ) as TimerHost)
+    : undefined;
 const timers = new Map<
   number,
-  { win: Window; id: number; repeating: boolean }
+  { host: TimerHost; id: number; repeating: boolean }
 >();
+let timerSeq = 0;
 
 function schedule(fn: () => void, ms: number, repeating: boolean): number {
-  const win = getWin() as unknown as Window;
-  const handle = timerSeq++;
+  const handle = ++timerSeq;
+  const host = nativeTimers ?? (getWin() as unknown as Window);
   const cb = () => {
     if (!repeating) timers.delete(handle);
     fn();
   };
-  const id = repeating ? win.setInterval(cb, ms) : win.setTimeout(cb, ms);
-  timers.set(handle, { win, id, repeating });
+  const id = repeating ? host.setInterval(cb, ms) : host.setTimeout(cb, ms);
+  timers.set(handle, { host, id, repeating });
   return handle;
 }
 
-function cancel(handle: number | undefined, repeating: boolean) {
+function cancel(handle: number | undefined) {
   if (handle === undefined) return;
   const entry = timers.get(handle);
   timers.delete(handle);
-  if (!entry || !isWindowAlive(entry.win)) return;
-  if (repeating) entry.win.clearInterval(entry.id);
-  else entry.win.clearTimeout(entry.id);
+  if (!entry) return;
+  const { host, id, repeating } = entry;
+  if (
+    !nativeTimers &&
+    (Components.utils.isDeadWrapper(host) || (host as Window).closed)
+  )
+    return;
+  if (repeating) host.clearInterval(id);
+  else host.clearTimeout(id);
 }
 
 function setTimeout(fn: () => void, ms = 0): number {
   return schedule(fn, ms, false);
 }
 function clearTimeout(id?: number) {
-  cancel(id, false);
+  cancel(id);
 }
 function setInterval(fn: () => void, ms: number): number {
   return schedule(fn, ms, true);
 }
 function clearInterval(id?: number) {
-  cancel(id, true);
+  cancel(id);
 }
 
 export function cancelAllTimers() {
-  for (const [handle, entry] of timers) cancel(handle, entry.repeating);
+  for (const id of timers.keys()) cancel(id);
 }

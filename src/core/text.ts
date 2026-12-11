@@ -414,6 +414,17 @@ export function parseRefText(text: string): {
     }
   }
   if (!authors) {
+    // AIP and IEEE place a comma between the authors and a quoted title.
+    const boundary = body.search(/,\s*(?=[“"])/u);
+    if (boundary > 0) {
+      const parsed = citationAuthors(body.slice(0, boundary));
+      if (parsed) {
+        authors = parsed;
+        rest = body.slice(boundary + 1).trim();
+      }
+    }
+  }
+  if (!authors) {
     // Do not split A. B. Smith or an APA initials list at the first dot.
     for (const match of body.matchAll(/[.。:]\s*/g)) {
       if (match.index! > 600) break;

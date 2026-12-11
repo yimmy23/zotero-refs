@@ -72,6 +72,18 @@ function fixture(options = {}) {
       },
     },
   });
+  if (options.asyncOnly) {
+    const manager = context.Services.logins;
+    const { findLogins, modifyLogin, removeLogin } = manager;
+    manager.searchLoginsAsync = async ({ origin, httpRealm }) =>
+      findLogins(origin, null, httpRealm);
+    manager.modifyLoginAsync = async (old, login) => modifyLogin(old, login);
+    manager.removeLoginAsync = async (login) => removeLogin(login);
+    for (const method of ["findLogins", "modifyLogin", "removeLogin"])
+      manager[method] = () => {
+        throw Error("Synchronous storage removed");
+      };
+  }
   vm.runInContext(
     `(function () {\n${compiled.outputFiles[0].text}\n})();`,
     context,
@@ -83,22 +95,22 @@ const PREF = "extensions.zotero.refs.CNKI.password";
 
 test("password round-trips through the login manager, never prefs", async () => {
   const f = fixture();
-  assert.equal(f.getCNKIPassword(), "");
+  assert.equal(await f.getCNKIPassword(), "");
   assert.equal(await f.setCNKIPassword("first"), true);
   assert.equal(await f.setCNKIPassword("second"), true);
-  assert.equal(f.getCNKIPassword(), "second");
+  assert.equal(await f.getCNKIPassword(), "second");
   assert.equal(f.logins.length, 1);
   assert.deepEqual(f.calls, { add: 1, modify: 1, remove: 0 });
   assert.equal(f.prefs.has(PREF), false);
   assert.equal(await f.setCNKIPassword(""), true);
-  assert.equal(f.getCNKIPassword(), "");
+  assert.equal(await f.getCNKIPassword(), "");
   assert.equal(f.logins.length, 0);
 });
 
 test("a legacy plaintext pref moves into the login manager and is cleared", async () => {
   const f = fixture({ prefs: { [PREF]: " legacy-secret " } });
   await f.migrateCNKIPassword();
-  assert.equal(f.getCNKIPassword(), "legacy-secret");
+  assert.equal(await f.getCNKIPassword(), "legacy-secret");
   assert.equal(f.prefs.get(PREF), "");
 });
 
@@ -110,8 +122,24 @@ test("a failed migration keeps the legacy pref so the password is not lost", asy
 
 test("an unusable login store reads as no password instead of throwing", async () => {
   const f = fixture({ broken: true });
-  assert.equal(f.getCNKIPassword(), "");
+  assert.equal(await f.getCNKIPassword(), "");
   assert.equal(await f.setCNKIPassword("x"), false);
+});
+
+test("async-only storage updates existing credentials and serializes competing saves", async () => {
+  const f = fixture({ asyncOnly: true });
+  assert.deepEqual(
+    await Promise.all([
+      f.setCNKIPassword("first"),
+      f.setCNKIPassword("second"),
+    ]),
+    [true, true],
+  );
+  assert.equal(await f.getCNKIPassword(), "second");
+  assert.equal(f.logins.length, 1);
+  assert.equal(await f.setCNKIPassword(""), true);
+  assert.equal(await f.getCNKIPassword(), "");
+  assert.deepEqual(f.calls, { add: 1, modify: 1, remove: 1 });
 });
 
 let failed = 0;

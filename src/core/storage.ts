@@ -254,7 +254,41 @@ class RefStorage {
         this.continuationFlagsFor(entry.refs)[anchored ? "anchored" : "raw"]
       );
     };
-    return !!(bad("PDF", false) || bad("FUSED", true));
+    const fused = slots?.FUSED;
+    const authorlessCrossref =
+      fused?.identity === identity &&
+      fused.refs.length > 0 &&
+      fused.refs.every(
+        (ref) =>
+          ref.source === "crossref" &&
+          !ref.authors.length &&
+          !Number.isInteger(ref.page) &&
+          !ref.editBase?.length,
+      );
+    if (bad("PDF", false) || bad("FUSED", true) || authorlessCrossref)
+      return true;
+    // The old headingless fallback could cache two front-matter fragments,
+    // including the host DOI, as the PDF bibliography. Retain the API list
+    // and repair this signature the next time its PDF is available.
+    const pdf = slots?.PDF;
+    if (
+      pdf?.identity !== identity ||
+      pdf.refs.length < 1 ||
+      pdf.refs.length > 2 ||
+      pdf.refs.some((ref) => ref.authors.length) ||
+      (fused?.identity === identity &&
+        fused.refs.some((ref) => ref.editBase?.length))
+    )
+      return false;
+    try {
+      const doi = hostIdentifiers(item).DOI?.toLowerCase();
+      return (
+        !!doi &&
+        pdf.refs.some((ref) => ref.identifiers.DOI?.toLowerCase() === doi)
+      );
+    } catch {
+      return false;
+    }
   }
 
   async needsPDFRefresh(

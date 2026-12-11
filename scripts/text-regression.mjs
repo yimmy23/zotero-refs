@@ -40,6 +40,16 @@ test(
   "Smith AB. Treatment effects. Journal of Medicine. 2024;20(2020):100.",
   { title: "Treatment effects", year: "2024" },
 );
+test(
+  "AIP author, quoted title, journal, and trailing year",
+  "R. W. Young, “Inharmonicity of plain wire piano strings,” J. Acoust. Soc. Am. 24, 267–273 (1952).",
+  {
+    authors: ["R. W. Young"],
+    title: "Inharmonicity of plain wire piano strings",
+    publicationVenue: "J. Acoust. Soc. Am",
+    year: "1952",
+  },
+);
 
 // The first two citations reproduce reported real-world field-boundary bugs.
 // All other names/publications below are deterministic synthetic examples.

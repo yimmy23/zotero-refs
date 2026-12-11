@@ -1,4 +1,5 @@
 import { getPref } from "../utils/prefs";
+import { clearTimeout, setTimeout } from "../utils/window";
 
 /**
  * Optional Alt/Option+click split navigation, built on Zotero 7+'s reader
@@ -30,7 +31,7 @@ const NAV_CORRELATION_MS = 300;
 interface ReaderState {
   cancelled: boolean;
   navigationGeneration: number;
-  openingSplit?: Promise<boolean>;
+  openingSplit?: Promise<any>;
   view: any;
   /** pdf.js iframe window */
   win: any;
@@ -310,22 +311,23 @@ export class ReaderLinks {
       const current = () =>
         ownsView() && generation === state.navigationGeneration;
       if (!internal || !current()) return false;
-      // Once creation starts, even a newly visible secondary view must finish
-      // the same settle phase. New gestures share creation but own their jump.
-      if (state.openingSplit || !internal._secondaryView) {
-        if (!state.openingSplit) {
-          const opening = this.openSecondView(internal, ownsView);
-          state.openingSplit = opening;
-          void opening.then(() => {
-            if (state.openingSplit === opening) state.openingSplit = undefined;
-          });
-        }
-        const opened = await state.openingSplit;
-        if (!current() || !opened) return false;
+      if (!state.openingSplit) {
+        const opening = this.prepareSecondView(internal, ownsView);
+        state.openingSplit = opening;
+        void opening.then(() => {
+          if (state.openingSplit === opening) state.openingSplit = undefined;
+        });
       }
-      if (!current() || typeof internal._secondaryView?.navigate !== "function")
+      const secondary = await state.openingSplit;
+      if (!current() || !secondary || internal._secondaryView !== secondary)
         return false;
-      await internal._secondaryView.navigate({ position });
+      // The PDFView runs in the reader's iframe realm. Follow Zotero's
+      // Reader.navigate() convention for objects passed across that boundary.
+      const location = Components.utils.cloneInto(
+        { position },
+        reader._iframeWindow,
+      );
+      await secondary.navigate(location);
       return current();
     } catch (e) {
       ztoolkit.log("[readerLinks] second-view jump failed", e);
@@ -333,31 +335,51 @@ export class ReaderLinks {
     }
   }
 
-  private async openSecondView(
+  private async prepareSecondView(
     internal: any,
     ownsView: () => boolean,
-  ): Promise<boolean> {
+  ): Promise<any> {
+    let timeout: number | undefined;
     try {
-      if (!ownsView()) return false;
-      const cmd = getPref("clickLinkCmd") as string;
-      const toggle =
-        cmd === "splitVertically"
-          ? internal.toggleVerticalSplit
-          : internal.toggleHorizontalSplit;
-      if (typeof toggle !== "function") return false;
-      await toggle.call(internal, true);
-      if (!ownsView()) return false;
+      if (!ownsView()) return null;
       const deadline = Date.now() + READY_TIMEOUT;
-      while (!internal._secondaryView?._iframeWindow) {
-        if (!ownsView() || Date.now() > deadline) return false;
-        await Zotero.Promise.delay(100);
-        if (!ownsView()) return false;
+      if (!internal._secondaryView) {
+        const cmd = getPref("clickLinkCmd");
+        const toggle =
+          cmd === "splitVertically"
+            ? internal.toggleVerticalSplit
+            : internal.toggleHorizontalSplit;
+        if (typeof toggle !== "function") return null;
+        await toggle.call(internal, true);
       }
-      await Zotero.Promise.delay(300);
-      return ownsView();
+      while (!internal._secondaryView) {
+        if (!ownsView() || Date.now() >= deadline) return null;
+        await Zotero.Promise.delay(100);
+      }
+      const view = internal._secondaryView;
+      if (!ownsView() || typeof view.navigate !== "function") return null;
+      // PDFView restores the primary reading position asynchronously when
+      // creating the split. The iframe exists before that restore finishes.
+      if (view.initializedPromise) {
+        const initialized = await Promise.race([
+          view.initializedPromise,
+          new Promise<false>((resolve) => {
+            timeout = setTimeout(
+              () => resolve(false),
+              Math.max(0, deadline - Date.now()),
+            );
+          }),
+        ]);
+        if (initialized === false) return null;
+      } else if (!view._iframeWindow?.PDFViewerApplication?.pdfDocument) {
+        return null;
+      }
+      return ownsView() && internal._secondaryView === view ? view : null;
     } catch (error) {
       ztoolkit.log("[readerLinks] split creation failed", error);
-      return false;
+      return null;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 }

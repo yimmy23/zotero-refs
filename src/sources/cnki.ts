@@ -630,15 +630,16 @@ async function getReferences(
   options: SourceRequestOptions = {},
 ): Promise<RefItem[] | null> {
   const username = ((getPref("CNKI.username") as string) || "").trim();
+  if (!username) return null;
   // A legacy pref remains only when migration to the login manager failed.
   const password = (
-    getCNKIPassword() ||
+    (await getCNKIPassword()) ||
     (getPref("CNKI.password") as string) ||
     ""
   ).trim();
   // no 知网研学 credentials configured — the caller's UI explains how to
   // set them, we just decline silently here.
-  if (!username || !password) return null;
+  if (!password) return null;
 
   let fileName = parseCNKIURL(ids.CNKI)?.fileName;
   if (!fileName && title) {

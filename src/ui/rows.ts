@@ -2,7 +2,7 @@ import { setListMessage } from "./controls";
 import { formatCitationText } from "./citationText";
 import { getNumPref, getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
-import { getWin, setTimeout, clearTimeout } from "../utils/window";
+import { setTimeout, clearTimeout } from "../utils/window";
 import {
   collapseText,
   cleanText,
@@ -180,16 +180,17 @@ export function showRefPopup(
   rect: PopupRect,
   position: "left" | "top center",
   idText?: string,
-  actions?: { onImport?: () => void },
+  actions?: { onImport?: () => void; ownerDocument?: Document },
 ): PopupCard {
   closePopup();
-  const popup = new PopupCard();
+  const popup = new PopupCard(actions?.ownerDocument);
   popup.onInit(rect, position);
   currentPopup = popup;
 
   const candidates: PopupCandidate[] = [];
   const local = localInfo(ref);
   if (local) candidates.push({ info: local, kind: "library" });
+  let attachmentID: number | undefined;
   const { according, thunks } = infoCandidates(ref);
   const signature = JSON.stringify([
     ref.identifiers,
@@ -288,6 +289,22 @@ export function showRefPopup(
       url: link.url,
       itemID: link.itemID,
     }));
+    const readerItemID = attachmentID;
+    if (readerItemID) {
+      tags.push({
+        text: getString("popup-open-reader"),
+        color: colors.zotero,
+        onClick: () => {
+          const win = popup.container.ownerDocument
+            ?.defaultView as _ZoteroTypes.MainWindow | null;
+          popup.clear();
+          const options = { window: win ?? undefined, openInWindow: false };
+          void Zotero.Reader.open(readerItemID, undefined, options).catch(
+            (error) => ztoolkit.log("[rows] opening reader failed", error),
+          );
+        },
+      });
+    }
     if (!info.libItemID && actions?.onImport) {
       tags.push({
         text: getString("popup-import"),
@@ -365,6 +382,19 @@ export function showRefPopup(
       },
     );
   };
+  if (local?.libItemID) {
+    const id = local.libItemID;
+    void (async () => {
+      const item = Zotero.Items.get(id);
+      const attachment = item && (await item.getBestAttachment?.());
+      if (attachment && attachment.attachmentReaderType) {
+        attachmentID = attachment.id;
+        scheduleRender();
+      }
+    })().catch((error) =>
+      ztoolkit.log("[rows] attachment lookup failed", error),
+    );
+  }
   render();
   for (const thunk of thunks) {
     Promise.resolve()
@@ -375,29 +405,30 @@ export function showRefPopup(
   return popup;
 }
 
-function setActionState(action: HTMLElement, state: "+" | "-" | "") {
+function setActionState(action: HTMLElement, state: "+" | "↔" | "-" | "") {
   action.textContent = state;
   action.title =
     state === "+"
       ? getString("row-import-tip")
-      : state === "-"
-        ? getString("row-unlink-tip")
-        : "";
+      : state === "↔"
+        ? getString("row-relate-tip")
+        : state === "-"
+          ? getString("row-unlink-tip")
+          : "";
   action.setAttribute("aria-label", action.title);
   action.style.opacity = state === "" ? "0.23" : "1";
-  action.classList.toggle("is-plus", state === "+");
+  action.classList.toggle("is-plus", state === "+" || state === "↔");
   action.classList.toggle("is-minus", state === "-");
 }
 
 /** ctrl+click: locate in library, else open in browser */
-async function locateReference(ref: RefItem, libraryID: number) {
-  const win = getWin();
+async function locateReference(ref: RefItem, libraryID: number, doc: Document) {
+  const win = doc.defaultView as _ZoteroTypes.MainWindow | null;
   // Revalidate the binding in the current library; an item may have been
   // edited/deleted since the row or its cache was first populated.
   const local = await libraryIndex.match(ref, libraryID);
   if (local) {
-    win.Zotero_Tabs.select("zotero-pane");
-    win.ZoteroPane.selectItem(local.id);
+    await win?.ZoteroPane?.selectItem(local.id);
     return;
   }
   let url =
@@ -454,6 +485,7 @@ async function addReference(
   row: HTMLElement,
   collections?: number[],
 ) {
+  const previous = action.textContent === "↔" ? "↔" : "+";
   const identity = itemStateKey(ctx.hostItem);
   const current = () =>
     addon.data.alive &&
@@ -490,7 +522,7 @@ async function addReference(
       popupWin.changeHeadline(getString("progress-import-fail"));
       popupWin.changeLine({ type: "fail" });
       popupWin.startCloseTimer(3000);
-      setActionState(action, "+");
+      setActionState(action, previous);
       return;
     }
     if (!isRelated(ctx.hostItem, refItem)) {
@@ -518,7 +550,7 @@ async function addReference(
     popupWin.changeHeadline(getString("progress-import-fail"));
     popupWin.changeLine({ type: "fail" });
     popupWin.startCloseTimer(3000);
-    setActionState(action, "+");
+    setActionState(action, previous);
   }
 }
 
@@ -541,14 +573,14 @@ async function unlinkReference(
     .show();
   setActionState(action, "");
   try {
-    const refItem = ref.libItemID ? Zotero.Items.get(ref.libItemID) : null;
+    const refItem = await libraryIndex.match(ref, ctx.hostItem.libraryID);
     if (refItem && isRelated(ctx.hostItem, refItem)) {
       await removeRelation(ctx.hostItem, refItem);
     }
     popupWin.changeHeadline(getString("progress-unlinked"));
     popupWin.changeLine({ type: "success" });
     popupWin.startCloseTimer(2000);
-    setActionState(action, "+");
+    setActionState(action, refItem ? "↔" : "+");
   } catch (e) {
     ztoolkit.log("[rows] unlink failed", e);
     popupWin.changeLine({ type: "fail" });
@@ -564,8 +596,9 @@ function pickCollectionAndAdd(
   action: HTMLElement,
   row: HTMLElement,
 ) {
-  const win = getWin();
-  const doc = win.document;
+  const doc = row.ownerDocument;
+  const win = doc?.defaultView;
+  if (!doc || !win) return;
   try {
     const menuPopup = doc.createXULElement("menupopup") as any;
     doc.documentElement!.append(menuPopup);
@@ -689,6 +722,7 @@ export function renderRefRow(
       { x: rect.x - 5, y: rect.y, width: rect.width, height: rect.height },
       position,
       idText(),
+      { ownerDocument: doc },
     );
     popup.focusFrom(details);
   };
@@ -705,7 +739,7 @@ export function renderRefRow(
     if (item && row.isConnected && originalRef === ref) {
       row.style.setProperty("--refs-row-opacity", "1");
       icon.setAttribute("data-item-type", item.itemType);
-      if (isRelated(ctx.hostItem, item)) setActionState(action, "-");
+      setActionState(action, isRelated(ctx.hostItem, item) ? "-" : "↔");
     }
   })().catch((e) => ztoolkit.log("[rows] match failed", e));
 
@@ -791,7 +825,9 @@ export function renderRefRow(
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) {
-      void locateReference(ref, ctx.hostItem.libraryID);
+      void locateReference(ref, ctx.hostItem.libraryID, doc).catch((error) =>
+        ztoolkit.log("[rows] locate failed", error),
+      );
       return;
     }
     const clean = (ref.text || ref.title || "").replace(
@@ -818,7 +854,9 @@ export function renderRefRow(
     if (event.ctrlKey || event.metaKey) {
       clearTimeout(editTimer);
       editTimer = undefined;
-      void locateReference(ref, ctx.hostItem.libraryID);
+      void locateReference(ref, ctx.hostItem.libraryID, doc).catch((error) =>
+        ztoolkit.log("[rows] locate failed", error),
+      );
       return;
     }
     if (editing) return;
@@ -842,7 +880,7 @@ export function renderRefRow(
     event.preventDefault();
     event.stopPropagation();
     const state = action.textContent;
-    if (state === "+") {
+    if (state === "+" || state === "↔") {
       if (event.ctrlKey || event.metaKey) {
         pickCollectionAndAdd(ctx, ref, action, row);
       } else {
@@ -876,6 +914,7 @@ export function renderRefRow(
         },
         position,
         idText(),
+        { ownerDocument: doc },
       );
       if (!row.classList.contains("active")) {
         popup.container.style.display = "none";

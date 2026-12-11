@@ -19,13 +19,19 @@ export async function registerPrefsScripts(_window: Window) {
     "#refs-pref-CNKI-password",
   );
   if (cnkiPassword) {
-    cnkiPassword.value =
-      getCNKIPassword() || ((getPref("CNKI.password") as string) ?? "");
+    let edited = false;
+    cnkiPassword.addEventListener("input", () => {
+      edited = true;
+    });
     cnkiPassword.addEventListener("change", async () => {
       setPref("CNKI.token", "");
       if (await setCNKIPassword(cnkiPassword.value.trim()))
         setPref("CNKI.password", "");
     });
+    const password = await getCNKIPassword();
+    if (!edited && cnkiPassword.isConnected)
+      cnkiPassword.value =
+        password || ((getPref("CNKI.password") as string) ?? "");
   }
   const tabs = Array.from(
     root.querySelectorAll("[role=tab]"),

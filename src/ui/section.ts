@@ -73,12 +73,14 @@ interface PanelState {
 
 const states = new Map<string, PanelState>();
 const panels = new WeakMap<HTMLElement, PanelState>();
+const scrollPositions = new WeakMap<HTMLElement, number>();
 
 function disposePanel(body: HTMLElement) {
   const state = panels.get(body);
   state?.renders.delete(body);
   if (state && !state.renders.size) state.cancelFetch?.();
   panels.delete(body);
+  scrollPositions.delete(body);
 }
 
 /** Exact evidence only: a missing or ambiguous edit match retains the old list. */
@@ -633,7 +635,9 @@ function renderList(
   const list = body.querySelector<HTMLElement>(".references-list");
   const count = body.querySelector<HTMLElement>(".references-count");
   if (!list || !count) return;
-  closePopup();
+  const win = body.ownerDocument?.defaultView;
+  if (win) closePopup(win);
+  const scrollTop = scrollPositions.get(body) ?? list.scrollTop;
   list.textContent = "";
   count.textContent = `${state.refs.length} ${getString("panel-count-suffix")}${
     state.sourceUsed ? ` · ${state.sourceUsed}` : ""
@@ -677,6 +681,7 @@ function renderList(
     );
     if (search?.value) filterRows(list, search.value);
     if (i < state.refs.length) setTimeout(renderChunk, 0);
+    else if (scrollTop) list.scrollTop = scrollTop;
   };
   renderChunk();
 }
@@ -1005,6 +1010,10 @@ export function registerReferencesSection() {
         buildToolbar(body as HTMLElement, item, state, setSectionSummary);
         const list = body.ownerDocument!.createElement("div");
         list.className = "references-list";
+        list.addEventListener("scroll", () => {
+          if (list.isConnected && list.clientHeight)
+            scrollPositions.set(body, list.scrollTop);
+        });
         body.append(list);
         setListMessage(
           list,

@@ -561,11 +561,14 @@ test("stale local bindings do not show unrelated metadata or a Zotero button", (
 test("locating a row revalidates a stale binding before selecting an item", async () => {
   const env = environment();
   const { locateReference } = env.rows("\nexport { locateReference };\n");
-  await locateReference(makeRef("pdf", { libItemID: 88 }), 1);
+  const owner = {
+    defaultView: { ZoteroPane: { selectItem: (id) => env.selected.push(id) } },
+  };
+  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, owner);
   assert.deepEqual(env.selected, []);
   assert.deepEqual(env.launched, ["https://doi.org/10.5555%2Fsynthetic"]);
   env.libraryIndex.match = async () => ({ id: 99 });
-  await locateReference(makeRef("pdf", { libItemID: 88 }), 1);
+  await locateReference(makeRef("pdf", { libItemID: 88 }), 1, owner);
   assert.deepEqual(env.selected, [99]);
 });
 

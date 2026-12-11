@@ -2,13 +2,13 @@
 
 **References, citations, related papers and a citation graph for every Zotero item.**
 
-A ground-up rebuild of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) for **Zotero 7–10**, implementing its full feature set on modern official APIs, plus new capabilities.
+A ground-up rebuild of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) for **Zotero 7–11**, implementing its full feature set on modern official APIs, plus new capabilities.
 
 [English](#install) | [中文说明](#中文说明) | [For AI agents](#for-ai-agents)
 
 ## Install
 
-Download `refs.xpi` from [Releases](https://github.com/yimmy23/zotero-refs/releases), then in Zotero: `Tools → Plugins → ⚙ → Install Plugin From File…`. Supports Zotero 7–10; the 1.1.0 interface was tested on 10.0.1, with earlier releases tested on 9.0.6 and 10.0. Later versions arrive through Zotero's built-in plugin updater (`Tools → Plugins → ⚙ → Check for Updates`, or automatically).
+Download `refs.xpi` from [Releases](https://github.com/yimmy23/zotero-refs/releases), then in Zotero go to `Tools → Plugins → ⚙ → Install Plugin From File…`. Later versions arrive through Zotero's built-in plugin updater (`Tools → Plugins → ⚙ → Check for Updates`, or automatically).
 
 ## API keys — what do I need to fill in?
 
@@ -85,7 +85,7 @@ Architecture, invariants, and verified gotchas (Fluent l10n rules, hook guarding
 
 ## 中文说明
 
-**Refs——为每个 Zotero 条目提供参考文献、被引、相关文献与引文图谱。** 支持 Zotero 7–10；1.1.0 界面在 10.0.1 上实测，早期版本曾在 9.0.6 与 10.0 上验证。
+**Refs 为每个 Zotero 条目提供参考文献、被引用、推荐文献与引文图谱。** 支持 Zotero 7–11。
 
 ### 安装
 
@@ -102,7 +102,7 @@ Architecture, invariants, and verified gotchas (Fluent l10n rules, hook guarding
 
 ### 使用方法
 
-安装后，右侧条目面板（文库和 PDF 阅读器中均有）出现四个折叠区：**参考文献**、**被引用**、**相关文献**、**引文图谱**。
+安装后，文库和 PDF 阅读器的右侧条目面板会显示四个折叠区，分别是**参考文献**、**被引用**、**推荐文献**和**引文图谱**。
 
 **参考文献**：自动加载，单一**融合**列表——PDF 文本层提供骨架（论文实际印出的条目、顺序、编号、页内位置），Crossref → Semantic Scholar → OpenAlex → 知网 逐条补全元数据（尤其是 DOI；历史 699 篇语料的 DOI 覆盖率约 19% → 80%，并非本版准确率）。任一侧不可用（未打开 PDF / 无标识符 / 离线）另一侧独立成表；计数旁标注参与的来源，仅在线找到的条目带 `API` 标签追加在表尾。刷新按钮：单击刷新（优先缓存），**长按**跳过已保存来源及 HTTP 缓存重新获取，学位论文中 `Ctrl+单击` 从当前页向前解析。行内操作：实心行=已入库、半透明=未入库；单击**复制干净引文**（自动去掉序号）；长按**编辑**原文（`Esc` 取消）；`Ctrl+单击` 在文库定位或浏览器打开；`+` **导入并双向关联**（`Ctrl+单击 +` 选择目标分类）；`−` 取消关联；所有控件悬停均有提示。被 OpenAlex / PubMed 标记**撤稿**的文献显示红色「已撤稿」标签，导入前会再次确认。工具栏保留原图标并显示操作名称；“更多”菜单提供跳过缓存重新获取、从 PDF 当前页解析及纯文本／Markdown／CSV 导出。筛选支持题录、作者、标识符和徽章，并显示结果数量；批量导入遵循同一筛选条件，执行前确认，中途点击进度窗口即可停止。Enter 复制、Ctrl/Cmd+Enter 定位、F2 编辑、Alt+Enter 或“详情”按钮打开卡片；Esc 关闭卡片并返回原控件；双击计数复制全部。条目按 DOI 查询，无 DOI 时用 Extra/URL 中的 PMID 或 arXiv 号，PubMed 导入的条目同样可用。
 
