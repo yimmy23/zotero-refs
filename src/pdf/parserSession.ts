@@ -158,6 +158,34 @@ export class PDFReadSession {
     });
   }
 
+  /** A slow optional service must leave time to return the local result. */
+  async review<T>(
+    start: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T | undefined> {
+    this.check("review");
+    const budget = Math.min(18_000, this.deadline - Date.now() - 750);
+    if (budget < 500) return;
+    let timer: number | undefined;
+    let controller: AbortController | undefined;
+    try {
+      controller = new (Zotero.getMainWindow().AbortController)();
+      const timeout = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), budget);
+      });
+      return await this.wait(
+        () => Promise.race([timeout, start(controller!.signal)]),
+        "review",
+      );
+    } catch (error) {
+      if (error instanceof PDFReadInterrupted) throw error;
+      this.check("review");
+      return;
+    } finally {
+      clearTimeout(timer);
+      controller?.abort();
+    }
+  }
+
   dispose(): void {
     this.disposed = true;
     for (const abort of this.pending) abort();

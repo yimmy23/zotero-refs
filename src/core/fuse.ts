@@ -1,4 +1,9 @@
-import { identifiersConflict, normalizeTitle, refTextToInfo } from "./text";
+import {
+  identifierKey,
+  identifiersConflict,
+  normalizeTitle,
+  parseRefText,
+} from "./text";
 import type { RefItem } from "./types";
 import { authorFamilyName } from "./authorNames";
 
@@ -17,15 +22,10 @@ import { authorFamilyName } from "./authorNames";
  * estimate for the current stricter matching rules.
  *
  * Matching keys, strictest first, each API record usable once:
- *  1. identifier equality (DOI / PMID / arXiv);
- *  2. the API title (≥ 25 normalized chars) appears inside the PDF entry
- *     text AND the year matches AND the first author's surname appears at
- *     the head of the entry AND exactly one candidate survives — a
- *     deliberate, narrow exception to the no-mid-string-containment rule:
- *     with all four conditions a false match requires two different papers
- *     sharing title, year and first author;
- *  3. volume + first page + year all present in the PDF entry (Crossref
- *     rows that carry no title and no DOI);
+ *  1. identifier equality (DOI / PMID / arXiv), reserved list-wide;
+ *  2. exact normalized title (≥ 25 chars) and publication year, with
+ *     matching first-author surname when supplied by the API;
+ *  3. first author, year, volume and first page, with no title conflict;
  *  4. position — only for Crossref (the deposited list is the publisher's
  *     own, in print order), only when the counts agree and the PDF
  *     numbering is 1..n, and only after the order is VERIFIED: by the
@@ -65,30 +65,55 @@ export interface FuseResult {
   stats: FuseStats;
 }
 
-const normDOI = (d?: string) =>
-  (d || "")
-    .toLowerCase()
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//, "")
-    .trim();
-
 const surname = (author?: string) => normalizeTitle(authorFamilyName(author));
 
-/** A parsed title must agree completely; raw-text fallback needs an author. */
-function titleEvidence(pdf: RefItem, remote: RefItem): boolean {
-  const title = normalizeTitle(remote.title);
-  if (!title) return false;
-  const raw = normalizeTitle(pdf.text);
-  const parsed = normalizeTitle(
-    pdf.title || refTextToInfo(pdf.text || "").title,
-  );
-  if (parsed && parsed !== raw) return parsed === title;
-  const author = surname(remote.authors?.[0]);
+function idKeys(ref: RefItem): string[] {
+  const keys: string[] = [];
+  for (const kind of ["DOI", "PMID", "arXiv"] as const) {
+    const key = identifierKey(kind, ref.identifiers?.[kind] || "");
+    if (key) keys.push(kind + ":" + key);
+  }
+  return keys;
+}
+
+function metadata(r: RefItem) {
+  return {
+    title: normalizeTitle(r.title),
+    year: r.year,
+    sur: surname(r.authors?.[0]),
+  };
+}
+
+// Raw and cached rows can lack fields. Only supplement a cached title
+// from the same citation, never from an unrelated title or a DOI date.
+function pdfMetadata(p: RefItem) {
+  const known = metadata(p);
+  if (!p.text || (p.title && p.title !== p.text && known.year && known.sur))
+    return known;
+  const parsed = parseRefText(p.text);
+  const title = normalizeTitle(parsed.title);
+  if (p.title && p.title !== p.text && known.title !== title) return known;
+  return {
+    title,
+    year: known.year || parsed.year,
+    sur: known.sur || surname(parsed.authors?.[0]),
+  };
+}
+
+type Evidence = ReturnType<typeof metadata>;
+function agrees(p: Evidence, a: Evidence): boolean {
   return (
-    title.length >= 25 &&
-    raw.includes(title) &&
-    author.length >= 2 &&
-    normalizeTitle((pdf.text || "").slice(0, 80)).includes(author)
+    (!a.year || p.year === a.year) &&
+    (!a.title || p.title === a.title) &&
+    (!a.sur || p.sur === a.sur)
   );
+}
+
+type Index = Map<string, number[]>;
+function add(index: Index, key: string, row: number) {
+  const bucket = index.get(key);
+  if (bucket) bucket.push(row);
+  else index.set(key, [row]);
 }
 
 /**
@@ -161,33 +186,117 @@ export async function fuseReferences(
     return { refs: [...refs], tailStart: refs.length, stats };
   }
 
-  const api = apiRefs.map((r) => ({
-    r,
-    doi: normDOI(r.identifiers?.DOI),
-    pmid: r.identifiers?.PMID,
-    arxiv: r.identifiers?.arXiv,
-    title: normalizeTitle(r.title),
-    year: r.year,
-    sur: surname(r.authors?.[0]),
-    /** crossref structured text ends "…, volume, first-page" */
-    volPage: r.text?.match(/(?:^|,\s*)(\d{1,4}),\s*([A-Za-z]?\d{1,6})\s*$/),
-  }));
+  const byId: Index = new Map();
+  const byTitle: Index = new Map();
+  const byPages: Index = new Map();
+  const api = apiRefs.map((r, j) => {
+    for (const key of idKeys(r)) add(byId, key, j);
+    const a = metadata(r);
+    if (a.title.length >= 25 && a.year) add(byTitle, a.year + ":" + a.title, j);
+    // Crossref's structured text ends "…, volume, first-page".
+    const pages = r.text?.match(
+      /(?:^|,\s*)(\d{1,4}),\s*([A-Za-z]?\d{1,6})\s*$/,
+    );
+    if (pages && a.year && a.sur.length >= 2) {
+      add(byPages, pages[1] + ":" + pages[2], j);
+    }
+    return a;
+  });
+
+  const evidence: Evidence[] = [];
+  const pdf = (i: number) => (evidence[i] ??= pdfMetadata(pdfRefs[i]));
+  const conflicts = (i: number, j: number) =>
+    identifiersConflict(pdfRefs[i].identifiers, apiRefs[j].identifiers);
+  const matches = new Map<number, number>();
+  // A printed identifier also reserves ambiguous rows against weaker
+  // matches and against being appended as a supposedly API-only record.
+  const reserved = new Set<number>();
+  const printed = new Set<number>();
+
+  // Decide a whole tier before admitting weaker evidence. An ambiguous
+  // edge counts in both directions, even if its own row has other options.
+  function match(
+    how: "id" | "title" | "volPage" | "positional",
+    candidates: (i: number) => Iterable<number>,
+  ) {
+    const owners = new Map<number, number>();
+    const unique = new Map<number, number>();
+    pdfRefs.forEach((_, i) => {
+      if (matches.has(i) || printed.has(i)) return;
+      let hit: number | undefined;
+      for (const j of candidates(i)) {
+        if (how === "id") {
+          printed.add(i);
+          reserved.add(j);
+        } else if (reserved.has(j)) continue;
+        if (conflicts(i, j)) continue;
+        owners.set(j, owners.has(j) ? -1 : i);
+        hit = hit === undefined ? j : -1;
+      }
+      if (hit !== undefined && hit >= 0) unique.set(i, hit);
+    });
+    for (const [i, j] of unique) {
+      if (owners.get(j) !== i) continue;
+      reserved.add(j);
+      matches.set(i, j);
+      stats[how]++;
+    }
+  }
+
+  if (byId.size)
+    match("id", (i) => {
+      const ids = idKeys(pdfRefs[i]);
+      if (!ids.length) return [];
+      if (ids.length === 1) return byId.get(ids[0]) || [];
+      return new Set(ids.flatMap((key) => byId.get(key) || []));
+    });
+  if (byTitle.size)
+    match("title", (i) => {
+      const p = pdf(i);
+      return (
+        byTitle.get(p.year + ":" + p.title)?.filter((j) => agrees(p, api[j])) ||
+        []
+      );
+    });
+  if (byPages.size)
+    match("volPage", (i) => {
+      const p = pdf(i);
+      const candidates = new Set<number>();
+      // Require a printed volume/page separator. A range like 45–52 does
+      // not mean volume 45, page 52. Never match inside a DOI or URL.
+      const text = (pdfRefs[i].text || "").split(
+        /https?:\/\/|\b10\.\d{4,9}\//i,
+        1,
+      )[0];
+      for (const pair of text.matchAll(
+        /\b(\d{1,4})(?:\s*\(\s*\d{1,4}\s*\))?(?=\s*[:,：，]\s*([A-Za-z]?\d{1,6})\b)/g,
+      )) {
+        if (pair[1] === p.year) continue;
+        for (const j of byPages.get(pair[1] + ":" + pair[2]) || []) {
+          if (agrees(p, api[j])) candidates.add(j);
+        }
+      }
+      return candidates;
+    });
 
   // ---- positional pre-check (key 4) ----
   let posOK = false;
   if (
     apiSource === "crossref" &&
     pdfRefs.length === apiRefs.length &&
-    pdfRefs.every((r, i) => r.number === i + 1)
+    matches.size < pdfRefs.length &&
+    pdfRefs.every(
+      (r, i) => r.number === i + 1 && (!matches.has(i) || matches.get(i) === i),
+    )
   ) {
     let checked = 0;
     let agree = 0;
     pdfRefs.forEach((p, i) => {
-      const a = api[i].doi;
-      const b = normDOI(p.identifiers?.DOI);
+      const a = identifierKey("DOI", apiRefs[i].identifiers?.DOI || "");
+      const b = identifierKey("DOI", p.identifiers?.DOI || "");
       if (a && b) {
         checked++;
-        if (a === b) agree++;
+        if (a === b && matches.get(i) === i) agree++;
       }
     });
     if (checked > 0) {
@@ -195,7 +304,7 @@ export async function fuseReferences(
       stats.posMode = posOK
         ? `doi-verified ${agree}/${checked}`
         : `rejected ${agree}/${checked}`;
-    } else if (resolveDOI) {
+    } else if (resolveDOI && !pdfRefs.some((p) => p.identifiers?.DOI)) {
       // no DOIs printed in the PDF: resolve a few API DOIs and look for
       // their titles in the PDF entries at the same index
       const n = apiRefs.length;
@@ -216,19 +325,14 @@ export async function fuseReferences(
         }
         if (!meta) continue;
         tried++;
-        const p = pdfRefs[i];
-        const author = surname(meta.authors?.[0]);
-        const supportedShortTitle =
-          normalizeTitle(meta.title).length >= 15 ||
-          (author.length >= 2 &&
-            normalizeTitle((p.text || "").slice(0, 80)).includes(author));
+        const a = metadata(meta);
         if (
-          titleEvidence(p, meta) &&
-          supportedShortTitle &&
-          meta.year &&
-          (p.text || "").includes(String(meta.year)) &&
+          a.title &&
+          a.year &&
+          (a.title.length >= 15 || a.sur.length >= 2) &&
+          agrees(pdf(i), a) &&
           !identifiersConflict({ DOI: doi }, meta.identifiers) &&
-          !identifiersConflict(p.identifiers, meta.identifiers)
+          !identifiersConflict(pdfRefs[i].identifiers, meta.identifiers)
         )
           ok++;
       }
@@ -241,137 +345,25 @@ export async function fuseReferences(
     }
   }
 
-  const used = new Set<number>();
-  const out: RefItem[] = [];
-  for (let pi = 0; pi < pdfRefs.length; pi++) {
-    const p = pdfRefs[pi];
-    const pText = p.text || "";
-    const pDoi = normDOI(p.identifiers?.DOI);
-    const conflicts = (j: number) =>
-      identifiersConflict(p.identifiers, api[j].r.identifiers);
-    let hit = -1;
-    let how: "id" | "title" | "volPage" | "positional" | "" = "";
-    // 1. identifier equality
-    if (pDoi) {
-      const i = api.findIndex(
-        (a, j) => !used.has(j) && !conflicts(j) && a.doi && a.doi === pDoi,
-      );
-      if (i >= 0) {
-        hit = i;
-        how = "id";
-      }
-    }
-    if (hit < 0 && p.identifiers?.PMID) {
-      const i = api.findIndex(
-        (a, j) =>
-          !used.has(j) &&
-          !conflicts(j) &&
-          a.pmid &&
-          a.pmid === p.identifiers.PMID,
-      );
-      if (i >= 0) {
-        hit = i;
-        how = "id";
-      }
-    }
-    if (hit < 0 && p.identifiers?.arXiv) {
-      const i = api.findIndex(
-        (a, j) =>
-          !used.has(j) &&
-          !conflicts(j) &&
-          a.arxiv &&
-          a.arxiv === p.identifiers.arXiv,
-      );
-      if (i >= 0) {
-        hit = i;
-        how = "id";
-      }
-    }
-    // 2. title + year + first-author surname, unique
-    if (hit < 0) {
-      const cands: number[] = [];
-      api.forEach((a, j) => {
-        if (used.has(j) || conflicts(j) || a.title.length < 25 || !a.year)
-          return;
-        if (!titleEvidence(p, a.r)) return;
-        if (!pText.includes(String(a.year))) return;
-        if (
-          a.sur &&
-          a.sur.length >= 2 &&
-          !normalizeTitle(pText.slice(0, 80)).includes(a.sur)
-        ) {
-          return;
-        }
-        cands.push(j);
-      });
-      if (cands.length === 1) {
-        hit = cands[0];
-        how = "title";
-      }
-    }
-    // 3. year + volume + first page
-    if (hit < 0) {
-      const cands: number[] = [];
-      api.forEach((a, j) => {
-        if (used.has(j) || conflicts(j) || !a.year || !a.volPage) return;
-        if (
-          a.sur.length < 2 ||
-          !normalizeTitle(pText.slice(0, 80)).includes(a.sur)
-        )
-          return;
-        if (a.title && !titleEvidence(p, a.r)) return;
-        const [, vol, fp] = a.volPage;
-        const re = new RegExp(
-          `(?<!\\d)${vol}(?!\\d).{0,12}?(?<!\\d)${fp}(?!\\d)`,
-        );
-        if (!pText.includes(String(a.year)) || !re.test(pText)) return;
-        if (
-          a.sur &&
-          a.sur.length >= 2 &&
-          !normalizeTitle(pText.slice(0, 80)).includes(a.sur)
-        ) {
-          return;
-        }
-        cands.push(j);
-      });
-      if (cands.length === 1) {
-        hit = cands[0];
-        how = "volPage";
-      }
-    }
-    // 4. verified position — never against a conflicting identifier or year
-    if (hit < 0 && posOK) {
-      const a = api[pi];
-      if (
-        a &&
-        !used.has(pi) &&
-        (!a.year || pText.includes(String(a.year))) &&
-        (!a.title || titleEvidence(p, a.r)) &&
-        !conflicts(pi)
-      ) {
-        hit = pi;
-        how = "positional";
-      }
-    }
-    if (hit >= 0 && how) {
-      used.add(hit);
-      stats[how]++;
-      out.push(enrich(p, api[hit].r));
-    } else {
-      stats.unmatched++;
-      out.push({ ...p });
-    }
-  }
+  if (posOK) match("positional", (i) => (agrees(pdf(i), api[i]) ? [i] : []));
+
+  const out = pdfRefs.map((p, i) => {
+    const j = matches.get(i);
+    if (j !== undefined) return enrich(p, apiRefs[j]);
+    stats.unmatched++;
+    return { ...p };
+  });
 
   // ---- API-only tail: only when the API list is genuinely longer ----
   const tailStart = out.length;
-  const leftover = apiRefs.length - used.size;
+  // Rows already printed but ambiguous are not API-only additions.
+  const leftover = apiRefs.length - reserved.size;
   if (
     apiRefs.length > pdfRefs.length &&
     leftover > Math.max(2, 0.1 * pdfRefs.length)
   ) {
     apiRefs.forEach((a, j) => {
-      if (used.has(j)) return;
+      if (reserved.has(j)) return;
       stats.appended++;
       // no anchors: the reader hover/jump must skip these
       out.push({ ...a, x: undefined, y: undefined, page: undefined });

@@ -14,6 +14,7 @@ import { fuseReferences } from "../core/fuse";
 import type { RefItem, SourceID, SourceRequestOptions } from "../core/types";
 import { SOURCE_NAME } from "../core/types";
 import { getReferencesByAPI, sources } from "../sources";
+import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
 import { runBatchImport } from "./batchImport";
 import {
@@ -338,6 +339,8 @@ async function fetchReferences(
   popupWin.show();
 
   let pdfIncomplete = false;
+  let reviewFailed = false;
+  let inferred = false;
   const pdfPromise = (async (): Promise<RefItem[]> => {
     if (options.useCache && !options.fromCurrentPage) {
       const cached = await refStorage.get(item, "PDF", state.stateKey);
@@ -355,11 +358,19 @@ async function fetchReferences(
     if (!reader || !current()) return [];
     if (state.needsPDFRefresh) state.pdfRepairAttempted = true;
     try {
+      const provider = !options.useCache && getPref("reviewProvider");
       const refs = await parsePDFReferences(reader, {
+        review: provider && provider !== "off" ? requestReview : undefined,
         fromCurrentPage: options.fromCurrentPage,
         deadline: request.deadline,
-        shouldCancel: () => !current(),
+        shouldCancel: () => !current() || !unedited(),
         onDiagnostics: (diagnostics) => {
+          const segmentation = diagnostics.segmentation;
+          reviewFailed = !!segmentation?.reviewFailed;
+          inferred =
+            segmentation?.strategy === "recovered-numbering" ||
+            segmentation?.strategy === "refined-layout" ||
+            !!diagnostics.warnings?.includes("tagged-reference-text");
           pdfIncomplete = [
             "partial",
             "ambiguous",
@@ -578,7 +589,11 @@ async function fetchReferences(
   }
   state.sourceUsed = parts.join(" + ");
   state.partial = partial;
-  if (partial) state.sourceUsed += ` · ${getString("panel-partial")}`;
+  if (reviewFailed)
+    state.sourceUsed += " · " + getString("panel-review-failed");
+  if (partial)
+    state.sourceUsed +=
+      " · " + getString(inferred ? "panel-check-boundaries" : "panel-partial");
   popupWin.changeHeadline(getString("progress-refs-done"));
   popupWin.startCloseTimer(3000);
   return refs;

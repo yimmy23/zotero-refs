@@ -13,10 +13,68 @@ const compiled = await build({
   platform: "node",
   logLevel: "silent",
 });
-const { parseRefText } = await import(
+const { parseRefText, refTextToInfo } = await import(
   `data:text/javascript,${encodeURIComponent(compiled.outputFiles[0].text)}`
 );
 let passed = 0;
+for (const [name, input, expected] of [
+  [
+    "PDF hyphens preserve the full DOI and its parenthesized volume",
+    "doi:10.1016/s0140 ‐ 6736(21)02098 ‐ 5",
+    "10.1016/s0140-6736(21)02098-5",
+  ],
+  [
+    "a nonbreaking hyphen inside the suffix remains a hyphen",
+    "doi:10.1000/abc‑def‑76. PMID:12345678",
+    "10.1000/abc-def-76",
+  ],
+  [
+    "a glued citation number is not a DOI suffix",
+    "doi:10.1000/ref4 7. Writer B. Another article. doi:10.1000/ref7",
+    undefined,
+  ],
+  [
+    "a later DOI cannot corroborate a guessed suffix",
+    "doi:10.1000/ref5 6. Author A. Journal. 2020; 1:10-15. doi:10.1000/ref567",
+    undefined,
+  ],
+  [
+    "next entry without DOI",
+    "doi:10.1000/ref5 6. Author A. Journal. 2020; 1:10-15.",
+    undefined,
+  ],
+  ["an empty suffix is not an identifier", "doi:10.1000/.", undefined],
+  [
+    "joined identifiers are ambiguous",
+    "doi:10.1000/ref610.1000/ref7",
+    undefined,
+  ],
+  [
+    "outer punctuation leaves internal parentheses intact",
+    "(doi:10.1000/ab(12))",
+    "10.1000/ab(12)",
+  ],
+  [
+    "a single line-wrapped DOI remains recoverable",
+    "doi:10.1000/ref4 7",
+    "10.1000/ref47",
+  ],
+  [
+    "two separate complete DOIs preserve the first",
+    "doi:10.1000/first. Correction. doi:10.1000/other",
+    "10.1000/first",
+  ],
+]) {
+  const ref = refTextToInfo(input);
+  assert.equal(ref.identifiers.DOI, expected, name);
+  assert.equal(
+    ref.url,
+    expected && `https://doi.org/${encodeURIComponent(expected)}`,
+    name,
+  );
+  passed++;
+  console.log(`✓ ${name}`);
+}
 function test(name, input, expected) {
   const result = parseRefText(input);
   for (const [key, value] of Object.entries(expected)) {
@@ -370,5 +428,87 @@ for (const raw of [
     publicationVenue: undefined,
     year: undefined,
   });
+}
+// Retain only the explicitly printed year if the remaining fields cannot
+// be separated. A year in the source URL, page range or title is inert.
+for (const [input, year] of [
+  [
+    "Trends from 1980 to 1990. J Clin Res . 2022;40(12):1301 ‐ 1311. doi:10.5555/2021.04",
+    "2022",
+  ],
+  ["Second study. J Clin Res 2019; 40: 1880–1901.", "2019"],
+  [
+    "Study summary. J Res. 2021; 10(1):143 ‐ 155. doi:10.5555/id ‐ 20 ‐ 778",
+    "2021",
+  ],
+  [
+    "Study abstract. J Res. 2022;40(16 suppl):8501. doi:10.5555/abc. 014",
+    "2022",
+  ],
+  ["Third study. Nature. 2020;12:e141. [doi:10.5555/2019.3]", "2020"],
+  ["Study in 2020;40(12):1301–1311."],
+  ["Archive accessed. J Clin Res. 2020;40(12):1301–1311."],
+  ["Archive https://example.org/2020;40(12):1301–1311."],
+  ["Sample report. doi:10.1234/2020;40(12):1301–1311."],
+  ["Sample report. J Med. 2020;40:1301–1311. Another. J Res. 2021;3:1-2."],
+  ["Sample report. J Med. 2020;40:1301–1311. Additional title text."],
+  ["Open Archive https://archive.example.org/abs/2002.0123 (2024).", "2024"],
+  ["Open Archive. https://archive.example.org/ (2024).", "2024"],
+  [
+    "Smith AB. Trends in 1999. Preprint at https://archive. org/ abs/2001.00123 (2020).",
+    "2020",
+  ],
+  ["Example Group. Technical Report (Example Group, 2023).", "2023"],
+  ["Data Mining. An Introduction (Example Univ., 2011).", "2011"],
+  [
+    "Jones, A. et al. in Research Methods Vol. 8 (eds Doe, R.) 1877–1901 (Example Associates, 2020).",
+    "2020",
+  ],
+  [
+    "Smith AB. A new method. In Proc. Annual Conference on Metadata (ABC, 2021).",
+    "2021",
+  ],
+  [
+    "A. Smith, B. Doe, Example title. J. Hist. Res.37, 1877–1901 (2019). doi:10.5555/2022.7Medline",
+    "2019",
+  ],
+  [
+    "A. Smith, B. Doe, Example title. Science241, 918– 923.e11 (2012). Medline",
+    "2012",
+  ],
+  [
+    "A. Smith, B. Doe, Example title. Nature 7, 10501 (2016). doi:10.5555/2022.7",
+    "2016",
+  ],
+  [
+    "A. Smith, B. Doe, Example title. J. Hist. Res.37, 1877–1901. doi:10.5555/2022.7Medline",
+  ],
+  [
+    "A. Smith, B. Doe, Example title. J. Hist. Res.37, 1877–1901 (2019–2021). doi:10.5555/2022.7Medline",
+  ],
+  ["Archive https://archive.example.org/data/2020/guide."],
+  ["Archive https://archive.example.org/archive/(2022)."],
+  ["Archive https://archive.example.org/catalog?year= (2022)."],
+  ["Archive https://doi.org/10.5555/ (2022)."],
+  ["Study. Some Title 12, 1900–1950 (2024)."],
+  ["Archive https://archive.example.org/archive (1999–2020)."],
+  ["Archive https://archive.example.org/archive (accessed 2024)."],
+  ["Archive retrieved from https://archive.example.org/archive (2024)."],
+  ["Archive https://archive.example.org/archive (2021) (2023)."],
+  ["Archive https://archive.example.org/archive (2099)."],
+  ["Preprint doi:10.2004/example.2022.01."],
+  ["Preprint doi:10.2004/example (2022)."],
+  ["Research Methods. In conference proceedings 1877–1901."],
+  ["Smith AB. A new method (2024)."],
+  ["Smith AB. A history of elections (Berlin, 2023)."],
+  ["Smith AB. In Proceedings of a meeting (May, 2023)."],
+]) {
+  test(`Unsplit citation: ${input}`, input, {
+    title: input,
+    authors: undefined,
+    publicationVenue: undefined,
+    year,
+  });
+  assert.equal(refTextToInfo(input).year, year);
 }
 console.log(`\n${passed} raw-citation regression tests passed.`);

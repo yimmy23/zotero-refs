@@ -25,6 +25,9 @@ export const REGEX = {
 };
 
 export function extractIdentifiers(text: string): Identifiers {
+  // PDF typesetting can substitute U+2010/U+2011 inside a DOI. Normalize
+  // only this lookup copy so distinct suffixes never collapse at the hyphen.
+  text = text.replace(/[‐‑]/g, "-");
   const identifiers: Identifiers = {};
   const compact = text.replace(/\s+/g, "");
   // Two readings of the DOI. The whitespace-stripped text recovers DOIs
@@ -48,7 +51,8 @@ export function extractIdentifiers(text: string): Identifiers {
       // word is part of the DOI and continues with "." or a digit (eLife)
       .replace(/(?<=[\da-z])(?=[A-Z][a-z]{2,}(?![.\d])).*$/, "")
       .replace(/\.(?=[A-Z][a-z]{3,}).*$/, ""); // "…pub2.Concurrent"
-  const printed = text.match(REGEX.DOI_PRINTED)?.[0].replace(/\s+/g, "");
+  const literal = text.match(REGEX.DOI_PRINTED)?.[0];
+  const printed = literal?.replace(/\s+/g, "");
   const compacted = compact.match(REGEX.DOI)?.[0];
   let doi: string | undefined;
   if (printed && compacted) {
@@ -65,8 +69,27 @@ export function extractIdentifiers(text: string): Identifiers {
     doi = printed;
   }
   if (doi) {
-    // strip trailing punctuation that regex may swallow
-    identifiers.DOI = doi.replace(/[.,;]+$/, "");
+    let cleaned = doi.replace(/[.,;]+$/, "");
+    const inferred = literal?.replace(/[.,;]+$/, "") !== cleaned;
+    // Remove only unmatched enclosing punctuation, preserving DOI-internal
+    // parentheses, e.g. SICI or a parenthesized year in a publisher code.
+    if (cleaned.endsWith(")")) {
+      const extra = cleaned.split(")").length - cleaned.split("(").length;
+      if (extra > 0)
+        cleaned = cleaned.slice(
+          0,
+          -Math.min(extra, cleaned.match(/\)+$/)![0].length),
+        );
+    }
+    // Whitespace removal can append the next reference number to this
+    // DOI. A prefix of a *later* DOI does not corroborate the first one.
+    const suffix = cleaned.slice(cleaned.indexOf("/") + 1);
+    const ambiguous =
+      inferred &&
+      ((compact.match(/10\.\d{4,9}\//g)?.length ?? 0) > 1 ||
+        /10\.\d{4,9}\/\S+\s+\d{1,3}[.)．）]\s*\p{L}/u.test(text));
+    if (!ambiguous && /[a-z\d]/i.test(suffix) && !/10\.\d{4,9}\//.test(suffix))
+      identifiers.DOI = cleaned;
   }
   const arxiv = compact.match(REGEX.arXiv) || compact.match(REGEX.arXivOld);
   if (arxiv) {
@@ -372,9 +395,88 @@ function citationVenue(value: string): string | undefined {
       /^(?:of|the|and|in|for|de|&)$/.test(word),
   );
   return (words.length <= 9 && capitalized) ||
-    (words.length === 1 && journalWord.test(venue))
+    (words.length === 1 &&
+      (journalWord.test(venue) || /^e[A-Z][a-zA-Z]+$/.test(venue)))
     ? venue
     : undefined;
+}
+
+/** Preserve an unsplit citation. A final printed date can stand on its own
+ * only after a labelled link, journal volume/pages or publication imprint. */
+function unsplitCitation(raw: string, currentYear: number) {
+  const original = { title: raw };
+  // Vancouver: require a separate venue and a single terminal year;volume:page
+  // block. Only an optional DOI may follow, never a second reference.
+  const citation = raw.replace(
+    / ?\[?(?:doi ?: ?|https?:\/\/doi\.org\/)10\.\d{4,9}\/(?:[\w./()\p{Pd}]|(?<=[./_\p{Pd}]) |(?<![./_\p{Pd}]) (?=\p{Pd}))+\]?$/iu,
+    "",
+  );
+  const pages = citation.match(
+    / ((?:1[6-9]|20)\d{2}) ?; ?\d{1,4}(?: ?\(\d{1,5}(?: suppl)?\))? ?: ?[a-z]?\d{1,8}(?: ?\p{Pd} ?[a-z]?\d{1,8})? ?\.?$/iu,
+  );
+  if (pages) {
+    const before = raw.slice(0, pages.index).replace(/[. ]+$/, "");
+    const parts = before.split(/[.!?] +/);
+    if (
+      Number(pages[1]) <= currentYear + 1 &&
+      parts.length > 1 &&
+      citationVenue(parts.at(-1)!) &&
+      !/\b(?:accessed|retrieved|visited|viewed|consulted|updated|doi|https?|PMID)\b|\b10\.\d{4,9}\/|\(\d{4}\)|\b\d{4} ?[;,] ?\d/i.test(
+        before,
+      )
+    )
+      return { title: raw, year: pages[1] };
+    return original;
+  }
+  const text = raw.split(/\bdoi\s*:|\bMedline\.?$/i, 1)[0].trimEnd();
+  const date = text.match(
+    /\s+\((?:([\p{Lu}][\p{L}.'&’ -]{1,64}),\s*)?((?:1[6-9]|20)\d{2})\)\.?$/u,
+  );
+  if (!date || Number(date[2]) > currentYear + 1) return original;
+  const [, publisher, year] = date;
+  const prefix = text.slice(0, date.index);
+  if (
+    /\(\d{4}\)|\b(?:accessed|retrieved|visited|viewed|consulted|updated)\b/i.test(
+      prefix,
+    )
+  )
+    return original;
+  const dated = { title: raw, year };
+  const [label, path, extra] = prefix.split(/\bhttps?:\/\//i, 3);
+  if (path !== undefined) {
+    // A line wrap may split a domain or path immediately after '.' or '/'.
+    const link = path.replace(/([./]) /g, "$1");
+    return !publisher &&
+      extra === undefined &&
+      label.endsWith(" ") &&
+      /\p{L}/u.test(label) &&
+      !/^(?:[\w-]+\.)*doi\.org\//i.test(link) &&
+      /^[\w-]+(?:\.[\w-]+)+(?:\/[\w./~%-]*)?$/.test(link)
+      ? dated
+      : original;
+  }
+  if (!publisher) {
+    // Require the DOI or Medline trailer. The PDF can join volume and venue.
+    if (text === raw) return original;
+    return /[.!?] (?:[A-Z][\p{L}.&-]* ){0,8}[A-Z][\p{L}.&-]* ?\d{1,4} ?, ?[A-Za-z]?\d{1,8}(?: ?\p{Pd} ?[A-Za-z]?\d{1,8})?(?:\.e\d+)?$/u.test(
+      prefix,
+    )
+      ? dated
+      : original;
+  }
+  if (!citationVenue(publisher) || !/[.!?] /.test(prefix)) return original;
+  const collection = prefix.match(/\. [Ii]n:? (.+)$/)?.[1] ?? "";
+  if (
+    /\b(?:press|univ|publishers?|publishing)\b/i.test(publisher) ||
+    (prefix.startsWith(publisher + ". ") && /\breport$/i.test(prefix)) ||
+    (/[A-Z].*[A-Z]/.test(publisher) && /\d ?\p{Pd} ?\d+$/u.test(collection)) ||
+    (/[A-Z]{2}/.test(publisher) &&
+      /\b(?:proc|proceedings|conference|symposium|workshop)\b/i.test(
+        collection,
+      ))
+  )
+    return dated;
+  return original;
 }
 
 /** Local parsing for Vancouver, author-date/APA, quoted and GB/T citations.
@@ -457,7 +559,7 @@ export function parseRefText(text: string): {
       }
     }
   }
-  if (!authors || !rest) return { title: raw };
+  if (!authors || !rest) return unsplitCitation(raw, currentYear);
 
   const documentType = rest.match(
     /\[\s*(?:J|M|C|D|R|N|EB)(?:\s*\/\s*OL)?\s*\]/i,
@@ -531,9 +633,9 @@ export function parseRefText(text: string): {
     }
     // With a recognizable author segment but no journal boundary, a title
     // followed only by a date is still ambiguous (book vs truncated article).
-    if (!title) return { title: raw };
+    if (!title) return unsplitCitation(raw, currentYear);
   }
-  if (!title || title.length < 3) return { title: raw };
+  if (!title || title.length < 3) return unsplitCitation(raw, currentYear);
   const venueYears = [
     ...venueText.matchAll(/\b(1[6-9]\d{2}|20\d{2})[a-z]?\b/g),
   ].filter((match) => Number(match[1]) <= currentYear + 1);

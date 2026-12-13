@@ -281,6 +281,7 @@ function environment() {
     "./types": types,
   });
   const shared = {
+    "../pdf/reviewProvider": {},
     "../utils/locale": locale,
     "../utils/prefs": prefs,
     "../utils/window": windowTools,
@@ -986,6 +987,7 @@ test("built full preference keys restore invalid values; CNKI password uses the 
   let stored = "from-login-store";
   const module = env.load("src/modules/preferenceScript.ts", {
     "../utils/prefs": env.prefs,
+    "../utils/reviewKey": {},
     "../utils/credentials": {
       getCNKIPassword: () => stored,
       setCNKIPassword: async (value) => {

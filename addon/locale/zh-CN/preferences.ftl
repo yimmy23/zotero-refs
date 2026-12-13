@@ -76,3 +76,23 @@ pref-autosave = 修改自动保存。
 
 pref-openAlexApiKey = OpenAlex API 密钥（可选）
 pref-openalex-hint = 基础查询可匿名使用；填写密钥可提高图谱和批量查询的额度。
+
+pref-review-title = 在线复核 PDF 参考文献
+pref-review-hint = 仅在手动强制刷新时，Refs 才会向所选服务发送匿名词形和版式特征。原文留在本机。每次最多发出 2 个请求，可能消耗配额或产生费用，复核失败时保留本地解析结果。
+pref-review-provider = 复核服务
+pref-review-off = 关闭
+pref-review-codex = Codex CLI
+pref-review-claude = Claude Code CLI
+pref-review-openai = OpenAI API
+pref-review-anthropic = Anthropic API
+pref-review-compatible = 兼容 OpenAI 的 API
+pref-review-model = 模型
+pref-review-model-cli = 使用命令行工具已登录的账号。留空时使用默认模型。
+pref-review-model-api = 必须填写服务提供的模型 ID。
+pref-review-path = 命令行程序路径
+pref-review-path-hint = 留空时自动查找，也可填写可执行文件的完整路径。
+pref-review-endpoint = API 地址
+pref-review-endpoint-hint = 填写以 /chat/completions 结尾的完整 HTTPS 地址，不含凭据和查询参数。
+pref-review-key = API 密钥
+pref-review-key-hint = 按服务或地址分别保存在 Zotero 登录管理器中。清空即可删除。
+pref-review-key-error = Zotero 未能保存本次修改，请检查密钥后重试。

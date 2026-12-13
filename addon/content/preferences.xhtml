@@ -150,6 +150,140 @@
         max="1"
         step="0.05"
         aria-describedby="refs-pref-notInLibraryOpacity-hint" /></html:div
+    ><html:h3
+      class="refs-pref-subtitle"
+      data-l10n-id="pref-review-title"
+    ></html:h3
+    ><html:p
+      class="refs-pref-hint"
+      id="refs-review-hint"
+      data-l10n-id="pref-review-hint"
+    ></html:p
+    ><html:div class="refs-pref-row">
+      <html:div class="refs-pref-copy">
+        <html:label
+          for="refs-pref-reviewProvider"
+          data-l10n-id="pref-review-provider"
+        ></html:label>
+      </html:div>
+      <html:select
+        id="refs-pref-reviewProvider"
+        preference="reviewProvider"
+        aria-describedby="refs-review-hint"
+      >
+        <html:option value="off" data-l10n-id="pref-review-off"></html:option>
+        <html:option
+          value="codex"
+          data-l10n-id="pref-review-codex"
+        ></html:option>
+        <html:option
+          value="claude"
+          data-l10n-id="pref-review-claude"
+        ></html:option>
+        <html:option
+          value="openai"
+          data-l10n-id="pref-review-openai"
+        ></html:option>
+        <html:option
+          value="anthropic"
+          data-l10n-id="pref-review-anthropic"
+        ></html:option>
+        <html:option
+          value="compatible"
+          data-l10n-id="pref-review-compatible"
+        ></html:option>
+      </html:select>
+    </html:div>
+    <html:div class="refs-pref-row" hidden="hidden">
+      <html:div class="refs-pref-copy">
+        <html:label
+          for="refs-pref-reviewModel"
+          data-l10n-id="pref-review-model"
+        ></html:label>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-model-cli"
+          data-l10n-id="pref-review-model-cli"
+        ></html:p>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-model-api"
+          data-l10n-id="pref-review-model-api"
+        ></html:p>
+      </html:div>
+      <html:input
+        id="refs-pref-reviewModel"
+        type="text"
+        preference="reviewModel"
+        autocomplete="off"
+        aria-describedby="refs-review-model-cli refs-review-model-api"
+      />
+    </html:div>
+    <html:div class="refs-pref-row" hidden="hidden">
+      <html:div class="refs-pref-copy">
+        <html:label
+          for="refs-pref-reviewCLIPath"
+          data-l10n-id="pref-review-path"
+        ></html:label>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-path-hint"
+          data-l10n-id="pref-review-path-hint"
+        ></html:p>
+      </html:div>
+      <html:input
+        id="refs-pref-reviewCLIPath"
+        type="text"
+        preference="reviewCLIPath"
+        autocomplete="off"
+        aria-describedby="refs-review-path-hint"
+      />
+    </html:div>
+    <html:div class="refs-pref-row" hidden="hidden">
+      <html:div class="refs-pref-copy">
+        <html:label
+          for="refs-pref-reviewEndpoint"
+          data-l10n-id="pref-review-endpoint"
+        ></html:label>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-endpoint-hint"
+          data-l10n-id="pref-review-endpoint-hint"
+        ></html:p>
+      </html:div>
+      <html:input
+        id="refs-pref-reviewEndpoint"
+        type="url"
+        autocomplete="off"
+        maxlength="2048"
+        aria-describedby="refs-review-endpoint-hint"
+      />
+    </html:div>
+    <html:div class="refs-pref-row" hidden="hidden">
+      <html:div class="refs-pref-copy">
+        <html:label
+          for="refs-pref-reviewKey"
+          data-l10n-id="pref-review-key"
+        ></html:label>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-key-hint"
+          data-l10n-id="pref-review-key-hint"
+        ></html:p>
+        <html:p
+          class="refs-pref-hint"
+          id="refs-review-key-error"
+          data-l10n-id="pref-review-key-error"
+          role="alert"
+          hidden="hidden"
+        ></html:p>
+      </html:div>
+      <html:input
+        id="refs-pref-reviewKey"
+        type="password"
+        autocomplete="off"
+        aria-describedby="refs-review-key-hint"
+      /> </html:div
   ></html:section>
   <html:section
     id="refs-settings-popup"

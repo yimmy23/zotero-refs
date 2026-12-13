@@ -76,3 +76,23 @@ pref-autosave = Changes are saved automatically.
 
 pref-openAlexApiKey = OpenAlex API key (optional)
 pref-openalex-hint = Anonymous basic access works without a key. Add a key to increase the budget for graphs and batch lookups.
+
+pref-review-title = Online review of PDF references
+pref-review-hint = Only a manual force refresh can send anonymous word shapes and layout features to the selected service. The original text stays on your device. Each refresh can make up to two requests that may use your quota or incur charges. If review fails, Refs keeps its local results.
+pref-review-provider = Review service
+pref-review-off = Off
+pref-review-codex = Codex CLI
+pref-review-claude = Claude Code CLI
+pref-review-openai = OpenAI API
+pref-review-anthropic = Anthropic API
+pref-review-compatible = OpenAI-compatible API
+pref-review-model = Model
+pref-review-model-cli = Uses your CLI sign-in. Leave blank to use the default model.
+pref-review-model-api = Enter the model ID required by your API.
+pref-review-path = CLI executable
+pref-review-path-hint = Leave blank to detect it automatically, or enter its full path.
+pref-review-endpoint = API endpoint
+pref-review-endpoint-hint = Enter the full HTTPS URL ending in /chat/completions. Omit credentials and query parameters.
+pref-review-key = API key
+pref-review-key-hint = Saved separately for each service or endpoint in Zotero’s login manager. Clear to remove.
+pref-review-key-error = Zotero couldn’t save this change. Check the key and try again.

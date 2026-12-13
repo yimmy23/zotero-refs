@@ -77,7 +77,8 @@
   min-width: 0;
   background-color: var(--material-background);
 }
-#refs-preferences .refs-pref-panel[hidden] {
+#refs-preferences .refs-pref-panel[hidden],
+#refs-preferences .refs-pref-row[hidden] {
   display: none;
 }
 #refs-preferences .refs-pref-section-title {
@@ -108,7 +109,7 @@
 #refs-preferences .refs-pref-copy > label {
   font-weight: 550;
 }
-#refs-preferences .refs-pref-row input {
+#refs-preferences .refs-pref-row :is(input, select) {
   font: inherit;
   color: inherit;
   background-color: var(--material-background);
@@ -126,10 +127,11 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-#refs-preferences .refs-pref-row input:user-invalid {
+#refs-preferences .refs-pref-row input:user-invalid,
+#refs-preferences .refs-pref-row input[aria-invalid="true"] {
   border-color: var(--accent-red);
 }
-#refs-preferences :is(button, input, [role="tabpanel"]):focus-visible {
+#refs-preferences :is(button, input, select, [role="tabpanel"]):focus-visible {
   outline: 2px solid var(--fill-secondary);
   outline-offset: 2px;
 }
@@ -155,7 +157,7 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  #refs-preferences .refs-pref-row input:not([type="number"]) {
+  #refs-preferences .refs-pref-row :is(input:not([type="number"]), select) {
     width: 100%;
   }
 }

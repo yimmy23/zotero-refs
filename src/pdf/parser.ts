@@ -5,6 +5,14 @@ import {
   doiResolverTarget,
 } from "../core/text";
 import type { RefItem } from "../core/types";
+import {
+  marginStart,
+  recoverNumbered,
+  refineBoundaries,
+  reviewBatches,
+  type BoundaryReviewer,
+} from "./boundaryEngine";
+import { taggedReferenceRows } from "./taggedText";
 import { mergeFlatAuthorYearReferences } from "./groupedReferences";
 import {
   segmentGroupedStudyReferences,
@@ -77,6 +85,8 @@ interface PDFLine {
   _offset?: number;
   /** printed margin page number, reconstructed in geometric glyph order */
   _folio?: number;
+  /** Reconstructed from marked image spans, not ordinary text objects. */
+  tagged?: boolean;
 }
 
 interface PDFAnnotation {
@@ -654,9 +664,189 @@ const CITATION_EVIDENCE_LOOKAHEAD = 12;
  * Geometry, completion evidence and tail headings remain the normal boundaries. */
 const MAX_TAIL_CHARACTERS = 32_768;
 
+function labelStyle(text: string) {
+  return compactLeadingDigits(text.trim())
+    .match(REFERENCE_NUMBER_PREFIX)?.[0]
+    .replace(/[\d\s]/g, "");
+}
+
+/** Only resolve a local two-entry interval with both neighbours intact.
+ * Keep original coordinates; a shared line with a link is indivisible
+ * because its annotation cannot safely be assigned to either citation. */
+function repairNumberedPairs(lines: PDFLine[], nums: number[]) {
+  const counts = new Uint32Array(1000);
+  for (const n of nums) counts[n]++;
+  const result: PDFLine[] = [];
+  let from = 0;
+  for (let i = 1; i + 1 < lines.length; i++) {
+    const prev = nums[i - 1];
+    if (prev < 3 || counts[prev] !== 1 || counts[prev + 3] !== 1) continue;
+    const inline = nums[i] === prev + 1 && nums[i + 1] === prev + 3;
+    const reversed =
+      nums[i] === prev + 2 &&
+      nums[i + 1] === prev + 1 &&
+      nums[i + 2] === prev + 3;
+    if (
+      (!inline && !reversed) ||
+      counts[prev + 1] !== 1 ||
+      counts[prev + 2] !== (inline ? 0 : 1)
+    )
+      continue;
+
+    const before = lines[i - 1];
+    const style = labelStyle(before.text);
+    const group = lines.slice(i - 1, i + (inline ? 2 : 3));
+    if (
+      !style ||
+      group.some(
+        (line, k) =>
+          line.pageNum !== before.pageNum ||
+          line.column !== before.column ||
+          Math.abs(absX(line) - absX(before)) > before.height ||
+          labelStyle(line.text) !== style ||
+          (k > 0 &&
+            !(
+              group[k - 1].y > line.y &&
+              group[k - 1].y - line.y < 4.5 * before.height
+            )),
+      )
+    )
+      continue;
+
+    let first = lines[i + 1];
+    let second = lines[i];
+    if (inline) {
+      if (second.url) continue;
+      const end = second.text.match(/\b10\.\d{4,9}\/\S+\s+/);
+      if (!end) continue;
+      const at = end.index! + end[0].length;
+      first = { ...second, text: second.text.slice(0, at).trimEnd() };
+      second = { ...second, text: second.text.slice(at) };
+      if (
+        numAtStart(second.text) !== prev + 2 ||
+        labelStyle(second.text) !== style
+      )
+        continue;
+    }
+    // Require one distinct DOI and independent publication evidence on
+    // each side. A citation followed by a numbered note is not a pair.
+    const ids = [first, second].map(({ text }) => {
+      const tokens = text.match(/\b10\.\d{4,9}\/\S+/g);
+      if (
+        tokens?.length !== 1 ||
+        !continuationEvidence(text.replace(tokens[0], ""))
+      )
+        return;
+      return extractIdentifiers(text).DOI?.toLowerCase();
+    });
+    if (!ids[0] || !ids[1] || ids[0] === ids[1]) continue;
+    while (from < i) result.push(lines[from++]);
+    result.push(first, second);
+    if (reversed) i++;
+    from = i + 1;
+  }
+  if (!from) return lines;
+  while (from < lines.length) result.push(lines[from++]);
+  return result;
+}
+
+// Missing text runs sometimes leave their original space on the page.
+// Only project a short blank interval when complete, single-line citations
+// on both sides independently imply the same distance per printed number.
+function consistentBlankGap(
+  lines: PDFLine[],
+  nums: number[],
+  i: number,
+  height: number,
+) {
+  const before = lines[i - 2],
+    left = lines[i - 1],
+    right = lines[i],
+    after = lines[i + 1];
+  const drop = left.y - right.y;
+  const steps = nums[i] - nums[i - 1];
+  if (
+    !before ||
+    !after ||
+    steps < 2 ||
+    drop > CITATION_EVIDENCE_LOOKAHEAD * height ||
+    !nums[i - 1] ||
+    nums[i - 2] !== nums[i - 1] - 1 ||
+    nums[i + 1] !== nums[i] + 1 ||
+    before.pageNum !== left.pageNum ||
+    before.column !== left.column ||
+    !continuationEvidence(before.text) ||
+    !continuationEvidence(left.text)
+  )
+    return false;
+  return [before.y - left.y, right.y - after.y].every(
+    (stride) =>
+      stride >= height &&
+      stride <= 3.5 * height &&
+      Math.abs(drop - stride * steps) <= height * 0.5,
+  );
+}
+
+/** A gap is a boundary only when the next three starts share the established
+ * margin, label style and reading order. Probe the entries separately so a DOI
+ * on one line cannot vouch for unrelated numbered prose on another. */
+function inspectNumberedRun(
+  lines: PDFLine[],
+  nums: number[],
+  start: number,
+  previous: PDFLine,
+  limit: number,
+) {
+  const prefix = labelStyle(previous.text);
+  const height = previous.height;
+  let supported = 0;
+  let i = start;
+  for (let step = 0; step < 3; step++) {
+    if (
+      i >= limit ||
+      nums[i] !== nums[start] + step ||
+      labelStyle(lines[i].text) !== prefix
+    )
+      return null;
+    const first = i;
+    let text = "";
+    do {
+      if (
+        step === 2 &&
+        i > first &&
+        STANDALONE_TAIL_HEADING.test(lines[i].text.trim())
+      )
+        break;
+      if (i >= limit) return null;
+      const line = lines[i];
+      const drop = lines[i - 1].y - line.y;
+      if (
+        line.pageNum !== previous.pageNum ||
+        line.column !== previous.column ||
+        !(line.height >= height * 0.75 && line.height <= height * 1.25) ||
+        !(
+          drop > 0 &&
+          (drop <= 3.5 * height ||
+            (i === start && consistentBlankGap(lines, nums, i, height)))
+        ) ||
+        !(
+          Math.abs(absX(line) - absX(previous)) <=
+          (first === i ? 1 : 3) * height
+        ) ||
+        tailNoiseKind(line.text)
+      )
+        return null;
+      text += " " + line.text;
+      i++;
+    } while (i < lines.length && !nums[i]);
+    if (continuationEvidence(text)) supported++;
+  }
+  return { supported, end: i };
+}
+
 /**
  * Numbered bibliographies (the vast majority of biomedical journals): a
- * line starts a new entry iff it begins with the NEXT number in sequence.
+ * line normally starts a new entry at the NEXT number in sequence.
  * Monotonic numbering is far more robust than the indent geometry below,
  * which breaks across columns / pages / justified layouts.
  * Returns null when the input is not a numbered list starting at 1.
@@ -664,12 +854,24 @@ const MAX_TAIL_CHARACTERS = 32_768;
 function mergeNumberedRefs(
   input: PDFLine[],
   diagnostics?: PDFParseDiagnostics,
+  phase: "probe" | "final" = "final",
 ): PDFLine[] | null {
   if (!input.length) return null;
   const startIdx = findNumberedStart(input);
   if (startIdx < 0) return null;
   input = input.slice(startIdx);
-  const nums = input.map((l) => numAtStart(l.text));
+  let nums = input.map((l) => numAtStart(l.text));
+  if (phase === "final") {
+    const repaired = repairNumberedPairs(input, nums);
+    if (repaired !== input) {
+      input = repaired;
+      nums = input.map((l) => numAtStart(l.text));
+      if (diagnostics) {
+        if (diagnostics.status === "not-found") diagnostics.status = "partial";
+        diagnostics.warnings.push("recovered-numbered-pair");
+      }
+    }
+  }
   // last index at which each number starts a line — tells whether more
   // entries can still follow the current one
   const lastIdx = new Map<number, number>();
@@ -678,6 +880,20 @@ function mergeNumberedRefs(
   });
   const moreToCome = (i: number, expected: number) =>
     (lastIdx.get(expected) ?? -1) > i || (lastIdx.get(expected + 1) ?? -1) > i;
+  // Build this only for a plausible gap. A lower number still to come can
+  // mean displaced text or a restarted list, regardless of the gap's size.
+  let suffixMin: Uint16Array | undefined;
+  const lowestRemaining = (i: number) => {
+    if (!suffixMin) {
+      suffixMin = new Uint16Array(nums.length);
+      let lowest = 1000; // numAtStart accepts at most three digits
+      for (let j = nums.length - 1; j >= 0; j--) {
+        if (nums[j]) lowest = Math.min(lowest, nums[j]);
+        suffixMin[j] = lowest;
+      }
+    }
+    return suffixMin[i] ?? Infinity;
+  };
 
   const out: PDFLine[] = [];
   let cur: PDFLine | undefined;
@@ -699,6 +915,8 @@ function mergeNumberedRefs(
   let anchor: PDFLine | undefined;
   let provisional: PDFLine[] = [];
   let expected = 1;
+  let recovered = false;
+  let numberedLines = 0;
   // after trailing matter (licence text, "Publisher's note"…) lines are
   // dropped until the numbering resumes — Nature-family papers number
   // their Methods references (69–83) after a block of front matter
@@ -731,9 +949,63 @@ function mergeNumberedRefs(
     entryCharacters += line.text.length + 1;
   };
   for (let i = 0; i < input.length; i++) {
+    if (
+      phase === "final" &&
+      nums[i] > expected + 1 &&
+      cur &&
+      last &&
+      out.length >= 3 &&
+      !skipping &&
+      !strayed &&
+      input[i - 1] === last &&
+      entryLines.length <= CITATION_EVIDENCE_LOOKAHEAD &&
+      !entryLines.slice(1).some((l) => numAtStart(l.text)) &&
+      lowestRemaining(i) > expected + 1 &&
+      continuationEvidence(joinLines(entryLines))
+    ) {
+      const limit = Math.min(input.length, i + CITATION_EVIDENCE_LOOKAHEAD);
+      let run = inspectNumberedRun(input, nums, i, cur, limit);
+      // A numbered table must not be appended to a finished citation. Only
+      // cross it for a closer, independently verified run in the same budget.
+      if (run?.supported === 0 && ENTRY_END.test(last.text)) {
+        if (nums[run.end] !== lowestRemaining(i) || nums[run.end] >= nums[i])
+          break;
+        i = run.end;
+        run = inspectNumberedRun(input, nums, i, cur, limit);
+        if (run?.supported !== 3) break;
+      }
+      if (run?.supported === 3 && lowestRemaining(run.end) > nums[i] + 2) {
+        recovered = true;
+        expected = nums[i];
+      }
+    }
     const line = input[i];
-    const n = nums[i];
+    let n = nums[i];
     const text = line.text;
+    // A wrapped quantity ("phase" / "3 trial") can impersonate the next
+    // label. Prefer its nearby punctuated twin at the established margin.
+    if (
+      n === expected &&
+      cur &&
+      labelStyle(text) === "" &&
+      absX(line) > absX(cur) + 0.5 * line.height
+    ) {
+      const j = lastIdx.get(n)!;
+      const twin = input[j];
+      if (
+        j > i &&
+        j - i <= CITATION_EVIDENCE_LOOKAHEAD &&
+        line.pageNum === cur.pageNum &&
+        twin.pageNum === line.pageNum &&
+        twin.column === line.column &&
+        line.column === cur.column &&
+        Math.abs(absX(twin) - absX(cur)) <= 0.4 * line.height &&
+        labelStyle(twin.text) &&
+        labelStyle(twin.text) === labelStyle(cur.text)
+      )
+        n = 0;
+    }
+    if (n) numberedLines++;
     if (
       n === expected ||
       // one entry lost to OCR/layout: accept a single skip once the
@@ -931,12 +1203,15 @@ function mergeNumberedRefs(
   // back to the indent-based merge, which does not need the numbers to be
   // in sequence. Deliberately tight: a healthy bibliography whose block
   // also carries numeric noise (tables, page fragments) must not qualify.
-  const numberedLines = input.filter((l) => numAtStart(l.text) > 0).length;
   if (out.length <= 5 && numberedLines >= out.length * 4) {
     ztoolkit.log(
       `[pdfparser] numbering out of sequence (${out.length} of ${numberedLines}) — indent merge`,
     );
     return null;
+  }
+  if (recovered && diagnostics) {
+    if (diagnostics.status === "not-found") diagnostics.status = "partial";
+    diagnostics.warnings.push("recovered-numbered-run");
   }
   if (out.length >= 3 && diagnostics && truncations.length) {
     diagnostics.status = "limited";
@@ -982,9 +1257,11 @@ function createIndentMatcher(lines: PDFLine[], indent: number) {
 function mergeSameRef(
   input: PDFLine[],
   diagnostics?: PDFParseDiagnostics,
+  phase: "probe" | "final" = "probe",
+  layout?: { starts: number[]; end: number },
 ): PDFLine[] {
   if (!input.length) return [];
-  const numbered = mergeNumberedRefs(input, diagnostics);
+  const numbered = mergeNumberedRefs(input, diagnostics, phase);
   if (numbered) {
     ztoolkit.log(`[pdfparser] numbered merge -> ${numbered.length}`);
     return numbered;
@@ -996,7 +1273,7 @@ function mergeSameRef(
   if (flatAuthorYear) return flatAuthorYear;
 
   const _refLines = [...input];
-  let refLines: (PDFLine | false)[] = input;
+  let refLines: (PDFLine | false)[] = [...input];
   const firstLine = input[0];
   // known indent of a fresh reference line
   const firstX = firstLine.x;
@@ -1135,7 +1412,8 @@ function mergeSameRef(
           (lineRefType == refType || unnumberedHanging) &&
           hasIndentCompanion(line)))
     ) {
-      ref = line;
+      ref = { ...line };
+      refLines[i] = ref;
       entryCount++;
       if (unnumberedHanging && !knownMargins.includes(absX(line)))
         knownMargins.push(absX(line));
@@ -1159,6 +1437,14 @@ function mergeSameRef(
       }
       refLines[i] = false;
     }
+  }
+  // Record the source span only for the layout fallback. Earlier exits
+  // (numbered and author-year) are protected from model overrides.
+  if (layout) {
+    layout.end = refLines.length;
+    refLines.forEach((line, i) => {
+      if (line) layout.starts.push(i);
+    });
   }
   return refLines.filter((e): e is PDFLine => !!e);
 }
@@ -1433,6 +1719,32 @@ async function readPdfPage(
   let items: PDFItem[] = textContent.items
     .filter((item: PDFItem) => item.str.trim().length)
     .map((item: PDFItem) => ({ ...item, transform: [...item.transform] }));
+  // Some tagged PDFs expose only a running footer and a vertical stamp
+  // through getTextContent. Never overlay alternate text on readable rows.
+  const view = pdfPage._pageInfo?.view;
+  let tagged = false;
+  if (
+    session &&
+    view?.length === 4 &&
+    items.length <= 64 &&
+    items.every((item) => {
+      const [, , , , x, y] = item.transform;
+      const edge = (view[3] - view[1]) * 0.08;
+      return (
+        item.str.trim().length === 1 ||
+        y < view[1] + edge ||
+        y > view[3] - edge ||
+        x < view[0] + 24 ||
+        x > view[2] - 24
+      );
+    })
+  ) {
+    const rows = await taggedReferenceRows(pdfPage, session, items);
+    if (rows?.length) {
+      items = rows;
+      tagged = true;
+    }
+  }
   if (items.length == 0) {
     return [];
   }
@@ -1534,7 +1846,7 @@ async function readPdfPage(
   session?.check("page-annotations");
   updateItemsAnnotions(items, annotations);
   const lines = mergeSameLine(restoreGutterNumberItems(items));
-  const view = pdfPage._pageInfo?.view;
+  if (tagged) for (const line of lines) line.tagged = true;
   if (view?.length >= 4) {
     const pageHeight = view[3] - view[1];
     for (const line of lines) {
@@ -1879,6 +2191,14 @@ async function markedContinuation(
     pages.length
   )
     return partial();
+  // The back notice must point to a unique source page too (bound volumes
+  // may reuse printed page numbers across several articles).
+  if (
+    Object.values(pageLines).filter((lines) =>
+      lines.some((line) => line._folio === source.folios[0]),
+    ).length !== 1
+  )
+    return partial();
   const targets = Object.entries(pageLines).filter(([, lines]) =>
     lines.some((line) => line._folio === source.marker.folio),
   );
@@ -1917,7 +2237,8 @@ async function markedContinuation(
   );
   if (
     merged.length !==
-    next - 1 + tail.filter((line) => numAtStart(line.text) > 0).length
+      next - 1 + tail.filter((line) => numAtStart(line.text) > 0).length ||
+    !merged.slice(next - 1).some((line) => continuationEvidence(line.text))
   )
     return partial();
   ztoolkit.log(
@@ -1954,7 +2275,7 @@ async function getRefLines(
   probeText: ProbeTextCache,
   diagnostics: PDFParseDiagnostics | undefined,
   session: PDFReadSession,
-): Promise<PDFLine[]> {
+): Promise<PDFLine[] | { recovered: PDFLine[]; count: number }> {
   await session.wait(() => app.pdfLoadingTask.promise, "loading");
   await session.wait(() => app.pdfViewer.pagesPromise, "pages");
   session.check("pages");
@@ -2041,10 +2362,7 @@ async function getRefLines(
     diagnostics,
     session,
   );
-  if (marked !== null) {
-    onProgress(getString("parser-done"), 100);
-    return marked;
-  }
+  if (marked !== null) return marked;
 
   // walk backwards and split each page into "parts" (visual text blocks);
   // the bibliography may span multiple parts across pages
@@ -2052,6 +2370,7 @@ async function getRefLines(
   let part: PDFLine[] = [];
   let refPart: PDFLine[] = [];
   const standaloneRefHeadings: PDFLine[] = [];
+  const closedHeadings = new Set<PDFLine>();
   const standaloneHeadingPages = new Map<
     number,
     { lines: PDFLine[]; headings: PDFLine[] }
@@ -2068,6 +2387,22 @@ async function getRefLines(
   // (a plain one over a qualified one, or one at least twice as long).
   const PLAIN_HEADING =
     /^(\d+[.．]?)?(references?|referencelist|bibliography|参考文献|literaturecited|workscited|references?(?:and|&)notes|notesandreferences|sourcesandcredits)[.:：．]?$/i;
+  const citationAt = (lines: PDFLine[], start: number, nums?: number[]) => {
+    let text = lines[start].text;
+    for (
+      let i = start + 1;
+      i < Math.min(lines.length, start + CITATION_EVIDENCE_LOOKAHEAD + 1);
+      i++
+    ) {
+      if (
+        (nums?.[i] ?? numAtStart(lines[i].text)) ||
+        tailNoiseKind(lines[i].text)
+      )
+        break;
+      text += " " + lines[i].text;
+    }
+    return hasCitationEvidence(text);
+  };
   const headingTextOf = (text: string) =>
     text
       .trim()
@@ -2112,10 +2447,7 @@ async function getRefLines(
           diagnostics,
           session,
         );
-        if (linked !== null) {
-          onProgress(getString("parser-done"), 100);
-          return linked;
-        }
+        if (linked !== null) return linked;
       }
       const p = totalPageNum - pageNum;
       onProgress(`${getString("parser-read-text")} ${p}/${p}`, 90);
@@ -2266,20 +2598,22 @@ async function getRefLines(
     // column detection: a new column starts when y jumps back up, or the
     // line is entirely right/left of everything in the current column
     const columns: PDFLine[][] = [[lines[0]]];
+    let left = lines[0].x,
+      right = left + lines[0].width;
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i];
       const column = columns[columns.length - 1];
       if (
         line.y > column[column.length - 1].y ||
-        column
-          .map((_line) => Number(line.x > _line.x + _line.width))
-          .reduce((a, b) => a + b) == column.length ||
-        column
-          .map((_line) => Number(line.x + line.width < _line.x))
-          .reduce((a, b) => a + b) == column.length
+        line.x > right ||
+        line.x + line.width < left
       ) {
         columns.push([line]);
+        left = line.x;
+        right = line.x + line.width;
       } else {
+        left = Math.min(left, line.x);
+        right = Math.max(right, line.x + line.width);
         column.push(line);
       }
     }
@@ -2313,7 +2647,10 @@ async function getRefLines(
         }
       }
       groups.forEach((group) => {
-        const groupOffset = group.map((l) => l.x).sort((a, b) => a - b)[0];
+        const groupOffset = group.reduce(
+          (min, l) => Math.min(min, l.x),
+          Infinity,
+        );
         group.forEach((l) => {
           l._x = l.x;
           l._offset = groupOffset;
@@ -2355,6 +2692,44 @@ async function getRefLines(
         lines: snapshot,
         headings: headingIndexes.map((index) => snapshot[index]),
       });
+      // The backwards walk stops at its first heading. Apply the same
+      // plain-over-qualified preference within a column before that happens.
+      for (let j = headingIndexes.length - 1; j > 0; j--) {
+        const start = headingIndexes[j - 1];
+        const split = headingIndexes[j];
+        const main = lines[start];
+        const next = numAtStart(lines[split + 1]?.text ?? "");
+        if (
+          !next ||
+          main.column !== lines[split].column ||
+          !PLAIN_HEADING.test(headingTextOf(main.text)) ||
+          PLAIN_HEADING.test(headingTextOf(lines[split].text))
+        )
+          continue;
+        const entries = mergeNumberedRefs(
+          lines.slice(start + 1, split),
+          undefined,
+          "probe",
+        );
+        if (
+          !entries ||
+          entries.filter((entry) => continuationEvidence(entry.text)).length <
+            Math.max(3, entries.length / 2)
+        )
+          continue;
+        // A repeated title between consecutive entries is a continuation.
+        // A restart or a jump after a qualified heading owns its later pages.
+        if (
+          next === numAtStart(entries[entries.length - 1].text) + 1 &&
+          citationAt(lines, split + 1)
+        ) {
+          lines.splice(split, 1);
+        } else {
+          closedHeadings.add(main);
+          lines = lines.slice(0, split);
+        }
+        break;
+      }
     }
     // finish a bibliography part; the bibliography is complete when its
     // first entry starts with number 1 (otherwise it continues on an
@@ -2609,18 +2984,6 @@ async function getRefLines(
       nums.forEach((n, i) => {
         if (n) positions.set(n, i);
       });
-      const citationAt = (start: number) => {
-        let text = lines[start].text;
-        for (
-          let i = start + 1;
-          i < Math.min(lines.length, start + CITATION_EVIDENCE_LOOKAHEAD + 1);
-          i++
-        ) {
-          if (nums[i] || tailNoiseKind(lines[i].text)) break;
-          text += " " + lines[i].text;
-        }
-        return hasCitationEvidence(text);
-      };
       let current = first;
       nums.forEach((n, i) => {
         if (
@@ -2629,7 +2992,7 @@ async function getRefLines(
             n > current + 1 &&
             (positions.get(current + 1) ?? -1) < i &&
             (n === current + 2 ||
-              ((positions.get(n + 1) ?? -1) > i && citationAt(i))))
+              ((positions.get(n + 1) ?? -1) > i && citationAt(lines, i, nums))))
         )
           current = n;
       });
@@ -2704,7 +3067,35 @@ async function getRefLines(
         .filter((l) => l.y < heading.y && inSpan(l))
         .sort((a, b) => b.y - a.y);
       for (const l of below) {
-        if (floorY - l.y > 5 * Math.max(l.height, hh)) break;
+        if (floorY - l.y > 5 * Math.max(l.height, hh)) {
+          // A missing stretch of the text layer can split the heading
+          // column into two parts. Admit only a locally verified run;
+          // never bridge a footer, another column or an arbitrary gap.
+          if (
+            l !== below[0] ||
+            lastNum < 3 ||
+            numAtStart(l.text) <= lastNum + 2
+          )
+            break;
+          const prior = refPart
+            .filter((row) => onPage(row) && row.column === heading.column)
+            .slice(-2);
+          if (
+            prior.length !== 2 ||
+            prior[1].y !== floorY ||
+            numAtStart(prior[1].text) !== lastNum
+          )
+            break;
+          const probe = prior.concat(
+            below.slice(0, CITATION_EVIDENCE_LOOKAHEAD),
+          );
+          const labels = probe.map((row) => numAtStart(row.text));
+          if (
+            inspectNumberedRun(probe, labels, 2, prior[1], probe.length)
+              ?.supported !== 3
+          )
+            break;
+        }
         if (smallNumberedFootnote(l)) continue;
         extra.push(l);
         floorY = Math.min(floorY, l.y);
@@ -2980,6 +3371,10 @@ async function getRefLines(
         (page) => page > lastRefPage,
       ),
     ]);
+    if (heading && closedHeadings.has(heading)) {
+      refPart = refPart.filter((line) => line.pageNum === lastRefPage);
+      continuationPages.clear();
+    }
     let ownershipBoundaryPage: number | null = null;
     for (const pg of [...continuationPages].sort((a, b) => a - b)) {
       const recovered = recoverSamePagePrefix(pg);
@@ -3105,13 +3500,30 @@ async function getRefLines(
     if (end >= 0) refPart = refPart.slice(0, end);
   }
 
+  // Reuse pages already read for the failed region search. Do not cross a
+  // manual page limit, reopen the document or retry an interrupted search.
+  const recover = () => {
+    if (diagnostics?.status !== "not-found") return [];
+    session.check("recovery");
+    const source = Object.values(pageLines).flat();
+    const groups = recoverNumbered(source.map(boundaryLine));
+    if (!groups) return [];
+    diagnostics.status = "partial";
+    diagnostics.warnings.push("recovered-numbered-region");
+    return {
+      recovered: groups.map((indices) =>
+        joinSpan(indices.map((i) => source[i])),
+      ),
+      count: groups.reduce((n, g) => n + g.length, 0),
+    };
+  };
   onProgress(getString("parser-analyze"), 95);
   if (refPart.length == 0) {
     // no explicit References heading found — fall back to the part with
     // the most reference-typed lines
     if (parts.length == 0) {
       ztoolkit.log("[pdfparser] no text parts found");
-      return [];
+      return recover();
     }
     // prefer a numbered list starting at 1 (score = numbered lines), else
     // the part with the most reference-typed lines
@@ -3191,11 +3603,116 @@ async function getRefLines(
     }
     if (!foundFallback) {
       ztoolkit.log("[pdfparser] no heading and no valid reference-like block");
-      return [];
+      return recover();
     }
   }
-  onProgress(getString("parser-done"), 100);
   return refPart;
+}
+
+function boundaryLine(line: PDFLine) {
+  return {
+    text: line.text,
+    x: absX(line),
+    y: line.y,
+    height: line.height,
+    width: line.width,
+    page: line.pageNum!,
+    column: line.column,
+    url: line.url,
+  };
+}
+
+function joinSpan(lines: PDFLine[]) {
+  const head = { ...lines[0], _x: absX(lines[0]) };
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    head.text = joinReferenceText(head.text, line.text, head.url, line.url);
+    if (line.url) head.url = line.url;
+  }
+  return head;
+}
+
+/** Only the final selected layout is eligible for inference. Probes and
+ * protected, explicitly structured bibliographies never invoke a reviewer. */
+async function segmentRegion(
+  region: Awaited<ReturnType<typeof getRefLines>>,
+  options: PDFParseOptions,
+  diagnostics: PDFParseDiagnostics,
+  session: PDFReadSession,
+): Promise<PDFLine[]> {
+  if (!Array.isArray(region)) {
+    diagnostics.segmentation = {
+      strategy: "recovered-numbering",
+      sourceLineCount: region.count,
+    };
+    return region.recovered;
+  }
+  const refLines = region;
+  if (!refLines.length) return [];
+  if (refLines.some((line) => line.tagged)) {
+    if (diagnostics.status === "not-found") diagnostics.status = "partial";
+    diagnostics.warnings.push("tagged-reference-text");
+  }
+  const grouped = segmentGroupedStudyReferences(refLines);
+  if (grouped) {
+    diagnostics.segmentation = {
+      strategy: "grouped-study",
+      sourceLineCount: refLines.length,
+      entries: grouped.entries,
+      decisions: grouped.decisions,
+      sourceLines: refLines.map((line, lineIndex) => ({
+        lineIndex,
+        page: line.pageNum!,
+        column: line.column!,
+        x: absX(line),
+        y: line.y,
+      })),
+    };
+    return grouped.refs;
+  }
+  const summary: NonNullable<PDFParseDiagnostics["segmentation"]> = {
+    strategy: "legacy-merge",
+    sourceLineCount: refLines.length,
+  };
+  diagnostics.segmentation = summary;
+  const layout = { starts: [] as number[], end: 0 };
+  const merged = mergeSameRef(refLines, diagnostics, "final", layout);
+  if (diagnostics.status !== "not-found") return merged;
+  const end = marginStart(merged.map(boundaryLine));
+  if (end < merged.length) {
+    merged.length = end;
+    diagnostics.warnings.push("excluded-repeated-margin");
+    if (layout.end) {
+      layout.end = layout.starts[end];
+      layout.starts.length = end;
+    }
+  }
+  if (!layout.end || layout.starts.some((i) => numAtStart(refLines[i].text)))
+    return merged;
+
+  const reviewer = options.review;
+  const result = await refineBoundaries(
+    refLines.slice(0, layout.end).map(boundaryLine),
+    layout.starts,
+    reviewer
+      ? (windows) => {
+          session.check("review");
+          options.onProgress?.(getString("parser-review"), 97);
+          return session.review((signal) =>
+            reviewBatches(windows, signal, reviewer),
+          );
+        }
+      : undefined,
+  );
+  if (result.failed) summary.reviewFailed = true;
+  if (result.reviewed) summary.reviewed = result.reviewed;
+  if (result.starts === layout.starts) return merged;
+  diagnostics.status = "partial";
+  diagnostics.warnings.push("check-inferred-boundaries");
+  summary.strategy = "refined-layout";
+  return result.starts.map((i, k) =>
+    joinSpan(refLines.slice(i, result.starts[k + 1] ?? layout.end)),
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -3213,8 +3730,8 @@ async function getRefLines(
  */
 async function parsePDFReferencesImpl(
   reader: any,
-  options: PDFParseOptions = {},
-  diagnostics?: PDFParseDiagnostics,
+  options: PDFParseOptions,
+  diagnostics: PDFParseDiagnostics,
 ): Promise<RefItem[]> {
   const session = new PDFReadSession(reader, options);
   const onProgress: ParseProgress = (...args) => {
@@ -3234,7 +3751,7 @@ async function parsePDFReferencesImpl(
       ztoolkit.log("[pdfparser] PDFViewerApplication unavailable");
       return [];
     }
-    const refLines = await getRefLines(
+    const region = await getRefLines(
       viewer.app,
       !!options.fromCurrentPage,
       viewer.manualPage,
@@ -3244,38 +3761,11 @@ async function parsePDFReferencesImpl(
       session,
     );
     session.check("segmentation");
-    if (refLines.length == 0) {
-      ztoolkit.log("[pdfparser] getRefLines: 0 refLines");
-      return [];
-    }
-    // Region selection/probes retain their established merger. Only the final
-    // confirmed block may use the conservative grouped-study sequence path.
-    const grouped = segmentGroupedStudyReferences(refLines);
-    const merged = grouped?.refs ?? mergeSameRef(refLines, diagnostics);
-    if (diagnostics) {
-      diagnostics.segmentation = {
-        strategy: grouped ? "grouped-study" : "legacy-merge",
-        sourceLineCount: refLines.length,
-        ...(grouped
-          ? {
-              entries: grouped.entries,
-              decisions: grouped.decisions,
-              sourceLines: refLines.map((line, lineIndex) => ({
-                lineIndex,
-                page: line.pageNum!,
-                column: line.column!,
-                x: line._x ?? line.x,
-                y: line.y,
-              })),
-            }
-          : {}),
-      };
-    }
+    const merged = await segmentRegion(region, options, diagnostics, session);
+    session.check("segmentation");
+    if (!merged.length) return [];
+    onProgress(getString("parser-done"), 100);
     ztoolkit.log(`[pdfparser] ${merged.length} references`);
-    if (merged.length == 0) {
-      ztoolkit.log("[pdfparser] mergeSameRef: 0 references");
-      return [];
-    }
     const references: RefItem[] = [];
     // Year-first citations can be numbered ("1. 2018. ..."). Keep the
     // general number detector strict around decimals/DOIs; allow stripping
@@ -3407,7 +3897,13 @@ export interface PDFParseDiagnostics {
   /** Attribution over selected, preprocessed lines, not raw glyph spans or
    * proof that the selector found every source bibliography line. */
   segmentation?: {
-    strategy: "legacy-merge" | "grouped-study";
+    strategy:
+      | "legacy-merge"
+      | "grouped-study"
+      | "recovered-numbering"
+      | "refined-layout";
+    reviewed?: number;
+    reviewFailed?: boolean;
     sourceLineCount: number;
     entries?: GroupedStudyEntry[];
     decisions?: GroupedStudyDecision[];
@@ -3429,6 +3925,8 @@ export interface PDFParseDiagnostics {
 }
 
 export interface PDFParseOptions extends PDFReadOptions {
+  /** Only supplied for explicitly enabled, user-initiated fresh reads. */
+  review?: BoundaryReviewer;
   fromCurrentPage?: boolean;
   onProgress?: ParseProgress;
   onDiagnostics?: (diagnostics: PDFParseDiagnostics) => void;
@@ -3498,6 +3996,21 @@ export async function parsePDFReferencesDetailed(
   diagnostics.numbering = diagnoseNumbering(diagnostics.entries);
   if (diagnostics.numbering.missing.length)
     diagnostics.warnings.push("printed-number-gap");
+  // If a second numbered citation still follows a DOI, even the final
+  // entry can be incomplete without a visible gap. Never cache it as whole.
+  if (
+    diagnostics.status === "extracted" &&
+    refs.some((r) => {
+      const text = r.text || "";
+      const end = text.match(/\b10\.\d{4,9}\/\S+\s+(?=[[(\d])/);
+      if (!end) return false;
+      const tail = text.slice(end.index! + end[0].length);
+      return numAtStart(tail) && continuationEvidence(tail);
+    })
+  ) {
+    diagnostics.status = "partial";
+    diagnostics.warnings.push("possible-joined-references");
+  }
   if (diagnostics.numbering.duplicates.length)
     diagnostics.warnings.push("duplicate-printed-number");
   if (diagnostics.numbering.startsAtOne === false)

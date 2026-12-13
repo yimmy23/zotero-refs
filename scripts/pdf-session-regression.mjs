@@ -1,3 +1,4 @@
+import { boundaries } from "./load-boundaries.mjs";
 /** Production parser/session tests against reader-owned in-memory doubles only. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -49,7 +50,7 @@ const deferred = () => {
 const settle = async () => {
   for (let i = 0; i < 100; i++) await Promise.resolve();
 };
-function environment() {
+function environment(engine = boundaries) {
   let now = 0,
     id = 0;
   const timers = new Map();
@@ -73,13 +74,18 @@ function environment() {
   const session = compile(
     "src/pdf/parserSession.ts",
     { "../utils/window": timerAPI },
-    { Date: { now: () => now } },
+    {
+      Date: { now: () => now },
+      Zotero: { getMainWindow: () => ({ AbortController }) },
+    },
   );
   const parser = compile(
     "src/pdf/parser.ts",
     {
       "../core/text": text,
       "./groupedReferences": grouped,
+      "./taggedText": compile("src/pdf/taggedText.ts"),
+      "./boundaryEngine": engine,
       "./groupedStudyReferences": groupedStudy,
       "./parserSession": session,
       "../utils/prefs": { getPref: () => 4 },
@@ -483,6 +489,227 @@ await check(
     assert.ok(!result.refs[5].identifiers.DOI);
   },
 );
+// Force a single disputed line on a synthetic PDF. All downstream mapping,
+// progress, review timeout and reader cancellation use the production path.
+for (const mode of [
+  "accept",
+  "timeout",
+  "cancel",
+  "switch",
+  "failure",
+  "abstain",
+]) {
+  await check("optional boundary review: " + mode, async () => {
+    const env = environment({
+      ...boundaries,
+      refineBoundaries: (lines, rule, review) =>
+        boundaries.refineBoundaries(lines, rule, review, () => ({
+          ml: rule,
+          prob: rule,
+          hybrid: rule,
+          deep: [0, 2, 4, 6],
+        })),
+    });
+    const f = fixture([
+      item("References", 730),
+      item("Redding A. First title.", 700),
+      item("Journal of Examples. 2020; 1:11–21.", 684, 116),
+      item("Park B. Second title.", 668, 116),
+      item("Study Journal. 2021; 2:17–22.", 652, 116),
+      item("Rossi C. Third title.", 636),
+      item("Study Journal. 2023; 4:16–24.", 620, 116),
+      item("Yang D. Fourth title.", 604),
+      item("Studies. 2024; 5:111–114.", 588, 116),
+    ]);
+    const gate = deferred(),
+      ctrl = new AbortController();
+    let signal, sent;
+    const task = env.parser.parsePDFReferencesDetailed(f.reader, {
+      deadline: 5000,
+      signal: ctrl.signal,
+      review: async (windows, s) => {
+        sent = windows;
+        signal = s;
+        return gate.promise;
+      },
+    });
+    await settle();
+    assert.equal(sent?.length, 1);
+    assert.doesNotMatch(sent[0], /Redding|Journal|2020|Park/);
+    if (mode === "cancel") ctrl.abort();
+    else if (mode === "switch") {
+      f.reader.itemID++;
+      await env.advance(51);
+    } else if (mode === "timeout") await env.advance(4300);
+    else if (mode === "failure") gate.reject(new Error("service offline"));
+    else gate.resolve([mode === "accept" ? "B" : "U"]);
+    const { refs, diagnostics } = await task;
+    assert.equal(signal.aborted, true);
+    if (mode === "accept") {
+      assert.equal(diagnostics.status, "partial");
+      assert.equal(diagnostics.segmentation.strategy, "refined-layout");
+      assert.equal(refs.length, 4);
+      assert.equal(refs[1].x, 116);
+      assert.equal(refs[1].y, 678);
+      assert.equal(refs[1].page, 0);
+      assert.match(refs[1].text, /^Park B.*2021/);
+      assert.doesNotMatch(refs[0].text, /Park/);
+    } else if (mode === "cancel" || mode === "switch") {
+      assert.equal(diagnostics.status, "cancelled");
+      assert.deepEqual(refs, []);
+    } else {
+      assert.equal(refs.length, 3);
+      assert.equal(diagnostics.status, "extracted");
+      assert.equal(!!diagnostics.segmentation.reviewFailed, mode !== "abstain");
+      assert.match(refs[0].text, /Park B/);
+    }
+    gate.resolve(["B"]);
+    await settle();
+    env.assertReleased(f.pages);
+  });
+}
+
+// In some tagged PDFs only the running footer reaches getTextContent.
+// The image bounding box and the marked-content ID must agree with the tag.
+function taggedPage(f, role = "Span") {
+  const page = f.pages[0],
+    tree = { role: "Root", children: [] };
+  const ops = { fnArray: [], argsArray: [] };
+  function add(op, ...args) {
+    ops.fnArray.push(op);
+    ops.argsArray.push(args);
+  }
+  function span(str, x, y, w = 350) {
+    const id = tree.children.length;
+    tree.children.push({
+      role,
+      alt: str,
+      children: [{ type: "content", id: "p9R_mc" + id }],
+    });
+    add(70, "P", id);
+    add(10);
+    add(12, w, 0, 0, 10, x, y);
+    add(85, "img", 2, 2);
+    add(11);
+    add(71);
+  }
+  span("REFERENCES AND NOTES", 100, 740);
+  for (let n = 1; n <= 6; n++) {
+    const y = 710 - n * 22;
+    if (n === 1) {
+      span("1. Rossi A. Example ", 100, y, 100);
+      span("-factor. Journal 2022;1:21–24. ", 203, y, 137);
+    } else
+      span(
+        (n === 4 ? "4. . " : n + ". ") +
+          "Rossi A. Example. Journal 2022;1:21–24. ",
+        100,
+        y,
+        240,
+      );
+    span("doi:10.10", 338, y, 39);
+    span("00/test" + n, 373, y, 45);
+  }
+  page.getStructTree = async () => tree;
+  page.getOperatorList = async () => ops;
+  return { page, tree, ops };
+}
+await check(
+  "tagged image citations use actual page boxes and join split identifiers",
+  async () => {
+    const env = environment(),
+      f = fixture([item("Footnote", 15), item("β", 690, 199, 4)]);
+    const { ops, tree } = taggedPage(f);
+    const original = JSON.stringify([ops, tree]);
+    const result = await env.parser.parsePDFReferencesDetailed(f.reader, {
+      review: async () => assert.fail("local recovery"),
+    });
+    assert.equal(result.refs.length, 6);
+    assert.equal(result.diagnostics.status, "partial");
+    assert.ok(result.diagnostics.warnings.includes("tagged-reference-text"));
+    for (const [i, r] of result.refs.entries()) {
+      assert.equal(r.number, i + 1);
+      assert.equal(r.page, 0);
+      assert.equal(r.y, 720 - (i + 1) * 22);
+      assert.equal(r.x, 100);
+      assert.equal(r.identifiers.DOI, "10.1000/test" + (i + 1));
+      assert.match(r.text, /^Rossi A/);
+    }
+    assert.match(result.refs[0].text, /β-factor/);
+    assert.equal(JSON.stringify([ops, tree]), original);
+    env.assertReleased(f.pages);
+  },
+);
+for (const mode of [
+  "normal",
+  "figure",
+  "reused-id",
+  "repeated-image",
+  "no-transform",
+  "bad-transform",
+  "no-image",
+  "failed",
+  "cancel",
+]) {
+  await check("tagged fallback: " + mode, async () => {
+    const env = environment(),
+      f = fixture(mode === "normal" ? normal() : []);
+    const { page, tree, ops } = taggedPage(
+      f,
+      mode === "figure" ? "Figure" : "Span",
+    );
+    let calls = 0;
+    const ctrl = new AbortController();
+    if (mode === "normal")
+      page.getStructTree = async () => {
+        calls++;
+        return tree;
+      };
+    if (mode === "figure")
+      page.getOperatorList = async () => {
+        calls++;
+        return ops;
+      };
+    if (mode === "reused-id")
+      tree.children[2].children[0].id = tree.children[1].children[0].id;
+    if (mode === "repeated-image") {
+      const i = ops.fnArray.indexOf(85);
+      ops.fnArray.splice(i, 0, 85);
+      ops.argsArray.splice(i, 0, ops.argsArray[i]);
+    }
+    if (mode === "no-transform") ops.fnArray[ops.fnArray.indexOf(12)] = 44;
+    if (mode === "bad-transform")
+      ops.argsArray[ops.fnArray.indexOf(12)] = [0, 1, -1, 0, 10, 10];
+    if (mode === "no-image")
+      ops.fnArray = ops.fnArray.map((n) => (n === 85 ? 44 : n));
+    if (mode === "failed")
+      page.getOperatorList = async () => {
+        throw Error("unavailable");
+      };
+    if (mode === "cancel")
+      page.getOperatorList = () => {
+        calls++;
+        return new Promise(() => {});
+      };
+    const task = env.parser.parsePDFReferencesDetailed(f.reader, {
+      signal: ctrl.signal,
+    });
+    await settle();
+    ctrl.abort();
+    const { refs, diagnostics } = await task;
+    assert.equal(calls, mode === "cancel" ? 1 : 0);
+    assert.equal(refs.length, mode === "normal" ? 6 : 0);
+    assert.equal(
+      diagnostics.status,
+      mode === "normal"
+        ? "extracted"
+        : mode === "cancel"
+          ? "cancelled"
+          : "not-found",
+    );
+    env.assertReleased(f.pages);
+  });
+}
 console.log(
   `PDF session regression: ${passed} checks passed (no application/profile access).`,
 );

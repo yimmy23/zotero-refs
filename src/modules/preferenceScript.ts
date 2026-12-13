@@ -1,6 +1,99 @@
 import { config } from "../../package.json";
 import { getPref, setPref } from "../utils/prefs";
 import { getCNKIPassword, setCNKIPassword } from "../utils/credentials";
+import {
+  getReviewKey,
+  isReviewEndpoint,
+  setReviewKey,
+} from "../utils/reviewKey";
+
+function wireReviewSettings(root: HTMLElement) {
+  const provider = root.querySelector<HTMLSelectElement>(
+    "#refs-pref-reviewProvider",
+  );
+  if (!provider) return;
+  const field = (name: string) =>
+    root.querySelector<HTMLInputElement>(`#refs-pref-review${name}`)!;
+  const model = field("Model");
+  const path = field("CLIPath");
+  const url = field("Endpoint");
+  const key = field("Key");
+  const error = root.querySelector<HTMLElement>("#refs-review-key-error")!;
+  const show = (input: HTMLInputElement, visible: boolean) => {
+    (input.parentElement as HTMLElement).hidden = !visible;
+  };
+  let revision = 0;
+  const endpoint = () =>
+    provider.value === "compatible" ? url.value.trim() : "";
+  const update = async () => {
+    const version = ++revision;
+    const service = provider.value;
+    const cli = service === "claude" || service === "codex";
+    const compatible = service === "compatible";
+    const api = compatible || service === "openai" || service === "anthropic";
+    show(model, api || cli);
+    model.required = api;
+    root.querySelector<HTMLElement>("#refs-review-model-cli")!.hidden = !cli;
+    root.querySelector<HTMLElement>("#refs-review-model-api")!.hidden = !api;
+    model.setAttribute(
+      "aria-describedby",
+      cli ? "refs-review-model-cli" : "refs-review-model-api",
+    );
+    show(path, cli);
+    show(url, compatible);
+    const invalid = compatible && !isReviewEndpoint(endpoint());
+    url.setAttribute("aria-invalid", String(invalid && !!url.value));
+    show(key, api);
+    key.disabled = !api || invalid;
+    key.value = "";
+    error.hidden = true;
+    if (key.disabled) return;
+    const stored = await getReviewKey(service, endpoint());
+    if (revision === version && key.isConnected) key.value = stored;
+  };
+  // Zotero writes declaratively bound preferences on *every input*. Never
+  // persist a pasted URL with credentials, even while the field is edited.
+  url.value = getPref("reviewEndpoint") || "";
+  let lastURL = url.value;
+  const saveURL = () => {
+    if (url.value === lastURL || provider.value !== "compatible") return;
+    lastURL = url.value;
+    const value = endpoint();
+    setPref("reviewEndpoint", isReviewEndpoint(value) ? value : "");
+    void update();
+  };
+  url.addEventListener("input", saveURL);
+  url.addEventListener("change", saveURL);
+  provider.addEventListener("change", () => {
+    // A path is for one CLI only. Keep it when temporarily disabling review.
+    const name = provider.value;
+    if ((name === "codex" || name === "claude") && path.value) {
+      const executable = path.value.split(/[\\/]/).pop()?.toLowerCase();
+      if (executable !== name && executable !== name + ".exe") {
+        path.value = "";
+        setPref("reviewCLIPath", "");
+      }
+    }
+    void update();
+  });
+  provider.addEventListener("syncfrompreference", update);
+  key.addEventListener("input", () => {
+    ++revision;
+    error.hidden = true;
+  });
+  key.addEventListener("change", async () => {
+    if (key.disabled) return;
+    const version = ++revision;
+    const saved = await setReviewKey(
+      provider.value,
+      endpoint(),
+      key.value.trim(),
+    );
+    if (revision === version && key.isConnected) error.hidden = saved;
+  });
+  provider.value = getPref("reviewProvider") || "off";
+  void update();
+}
 
 /** Keep Zotero's declarative preference bindings; wire only UI behavior. */
 export async function registerPrefsScripts(_window: Window) {
@@ -14,6 +107,7 @@ export async function registerPrefsScripts(_window: Window) {
   ) as HTMLElement | null;
   if (!root || root.hasAttribute("data-wired")) return;
   root.setAttribute("data-wired", "true");
+  wireReviewSettings(root);
   // Not a declarative preference: the password is kept in the login manager.
   const cnkiPassword = root.querySelector<HTMLInputElement>(
     "#refs-pref-CNKI-password",

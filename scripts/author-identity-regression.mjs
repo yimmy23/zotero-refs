@@ -114,6 +114,278 @@ test("fusion corroborates the same author with given-family and surname-initials
   assert.equal(wrong.refs[0].identifiers.DOI, undefined);
 });
 
+const fusionFixture = () =>
+  load("src/core/fuse.ts", '\nexport { refTextToInfo } from "./text";\n');
+const datedTitle = "Clinical progress in oncology during 2020";
+const citation = `Smith J. ${datedTitle}. J Clin Oncol. 2024;12:45-52.`;
+const candidate = (extra = {}) => ({
+  title: datedTitle,
+  year: "2024",
+  authors: ["Smith J"],
+  identifiers: { DOI: "10.5555/actual" },
+  ...extra,
+});
+
+for (const [label, contradiction] of [
+  ["a year in the title is not the publication year", { year: "2020" }],
+  ["Li embedded in Clinical is not the first author", { authors: ["Li X"] }],
+]) {
+  test(`fusion rejects a same-title record when ${label}`, async () => {
+    const { refTextToInfo, fuseReferences } = await fusionFixture();
+    const pdf = refTextToInfo(citation);
+    assert.equal(pdf.year, "2024");
+    assert.equal(pdf.authors[0], "Smith J");
+    const result = await fuseReferences(
+      [pdf],
+      [candidate(contradiction)],
+      "crossref",
+    );
+    assert.equal(result.refs[0].identifiers.DOI, undefined);
+    assert.equal(result.refs[0].year, "2024");
+    assert.equal(result.refs[0].authors[0], "Smith J");
+    assert.equal(result.stats.unmatched, 1);
+  });
+}
+
+test("fusion accepts a matching short surname or missing API byline with exact title and year", async () => {
+  const { refTextToInfo, fuseReferences } = await fusionFixture();
+  for (const authors of [["Li X"], []]) {
+    const pdf = refTextToInfo(citation.replace("Smith J", "Li X"));
+    const result = await fuseReferences(
+      [pdf],
+      [candidate({ authors })],
+      "crossref",
+    );
+    assert.equal(result.stats.title, 1);
+    assert.equal(result.refs[0].identifiers.DOI, "10.5555/actual");
+    assert.equal(result.refs[0].authors[0], "Li X");
+  }
+});
+
+test("a same-title row cannot take a later printed DOI's metadata in either list order", async () => {
+  const { refTextToInfo, fuseReferences } = await fusionFixture();
+  const weak = { ...refTextToInfo(citation), page: 7 };
+  const exact = {
+    ...refTextToInfo(
+      `${citation.replace("45-52", "135-152")} DOI: 10.5555/actual.`,
+    ),
+    page: 8,
+  };
+  assert.equal(exact.identifiers.DOI, "10.5555/actual");
+  const remote = candidate({
+    identifiers: { DOI: "https://doi.org/10.5555/ACTUAL", PMID: "12345678" },
+  });
+  const other = candidate({
+    title: "A completely unrelated study",
+    identifiers: { DOI: "10.5555/other" },
+  });
+  for (const pdf of [
+    [weak, exact],
+    [exact, weak],
+  ]) {
+    for (const api of [
+      [remote, other],
+      [other, remote],
+    ]) {
+      const { refs, stats } = await fuseReferences(pdf, api, "semanticscholar");
+      assert.equal(stats.id, 1);
+      assert.equal(stats.title, 0);
+      assert.equal(stats.unmatched, 1);
+      assert.equal(refs.length, 2);
+      for (const [i, original] of pdf.entries()) {
+        assert.equal(refs[i].text, original.text);
+        assert.equal(refs[i].page, original.page);
+        assert.equal(
+          refs[i].identifiers.DOI,
+          original === exact ? "10.5555/actual" : undefined,
+        );
+        assert.equal(
+          refs[i].identifiers.PMID,
+          original === exact ? "12345678" : undefined,
+        );
+      }
+    }
+  }
+});
+
+test("arXiv revisions identify one work unless another printed identifier conflicts", async () => {
+  const { fuseReferences } = await fusionFixture();
+  const remote = candidate({
+    identifiers: { arXiv: "2401.12345v3", DOI: "10.5555/actual" },
+  });
+  for (const conflict of [false, true]) {
+    const identifiers = { arXiv: "2401.12345v1" };
+    if (conflict) identifiers.DOI = "10.5555/different";
+    const { refs, stats } = await fuseReferences(
+      [{ identifiers }],
+      [remote],
+      "openalex",
+    );
+    assert.equal(stats.id, conflict ? 0 : 1);
+    assert.equal(refs[0].identifiers.arXiv, "2401.12345v1");
+    assert.equal(
+      refs[0].identifiers.DOI,
+      conflict ? "10.5555/different" : "10.5555/actual",
+    );
+    assert.equal(refs[0].title, conflict ? undefined : datedTitle);
+  }
+});
+
+test("a candidate must be unique in both lists before borrowing identifiers", async () => {
+  const { refTextToInfo, fuseReferences } = await fusionFixture();
+  const pdf = refTextToInfo(citation);
+  const api = candidate();
+  for (const [left, right] of [
+    [[pdf, pdf], [api]],
+    [[pdf], [api, candidate({ identifiers: { DOI: "10.5555/other" } })]],
+    [
+      [api],
+      [
+        candidate({ identifiers: { ...api.identifiers, PMID: "12345678" } }),
+        candidate({ identifiers: { ...api.identifiers, PMID: "23456789" } }),
+      ],
+    ],
+    [
+      [api, api],
+      [candidate({ identifiers: { ...api.identifiers, PMID: "12345678" } })],
+    ],
+  ]) {
+    const { refs, stats } = await fuseReferences(left, right, "openalex");
+    assert.equal(stats.unmatched, left.length);
+    assert.deepEqual(
+      globalThis.structuredClone(refs),
+      globalThis.structuredClone(left),
+    );
+  }
+});
+
+test("verified Crossref order cannot override a conflicting byline or year", async () => {
+  const { refTextToInfo, fuseReferences } = await fusionFixture();
+  const anchors = [1, 2, 3].map((number) => ({
+    number,
+    identifiers: { DOI: "10.5555/anchor." + number },
+  }));
+  const pdf = [...anchors, { ...refTextToInfo(citation), number: 4 }];
+  for (const [fields, expected] of [
+    [{ authors: ["Li X"] }, 0],
+    [{ year: "2020" }, 0],
+    [{}, 1],
+  ]) {
+    const api = [...anchors, candidate({ title: undefined, ...fields })];
+    const { refs, stats } = await fuseReferences(pdf, api, "crossref");
+    assert.equal(stats.positional, expected);
+    assert.equal(
+      refs[3].identifiers.DOI,
+      expected ? "10.5555/actual" : undefined,
+    );
+  }
+});
+
+test("Crossref skips lookups when the whole list matched by title or the order contradicts a match", async () => {
+  const { refTextToInfo, fuseReferences } = await fusionFixture();
+  const pdf = [1, 2, 3].map((number) => ({
+    ...refTextToInfo(citation.replace("oncology", "group " + number)),
+    number,
+  }));
+  const api = pdf.map(({ title, number }) =>
+    candidate({
+      title,
+      identifiers: { DOI: "10.5555/work." + number },
+    }),
+  );
+  for (const list of [api, [api[1], api[0], { ...api[2], title: undefined }]]) {
+    let calls = 0;
+    const { stats } = await fuseReferences(pdf, list, "crossref", async () => {
+      calls++;
+      return null;
+    });
+    assert.equal(calls, 0);
+    assert.equal(stats.title, list === api ? 3 : 2);
+    assert.equal(stats.positional, 0);
+  }
+});
+
+test("duplicate DOI rows neither append copies nor verify the positions of unknown records", async () => {
+  const { fuseReferences } = await fusionFixture();
+  const same = candidate();
+  const other = { identifiers: { DOI: "10.5555/other" } };
+  const api = [same, same, other];
+  const result = await fuseReferences([same], api, "crossref");
+  assert.equal(result.stats.appended, 0);
+  assert.equal(result.refs.length, 1);
+  const pdf = [same, same, same, { identifiers: {} }].map((row, i) => ({
+    ...row,
+    number: i + 1,
+  }));
+  const order = await fuseReferences(
+    pdf,
+    [same, same, same, other],
+    "crossref",
+  );
+  assert.equal(order.stats.positional, 0);
+  assert.equal(order.refs[3].identifiers.DOI, undefined);
+});
+
+test("volume and first page must not come from the endpoints of a page range", async () => {
+  const { fuseReferences, refTextToInfo } = await fusionFixture();
+  for (const format of ["2024;12(3):45", "2024, 12, 45"]) {
+    const pdf = {
+      ...refTextToInfo(citation),
+      text: citation.replace("2024;12:45", format),
+    };
+    for (const [pages, expected] of [
+      ["45, 52", 0],
+      ["2024, 12", 0],
+      ["12, 45", 1],
+    ]) {
+      const remote = candidate({
+        title: undefined,
+        text: "Smith et al., 2024, " + pages,
+      });
+      const { stats } = await fuseReferences([pdf], [remote], "crossref");
+      assert.equal(stats.volPage, expected, format + " vs " + pages);
+    }
+  }
+});
+
+test("an electronic journal and a cached title with missing fields retain exact title evidence", async () => {
+  const { fuseReferences, refTextToInfo } = await fusionFixture();
+  const text = citation.replace("J Clin Oncol", "eClinicalMedicine");
+  for (const pdf of [
+    refTextToInfo(text),
+    { identifiers: {}, text, title: datedTitle },
+  ]) {
+    const { stats } = await fuseReferences([pdf], [candidate()], "crossref");
+    assert.equal(stats.title, 1);
+  }
+});
+
+test("Crossref checks require consistent resolved authors and years when titles are missing", async () => {
+  const { fuseReferences, refTextToInfo } = await fusionFixture();
+  const pdf = [1, 2, 3].map((number) => ({
+    ...refTextToInfo(citation.replace("oncology", "group " + number)),
+    number,
+  }));
+  const api = pdf.map(({ number }) => ({
+    identifiers: { DOI: "10.5555/work." + number },
+  }));
+  for (const mismatch of [null, { year: "2020" }, { authors: ["Li X"] }]) {
+    let calls = 0;
+    const { stats } = await fuseReferences(
+      pdf,
+      api,
+      "crossref",
+      async (doi) => {
+        calls++;
+        const index = Number(doi.at(-1)) - 1;
+        return { ...pdf[index], ...api[index], ...(index === 0 && mismatch) };
+      },
+    );
+    assert.equal(calls, 3);
+    assert.equal(stats.positional, mismatch ? 0 : 3);
+  }
+});
+
 test("fusion carries the truncation status of the selected byline", async () => {
   const { fuseReferences } = await load("src/core/fuse.ts");
   const doi = { DOI: "10.5555/exact" };

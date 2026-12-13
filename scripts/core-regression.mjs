@@ -510,6 +510,7 @@ test("Fusion volume and page fallback requires author corroboration", async () =
   const pdf = {
     ...ref("An original study", undefined, "2020"),
     text: "Jones J. An original study. Journal. 2020; 12:100-110.",
+    authors: ["Jones J"],
   };
   const api = {
     ...ref("", "10.1234/unrelated", "2020"),
@@ -524,6 +525,11 @@ test("Fusion volume and page fallback requires author corroboration", async () =
     (await fuseReferences([pdf], [{ ...api, authors: ["Jones"] }], "crossref"))
       .stats.volPage,
     1,
+  );
+  assert.equal(
+    (await fuseReferences([pdf], [{ ...api, authors: ["Smith"] }], "crossref"))
+      .stats.volPage,
+    0,
   );
 });
 

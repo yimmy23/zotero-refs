@@ -393,6 +393,7 @@ function fixture(options = {}) {
           getReferencesByAPI: async () => null,
         },
         "../pdf/parser": { parsePDFReferences: async () => [] },
+        "../pdf/reviewProvider": {},
         "./batchImport": {},
         ...overrides,
       },
@@ -2473,6 +2474,63 @@ function attachSyntheticReader(env, item) {
       : undefined;
 }
 
+test("only an opted-in force refresh may offer the PDF parser online review", async () => {
+  const env = fixture(),
+    item = host();
+  attachSyntheticReader(env, item);
+  env.prefs.set("autoRefresh", true);
+  env.prefs.set("notAutoRefreshItemTypes", "");
+  env.prefs.set("savePDFReferences", false);
+  env.prefs.set("saveAPIReferences", false);
+  env.prefs.set("reviewProvider", "codex");
+  const seen = [];
+  const requestReview = async () => [];
+  const section = env.section({
+    "../pdf/reviewProvider": { requestReview },
+    "../pdf/parser": {
+      parsePDFReferences: async (_reader, options) => {
+        seen.push(options.review);
+        options.onDiagnostics({
+          status: "ok",
+          segmentation: { reviewFailed: !!options.review },
+        });
+        return pdfReferences(3);
+      },
+    },
+  });
+  const panel = referencesPanel(env, section);
+  await panel.render(item);
+  await env.fire(350);
+  await tick();
+  assert.deepEqual(seen, [undefined], "auto refresh must remain local");
+  const reload = (useCache, fromCurrentPage = false) =>
+    section.refresh(panel.doc.body, item, section.getState(item), () => {}, {
+      useCache,
+      fromCurrentPage,
+    });
+  await reload(true);
+  await reload(true, true);
+  await reload(false);
+  assert.equal(panel.rows().length, 3, "failure must retain the local list");
+  assert.match(section.getState(item).sourceUsed, /panel-review-failed/);
+  assert.equal(section.getState(item).partial, false);
+  await reload(false, true);
+  env.prefs.set("reviewProvider", "off");
+  await reload(false);
+  assert.doesNotMatch(section.getState(item).sourceUsed, /panel-review-failed/);
+  env.prefs.delete("reviewProvider");
+  await reload(false);
+  assert.deepEqual(seen, [
+    undefined,
+    undefined,
+    undefined,
+    requestReview,
+    requestReview,
+    undefined,
+    undefined,
+  ]);
+});
+
 test("References displays ready API results before pending PDF and only saves final fusion", async () => {
   const env = fixture(),
     item = host(),
@@ -2820,9 +2878,11 @@ test("DOI fusion checks receive refresh and interaction deadline", async () => {
     year: "2020",
     text: `Smith. Synthetic clinical treatment outcomes ${i}. 2020.`,
   }));
-  const api = pdf.map((r, i) => ({
-    ...r,
+  // DOI-only deposits need positional checks. Fully titled references
+  // can now be matched locally without any metadata requests.
+  const api = pdf.map((_, i) => ({
     identifiers: { DOI: `10.5555/${i}` },
+    authors: [],
   }));
   let received = [];
   const section = env.section({

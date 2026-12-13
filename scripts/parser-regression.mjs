@@ -1,3 +1,4 @@
+import { boundaries } from "./load-boundaries.mjs";
 /** Deterministic synthetic PDF text layers; no Zotero profile or PDF corpus. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -53,6 +54,8 @@ const parser = compile(
   {
     "../core/text": text,
     "./groupedReferences": grouped,
+    "./taggedText": compile("src/pdf/taggedText.ts"),
+    "./boundaryEngine": boundaries,
     "./groupedStudyReferences": groupedStudy,
     "../utils/prefs": { getPref: () => 4 },
     "../utils/locale": { getString: (key) => key },
@@ -354,6 +357,27 @@ await check(
     assert.match(lines[1].text, /^Beta B/);
   },
 );
+await check(
+  "an indented quantity cannot steal the next explicit printed number",
+  async () => {
+    const rows = [
+      item("References", 100, 710),
+      item(reference(1), 100, 690),
+      item("2. Rossi B. Results from a phase", 100, 670),
+      item("3 trial. Journal 2019;8:11-29. doi:10.5555/item2", 116, 655),
+      item("3. Wang C. Trial design. Journal 2021;1:41-65.", 100, 640),
+      item(reference(4), 100, 625),
+    ];
+    const refs = await parse([rows]);
+    assert.equal(refs.length, 4);
+    assert.equal(refs[1].identifiers.DOI, "10.5555/item2");
+    assert.match(refs[1].text, /phase 3 trial/);
+    assert.match(refs[2].text, /^Wang/);
+    assert.equal(refs[2].x, 100);
+    assert.equal(refs[2].y, 650);
+  },
+);
+
 await check(
   "unnumbered hanging references preserve book and article boundaries",
   async () => {
@@ -1022,6 +1046,98 @@ await check(
     const pages = linkedBibliography();
     pages[4].push(item("110", 80, 40, 10, 20));
     expectRefs(await parse(pages, { fromCurrentPage: true }, 4), 14);
+  },
+);
+
+for (const [heading, first, expectedCount] of [
+  ["Supplementary references", 1, 4],
+  ["Methods References", 8, 4],
+  ["Additional References", 5, 8],
+]) {
+  await check(
+    `a plain bibliography precedes ${heading} on its own page (first ${first})`,
+    async () => {
+      const refs = await parse([
+        [
+          ...oneColumn(4),
+          item(heading, 100, 568, 11, 180),
+          ...Array.from({ length: 4 }, (_, i) =>
+            item(
+              reference(first + i).replace("Clinical", "Later"),
+              100,
+              546 - i * 20,
+            ),
+          ),
+        ],
+      ]);
+      expectRefs(refs, expectedCount);
+      assert.deepEqual(
+        refs.map((ref) => `${ref.number}. ${ref.text}`),
+        Array.from({ length: expectedCount }, (_, i) =>
+          i < 4
+            ? reference(i + 1)
+            : reference(i + 1).replace("Clinical", "Later"),
+        ),
+      );
+    },
+  );
+}
+await check(
+  "a qualified heading with the expected number still needs citation evidence",
+  async () => {
+    const page = [
+      ...oneColumn(4),
+      item("Methods References", 100, 568, 11, 180),
+      item("5. Participants enrolled in 2021.", 100, 546),
+      item("6. Allocation ratio 1:1 during 2021.", 100, 526),
+    ];
+    expectRefs(await parse([page]), 4);
+    page.splice(
+      6,
+      2,
+      item("5. AuthorE A. Clinical study.", 100, 546),
+      item("Journal. 2020; 1:11–21. doi:10.1000/ref5", 112, 530),
+      item(reference(6), 100, 508),
+    );
+    const refs = await parse([page]);
+    expectRefs(refs, 6);
+    assert.equal(refs[4].identifiers.DOI, "10.1000/ref5");
+  },
+);
+await check(
+  "an earlier numbered table beneath a plain heading cannot displace a supplement bibliography",
+  async () => {
+    const refs = await parse([
+      [
+        item("References", 100, 720, 12, 120),
+        ...[1, 2, 3, 4].map((n) =>
+          item(`${n}. Treatment group in 2021.`, 100, 720 - n * 20),
+        ),
+        item("Supplementary References", 100, 620, 12, 180),
+        ...[1, 2, 3].map((n) => item(reference(n), 100, 620 - n * 20)),
+      ],
+    ]);
+    expectRefs(refs, 3);
+    assert.ok(refs.every((ref) => ref.text.includes("Clinical study")));
+  },
+);
+await check(
+  "a same-page restart owns the rest of its bibliography on later pages",
+  async () => {
+    const refs = await parse([
+      [
+        ...oneColumn(4),
+        item("Supplemental References", 100, 568, 11, 180),
+        ...[1, 2, 3, 4].map((n) =>
+          item(reference(n).replace("Clinical", "Later"), 100, 568 - n * 20),
+        ),
+      ],
+      [5, 6, 7].map((n) =>
+        item(reference(n).replace("Clinical", "Later"), 100, 750 - n * 20),
+      ),
+    ]);
+    expectRefs(refs, 4);
+    assert.ok(refs.every((ref) => ref.text.includes("Clinical study")));
   },
 );
 
@@ -2289,6 +2405,121 @@ const continuationLine = (text, y, x = 100, pageNum = 0, width = 350) => ({
   _height: [10],
 });
 await check(
+  "a gap before a verified run keeps the printed labels and complete text without DOI hints",
+  async () => {
+    const labels = [1, 2, 3, 4, 8, 9, 10, 11];
+    const texts = labels.map((n) => reference(n).split(" doi:")[0]);
+    const page = [
+      item("References", 100, 715, 12, 100),
+      ...texts.map((t, i) => item(t, i < 4 ? 100 : 107, 690 - i * 20)),
+    ];
+    const refs = await parse([page]);
+    assert.deepEqual(
+      refs.map((ref) => ref.number),
+      labels,
+    );
+    assert.deepEqual(
+      refs.map((ref) => ref.text),
+      texts.map((t) => t.replace(/^\d+\. /, "")),
+    );
+  },
+);
+await check(
+  "gap recovery is independent of diagnostic reporting and preserves wrapped DOI tails",
+  () => {
+    const labels = [1, 2, 3, 4, 7, 8, 9, 10];
+    const lines = labels.flatMap((n, i) => [
+      continuationLine(reference(n).split(" doi:")[0], 690 - i * 40),
+      continuationLine(`doi:10.1000/ref${n}`, 674 - i * 40, 112),
+    ]);
+    const visible = parser.mergeNumberedRefs(lines);
+    const diagnostics = { status: "not-found", warnings: [] };
+    const detailed = parser.mergeNumberedRefs(lines, diagnostics);
+    assert.deepEqual(
+      visible.map((l) => l.text),
+      labels.map(reference),
+    );
+    assert.deepEqual(detailed, visible);
+    assert.equal(diagnostics.status, "partial");
+  },
+);
+await check(
+  "a block of numbered prose cannot consume the preceding citation or hide a verified run",
+  async () => {
+    const labels = [1, 2, 3, 4, 7, 8, 9, 10];
+    const lines = labels.map(reference);
+    lines.splice(
+      4,
+      0,
+      ...[14, 15, 16].map(
+        (n) => `${n}. Enrolment year 2021; allocation ratio 1:1.`,
+      ),
+    );
+    const refs = await parse([
+      [
+        item("References", 100, 700),
+        ...lines.map((t, i) => item(t, 100, 680 - i * 20)),
+      ],
+    ]);
+    assert.deepEqual(
+      refs.map((r) => `${r.number}. ${r.text}`),
+      labels.map(reference),
+    );
+  },
+);
+for (const [what, change] of [
+  [
+    "numbered body text",
+    (rows) =>
+      rows.map((r, i) => ({
+        ...r,
+        text: `${i + 7}. Participants enrolled during 2020; allocation ratio 1:1.`,
+      })),
+  ],
+  ["an appendix", (rows) => [continuationLine("Appendix", 575), ...rows]],
+  ["a competing column", (rows) => rows.map((r) => ({ ...r, x: 330 }))],
+  ["a later page", (rows) => rows.map((r) => ({ ...r, pageNum: 1 }))],
+  [
+    "a late missing label",
+    (rows) => [...rows, continuationLine(reference(6), 470)],
+  ],
+  [
+    "a repeated candidate label",
+    (rows) => [...rows, continuationLine(reference(8), 490)],
+  ],
+  [
+    "a restarted list",
+    (rows) => [continuationLine(reference(1), 575), ...rows],
+  ],
+  ["two unsupported starts", (rows) => rows.slice(0, 2)],
+  [
+    "a change of numbering style",
+    (rows) =>
+      rows.map((r, i) => ({
+        ...r,
+        text: r.text.replace(/^\d+\./, `[${i + 7}]`),
+      })),
+  ],
+]) {
+  await check(`a numbering gap cannot promote ${what}`, () => {
+    const prefix = [1, 2, 3, 4].map((n, i) =>
+      continuationLine(reference(n), 650 - i * 20),
+    );
+    const tail = [7, 8, 9].map((n, i) =>
+      continuationLine(reference(n), 560 - i * 20),
+    );
+    const diagnostics = { status: "not-found", warnings: [] };
+    const result = parser.mergeNumberedRefs(
+      [...prefix, ...change(tail)],
+      diagnostics,
+    );
+    assert.ok(result.every((row) => parser.numAtStart(row.text) < 7));
+    assert.ok(!diagnostics.warnings.includes("recovered-numbered-run"));
+    if (what === "numbered body text")
+      assert.equal(result.at(-1).text, reference(4));
+  });
+}
+await check(
   "numbered and hanging citations preserve numeric ranges and source-confirmed DOI hyphens",
   () => {
     for (const numbered of [true, false])
@@ -2699,6 +2930,8 @@ await check(
       {
         "../core/text": text,
         "./groupedReferences": grouped,
+        "./taggedText": compile("src/pdf/taggedText.ts"),
+        "./boundaryEngine": boundaries,
         "./groupedStudyReferences": groupedStudy,
         "../utils/prefs": { getPref: () => 4 },
         "../utils/locale": { getString: (key) => key },

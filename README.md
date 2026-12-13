@@ -37,6 +37,14 @@ The list loads automatically (configurable) and is a single **fused** view: the 
 - **Per row**: solid = already in your library, dimmed = not. Click to **copy the citation** (clean text, list numbering stripped) · long-press to **edit** the raw text (`Esc` cancels) · `Ctrl+click` to **locate in library / open in browser** · `+` to **import and bidirectionally relate** (`Ctrl+click +` picks the target collection) · `−` to unlink. Every control has a hover tooltip. Works flagged as **retracted** by OpenAlex / PubMed carry a red RETRACTED badge and ask for confirmation before import.
 - **Toolbar**: labelled Refresh and Import All buttons retain the original icons. The More menu exposes a fresh fetch, parsing from the current PDF page, and copying the list as plain text, Markdown or CSV. Filtering supports citation text, authors, identifiers and badges, with a result count and clear button. Import All uses exactly the same filter and asks for confirmation. Click its progress window to stop; double-click the count to copy the whole list. Rows support Enter to copy, Ctrl/Cmd+Enter to locate, and F2 to edit.
 
+### PDF boundary review
+
+Numbered lists and recognized study groups keep their original boundaries. For uncertain layouts, Refs combines a small classifier with a bidirectional GRU and sequence probabilities. It uses the original PDF lines and positions. Inferred or recovered entries are marked for review and excluded from the complete PDF and fused caches.
+
+On pages with little selectable text, Refs can recover numbered references from tagged images when each text span has an unambiguous page position. Check these entries against the page. When title and author boundaries are unclear, Refs keeps the original citation and can still extract an explicit publication year.
+
+Online review is **off by default**. In Settings → Refs, select an installed, signed-in Codex or Claude CLI, or configure an OpenAI, Anthropic or compatible HTTPS API with a model ID and key. API keys are stored separately in Zotero’s login manager. A long press on Refresh or either fresh-read command in More can send up to two requests for disputed boundaries. Each request contains up to 20 coded windows of relative layout, word shapes and punctuation. The service receives no PDF, file path, title or identifier text. Ordinary clicks (including Ctrl+click) and automatic refreshes skip online review. Failed requests leave the local result intact.
+
 ### Hover card
 
 Hover any row for one integrated card: title, publication details, selected authors, abstract and source links. Verified fields from several sources fill gaps in a fixed order; one abstract is shown with its provenance, and citation counts are never added together. Explicit first/co-first and corresponding/co-corresponding authors have separate labels. When roles are unavailable, the first and last listed authors are shown; a truncated author list never implies a last author. Links follow **Full text → Paper page → PubMed → Google Scholar → Zotero**, when available. Missing abstracts are looked up through Europe PMC and PubMed using verified article identities; **Original citation** is shown when no abstract is available. Full author names are preferred when compatible source records supply them. Text is selectable and copyable; `Ctrl+wheel` zooms; translation is available when Translate for Zotero is installed. Requested translations and the original/translated view are retained when reopening the card during the current plugin session; pending requests are reused. Late source responses preserve reading position and keyboard focus.
@@ -107,6 +115,12 @@ Architecture, invariants, and verified gotchas (Fluent l10n rules, hook guarding
 安装后，文库和 PDF 阅读器的右侧条目面板会显示四个折叠区，分别是**参考文献**、**被引用**、**推荐文献**和**引文图谱**。
 
 **参考文献**：自动加载，单一**融合**列表——PDF 文本层提供骨架（论文实际印出的条目、顺序、编号、页内位置），Crossref → Semantic Scholar → OpenAlex → 知网 逐条补全元数据（尤其是 DOI；历史 699 篇语料的 DOI 覆盖率约 19% → 80%，并非本版准确率）。任一侧不可用（未打开 PDF / 无标识符 / 离线）另一侧独立成表；计数旁标注参与的来源，仅在线找到的条目带 `API` 标签追加在表尾。刷新按钮：单击刷新（优先缓存），**长按**跳过已保存来源及 HTTP 缓存重新获取，学位论文中 `Ctrl+单击` 从当前页向前解析。行内操作：实心行=已入库、半透明=未入库；单击**复制干净引文**（自动去掉序号）；长按**编辑**原文（`Esc` 取消）；`Ctrl+单击` 在文库定位或浏览器打开；`+` **导入并双向关联**（`Ctrl+单击 +` 选择目标分类）；`−` 取消关联；所有控件悬停均有提示。被 OpenAlex / PubMed 标记**撤稿**的文献显示红色「已撤稿」标签，导入前会再次确认。工具栏保留原图标并显示操作名称；“更多”菜单提供跳过缓存重新获取、从 PDF 当前页解析及纯文本／Markdown／CSV 导出。筛选支持题录、作者、标识符和徽章，并显示结果数量；批量导入遵循同一筛选条件，执行前确认，中途点击进度窗口即可停止。Enter 复制、Ctrl/Cmd+Enter 定位、F2 编辑、Alt+Enter 或“详情”按钮打开卡片；Esc 关闭卡片并返回原控件；双击计数复制全部。条目按 DOI 查询，无 DOI 时用 Extra/URL 中的 PMID 或 arXiv 号，PubMed 导入的条目同样可用。
+
+**PDF 分段复核**。连续编号和已识别的分组书目优先沿用原规则。遇到分段冲突时，轻量分类器、双向 GRU 和概率模型共同核对。自动调整或恢复的结果会提示核对，不写入完整的 PDF 和融合列表缓存。
+
+如果页面几乎没有可选文字，Refs 会尝试从带文字标记的图片中恢复连续编号的书目。只有文字与位置能一一对应时才会采用，结果会提示对照原页复核。作者与题名无法可靠拆分时，会保留原文并单独提取有明确出版信息的年份。
+
+在线复核默认关闭。在「设置 → Refs」选择已登录的 Codex 或 Claude 命令行工具，或配置 OpenAI、Anthropic、兼容接口的模型与密钥。密钥按服务或接口地址分别保存在 Zotero 登录管理器。启用后，长按刷新或在「更多」中选择「重新获取 · 跳过缓存」「从 PDF 当前页向前解析」时，可能发出最多 2 次请求，每次最多 20 个分歧位置。只发送相对版式、词形与标点编码，原文、标识符和路径留在本机。自动刷新、普通单击及 Ctrl 加单击均跳过在线复核。服务失败时保留本地结果。
 
 **悬浮卡片**：多源信息整合成一张卡片，统一展示题名、发表信息、作者、摘要及来源链接。字段按固定优先顺序补缺，只采用一份摘要并标明出处，被引次数不跨来源相加。明确的第一／共同第一作者、通讯／共同通讯作者分别展示；缺少角色标注时显示首位和末位作者，截断的名单不冒充完整名单。跳转按钮按 **阅读全文 → 论文页面 → PubMed → 谷歌学术 → Zotero** 排列，仅显示可用入口；全文链接也可能打开HTML页面。摘要缺失时通过 Europe PMC 和 PubMed 核验文献身份后补抓；仍未获得摘要时显示“原始引文”。兼容的来源提供全名时，优先展示作者全名。文字可选中、复制，`Ctrl+滚轮` 缩放；装有 Translate for Zotero 时提供翻译；当前插件会话内重新打开卡片会保留已请求的译文及原文／译文选择，并复用进行中的请求。异步更新保留滚动位置与键盘焦点。
 

@@ -6,6 +6,12 @@ pref("savePDFReferences", true);
 pref("saveAPIReferences", true);
 pref("notInLibraryOpacity", "0.7");
 
+// Optional online review on manual PDF refresh. Keys live in the login manager.
+pref("reviewProvider", "off");
+pref("reviewModel", "");
+pref("reviewEndpoint", "");
+pref("reviewCLIPath", "");
+
 // Hover popup
 pref("showPopup", true);
 pref("popupDelay", 233);

@@ -13,6 +13,10 @@ declare namespace _ZoteroTypes {
       "savePDFReferences": boolean;
       "saveAPIReferences": boolean;
       "notInLibraryOpacity": string;
+      "reviewProvider": string;
+      "reviewModel": string;
+      "reviewEndpoint": string;
+      "reviewCLIPath": string;
       "showPopup": boolean;
       "popupDelay": number;
       "graphPopupDelay": number;

@@ -1,3 +1,4 @@
+import { boundaries } from "./load-boundaries.mjs";
 /** Neutral flush-left bibliography fixtures; no Zotero profile, PDF or network. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -82,6 +83,8 @@ const parser = compile(
   {
     "../core/text": compile("src/core/text.ts"),
     "./groupedReferences": grouped,
+    "./taggedText": compile("src/pdf/taggedText.ts"),
+    "./boundaryEngine": boundaries,
     "./groupedStudyReferences": compile("src/pdf/groupedStudyReferences.ts"),
     "../utils/prefs": { getPref: () => 4 },
     "../utils/locale": { getString: (key) => key },
