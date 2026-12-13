@@ -90,15 +90,23 @@ export function hostIdentifiers(item: Zotero.Item): Identifiers {
   const extra = (item.getField("extra") as string) || "";
   const url = (item.getField("url") as string) || "";
   let doi = ((item.getField("DOI") as string) || "").trim();
-  if (!doi) doi = extra.match(/^DOI:\s*(10\.\S+)/im)?.[1] || "";
+  // Extra can also contain prose about other papers (e.g. "Correction of
+  // DOI: ..."). Only a field at the beginning of a line identifies this one.
+  if (!doi) doi = extra.match(/^[ \t]*DOI:[ \t]*(10\.\S+)/im)?.[1] || "";
   if (doi) ids.DOI = doi;
   const arxiv =
-    url.match(/arxiv\.org\/(?:abs|pdf)\/([^\s?#]+?)(?:\.pdf)?$/i)?.[1] ||
-    extra.match(REGEX.arXiv)?.[1];
+    url.match(
+      /^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/([^\s?#]+?)(?:\.pdf)?(?:[?#].*)?$/i,
+    )?.[1] ||
+    extra.match(
+      /^[ \t]*arXiv[.:][ \t]*((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?)(?=\s|$)/im,
+    )?.[1];
   if (arxiv) ids.arXiv = arxiv;
   const pmid =
-    extra.match(/^PMID:\s*(\d+)/im)?.[1] ||
-    url.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/)?.[1];
+    extra.match(/^[ \t]*PMID:[ \t]*(\d+)(?=\s|$)/im)?.[1] ||
+    url.match(
+      /^https?:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)(?=[/?#]|$)/i,
+    )?.[1];
   if (pmid) ids.PMID = pmid;
   return ids;
 }
@@ -121,19 +129,24 @@ export function identifiersToURL(identifiers: Identifiers): string | undefined {
   return undefined;
 }
 
+/** Use the same identity for lookup, concurrent imports and conflict checks. */
+export function identifierKey(
+  kind: "DOI" | "arXiv" | "PMID",
+  value: string,
+): string {
+  const id = value.trim().toLowerCase();
+  if (kind === "DOI") return id.replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
+  return kind === "arXiv" ? id.replace(/v\d+$/, "") : id;
+}
+
 /** An explicit shared identifier conflict outweighs any title heuristic. */
 export function identifiersConflict(a: Identifiers, b: Identifiers): boolean {
   for (const key of ["DOI", "arXiv", "PMID"] as const) {
-    const normalize = (value: string) => {
-      const normalized = value
-        .trim()
-        .toLowerCase()
-        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
-      // arXiv versions identify revisions of the same work, not distinct
-      // papers. DOI/PMID disagreement still vetoes a metadata match.
-      return key === "arXiv" ? normalized.replace(/v\d+$/, "") : normalized;
-    };
-    if (a[key] && b[key] && normalize(a[key]) !== normalize(b[key])) {
+    if (
+      a[key] &&
+      b[key] &&
+      identifierKey(key, a[key]) !== identifierKey(key, b[key])
+    ) {
       return true;
     }
   }

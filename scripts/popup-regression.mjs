@@ -925,7 +925,7 @@ function importFixture() {
   imported.fields.DOI = "10.5555/synthetic";
   env.items.set(host.id, host);
   env.items.set(imported.id, imported);
-  env.libraryIndex.invalidate = () => {};
+  env.libraryIndex.updateItem = () => {};
   env.Zotero.DB = { executeTransaction: (callback) => callback() };
   const windows = [];
   env.ztoolkit.ProgressWindow = class {

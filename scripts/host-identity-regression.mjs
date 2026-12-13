@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { fileURLToPath, URL } from "node:url";
 import { transformSync } from "esbuild";
 
 // Real cache/panel modules; only application I/O and browser mechanics are fake.
@@ -10,6 +11,58 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pkg = JSON.parse(
   fs.readFileSync(path.join(root, "package.json"), "utf8"),
 );
+
+// Zotero evaluates bootstrap.js, registers plugin locales, then calls startup.
+function loadBootstrap(locale, windows) {
+  const context = {
+    Services: { locale: { appLocaleAsBCP47: locale } },
+    Zotero: { getMainWindows: () => windows },
+  };
+  vm.runInNewContext(
+    fs.readFileSync(path.join(root, "addon/bootstrap.js"), "utf8"),
+    context,
+  );
+  return context;
+}
+
+function titlebarWindow(hasControls = true) {
+  const resources = new Set();
+  return {
+    resources,
+    document: {
+      querySelector: (selector) =>
+        hasControls &&
+        selector === '[data-l10n-id="browser-window-close-button"]',
+    },
+    MozXULElement: { insertFTLIfNeeded: (path) => resources.add(path) },
+  };
+}
+
+test("English titlebar resources precede plugin locale registration", async () => {
+  const first = titlebarWindow();
+  const second = titlebarWindow();
+  const hooks = loadBootstrap("en-US", [first, second]);
+  for (const win of [first, second]) {
+    assert.deepEqual([...win.resources], ["browser/browser.ftl"]);
+  }
+  const later = titlebarWindow();
+  await hooks.onMainWindowLoad({ window: later });
+  assert.deepEqual([...later.resources], ["browser/browser.ftl"]);
+});
+
+test("bootstrap leaves other locales and windows without those controls alone", () => {
+  const localized = titlebarWindow();
+  const other = titlebarWindow(false);
+  const closed = { ...titlebarWindow(), closed: true };
+  loadBootstrap("zh-CN", [localized]);
+  loadBootstrap("en-GB", [closed, other]);
+  loadBootstrap("en-US", []);
+  assert.equal(
+    localized.resources.size + other.resources.size + closed.resources.size,
+    0,
+  );
+});
+
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => {
@@ -1195,6 +1248,206 @@ test("citation paging discards a response belonging to the host's previous DOI",
   assert.equal(doc.body.querySelectorAll(".references-row").length, 0);
 });
 
+async function citationPanel(env, getCitationsByAPI) {
+  const citations = env.load("src/ui/citations.ts", {
+    ...env.shared,
+    "../sources": { getCitationsByAPI },
+  });
+  citations.registerCitationsSection();
+  const doc = document(),
+    summaries = [];
+  await env.panes.get("citations").onAsyncRender({
+    body: doc.body,
+    item: host(),
+    setSectionSummary: (value) => summaries.push(value),
+  });
+  const more = doc.body.querySelector(".references-load-more");
+  return {
+    citations,
+    more,
+    summaries,
+    list: doc.body.querySelector(".references-list"),
+    count: doc.body.querySelector(".references-count"),
+    click: () => more.events.get("click")(),
+    rows: () => doc.body.querySelectorAll(".references-row").map((r) => r.ref),
+  };
+}
+
+test("trashing an unrelated item preserves active panels including in-flight pages", async () => {
+  const env = fixture();
+  const section = env.section();
+  const item = host();
+  const state = section.getState(item);
+  const next = deferred();
+  const panel = await citationPanel(env, async (_ids, offset) =>
+    offset
+      ? next.promise
+      : {
+          items: [reference("First")],
+          nextOffset: 1,
+          source: "semanticscholar",
+        },
+  );
+  await panel.click();
+  const pending = panel.click();
+  const removed = new Set([item.id + 1]);
+  panel.citations.invalidateCitations(removed);
+  section.invalidatePanelState(removed);
+  next.resolve({
+    items: [reference("Second")],
+    nextOffset: 2,
+    source: "semanticscholar",
+  });
+  await pending;
+  assert.equal(section.getState(item), state);
+  assert.deepEqual(panel.rows(), [reference("First"), reference("Second")]);
+  assert.equal(panel.more.disabled, false);
+  section.invalidatePanelState(new Set([item.id]));
+  assert.notEqual(section.getState(item), state);
+  panel.citations.invalidateCitations(new Set([item.id]));
+  await panel.click();
+  assert.equal(panel.rows().length, 2);
+});
+
+test("S2 paging advances across filtered pages and stops on a nonempty final page", async () => {
+  const calls = [];
+  const panel = await citationPanel(
+    fixture(),
+    async (_ids, offset, _, source) => {
+      calls.push([offset, source]);
+      return {
+        source: "semanticscholar",
+        ...(offset === 0
+          ? { items: [], nextOffset: 5 }
+          : { items: [reference("Final result")] }),
+      };
+    },
+  );
+  await panel.click();
+  assert.equal(panel.list.message, "citations-ready");
+  assert.equal(panel.more.style.display, "");
+  await panel.click();
+  assert.deepEqual(panel.rows(), [reference("Final result")]);
+  assert.equal(panel.more.style.display, "none");
+  assert.equal(panel.summaries.at(-1), "1");
+  await panel.click();
+  assert.deepEqual(calls, [
+    [0, undefined],
+    [5, "semanticscholar"],
+  ]);
+});
+
+test("S2 rejects invalid page cursors and retries the same page without a cached bad response", async () => {
+  for (const nextOffset of [0, 5, 5.5, "10", Number.MAX_SAFE_INTEGER + 1]) {
+    const calls = [];
+    const panel = await citationPanel(
+      fixture(),
+      async (_ids, offset, _, source, options) => {
+        calls.push([offset, source, options?.cachePolicy]);
+        return {
+          source: "semanticscholar",
+          ...[
+            { items: [reference("First")], nextOffset: 5 },
+            { items: [reference("Bad page")], nextOffset },
+            { items: [reference("Last")] },
+          ][calls.length - 1],
+        };
+      },
+    );
+    await panel.click();
+    await panel.click();
+    assert.deepEqual(panel.rows(), [reference("First")]);
+    assert.match(panel.count.textContent, /⚠/);
+    assert.equal(panel.more.disabled, false);
+    await panel.click();
+    assert.deepEqual(calls[2], [5, "semanticscholar", "refresh"]);
+    assert.deepEqual(panel.rows(), [reference("First"), reference("Last")]);
+    assert.doesNotMatch(panel.count.textContent, /⚠/);
+  }
+});
+
+test("citations dedupe shared identifiers even when DOI availability changes", async () => {
+  const ref = (identifiers) => ({ ...reference("Same title"), identifiers });
+  const a = ref({ s2: "alpha" }),
+    b = ref({ s2: "beta", DOI: "10.5555/b" }),
+    c = ref({ PMID: "123" }),
+    d = ref({ PMID: "456" }),
+    conflict = ref({ s2: "alpha", DOI: "10.5555/different" });
+  const panel = await citationPanel(fixture(), async (_ids, offset) => ({
+    source: "semanticscholar",
+    ...(offset === 0
+      ? { items: [a, b, c, reference("")], nextOffset: 4 }
+      : {
+          items: [
+            ref({ s2: "alpha", DOI: "10.5555/a" }),
+            ref({ DOI: "10.5555/a" }),
+            ref({ s2: "beta" }),
+            ref({ DOI: "10.5555/B" }),
+            d,
+            conflict,
+            reference("No identifiers"),
+            reference("No identifiers."),
+          ],
+        }),
+  }));
+  await panel.click();
+  await panel.click();
+  assert.deepEqual(panel.rows(), [
+    a,
+    b,
+    c,
+    d,
+    conflict,
+    reference("No identifiers"),
+  ]);
+});
+
+test("OpenAlex paging retains its page size when preferences change mid-list", async () => {
+  const env = fixture(),
+    calls = [];
+  const works = Array.from({ length: 60 }, (_, i) => ({
+    id: "W" + (i + 1),
+    title: "Title " + (i + 1),
+  }));
+  const { openalex } = env.load("src/sources/openalex.ts", {
+    ...env.shared,
+    "../core/related": {},
+    "../core/http": {
+      http: {
+        getJSON: async (url) => {
+          const query = new URL(url).searchParams;
+          const size = Number(query.get("per-page")),
+            page = Number(query.get("page"));
+          calls.push([size, page]);
+          return {
+            results: works.slice((page - 1) * size, page * size),
+            meta: { count: works.length },
+          };
+        },
+      },
+    },
+  });
+  const panel = await citationPanel(env, async (_ids, offset, limit) => ({
+    source: "openalex",
+    ...(await openalex.getCitations({ openAlex: "W0" }, offset, limit)),
+  }));
+  env.prefs.set("citationsPageSize", 25);
+  await panel.click();
+  env.prefs.set("citationsPageSize", 50);
+  await panel.click();
+  await panel.click();
+  assert.deepEqual(calls, [
+    [25, 1],
+    [25, 2],
+    [25, 3],
+  ]);
+  assert.deepEqual(
+    panel.rows().map((r) => r.identifiers.openAlex),
+    works.map((w) => w.id),
+  );
+  assert.equal(panel.more.style.display, "none");
+});
+
 test("related recommendations cannot cache or paint an obsolete host response", async () => {
   const env = fixture(),
     item = host(),
@@ -2305,6 +2558,95 @@ test("late References refresh cannot overwrite an edit started on an existing ro
   );
 });
 
+test("menu cache and copy actions report partial lists without persisting them", async () => {
+  const env = fixture(),
+    item = host(),
+    messages = [],
+    copied = [];
+  env.globals.ztoolkit.ProgressWindow = class extends (
+    env.globals.ztoolkit.ProgressWindow
+  ) {
+    createLine({ text }) {
+      messages.push(text);
+      return this;
+    }
+    changeLine({ text }) {
+      messages.push(text);
+    }
+  };
+  env.globals.ztoolkit.Clipboard = class {
+    addText(value) {
+      copied.push(value);
+      return this;
+    }
+    copy() {}
+  };
+  const menu = env.load(
+    "src/modules/menus.ts",
+    {
+      ...env.shared,
+      "../ui/batchImport": {},
+      "../sources": {
+        getReferencesByAPI: async () => ({
+          source: "openalex",
+          status: "partial",
+          refs: [{ ...reference("Only result"), number: 51 }],
+        }),
+      },
+    },
+    "\nexport {fetchAction,copyAction};\n",
+  );
+  await menu.fetchAction([item]);
+  assert.match(messages.at(-1), /0\/1.*panel-partial/);
+  await menu.copyAction([item]);
+  assert.deepEqual(copied, ["[51] Only result"]);
+  assert.equal(messages.at(-1), "panel-partial");
+  assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
+});
+
+test("library menu never caches partial results or offers them as a complete import", async () => {
+  const env = fixture(),
+    item = host();
+  let requests = 0;
+  const imports = [];
+  const menu = env.load(
+    "src/modules/menus.ts",
+    {
+      ...env.shared,
+      "../ui/batchImport": {
+        runBatchImport: async (_host, refs, title) => {
+          imports.push({ titles: refs.map((row) => row.title), title });
+          return { stopped: 0 };
+        },
+      },
+      "../sources": {
+        getReferencesByAPI: async () =>
+          ++requests === 1
+            ? {
+                source: "openalex",
+                status: "partial",
+                refs: [reference("First")],
+              }
+            : {
+                source: "openalex",
+                status: "ok",
+                refs: [reference("First"), reference("Second")],
+              },
+      },
+    },
+    "\nexport {importAction};\n",
+  );
+  await menu.importAction([item]);
+  assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
+  assert.match(imports[0].title, /panel-partial/);
+  await menu.importAction([item]);
+  assert.doesNotMatch(imports[1].title, /panel-partial/);
+  assert.deepEqual(imports[1].titles, ["First", "Second"]);
+  await menu.importAction([item]);
+  assert.deepEqual(imports[2], imports[1]);
+  assert.equal(requests, 2);
+});
+
 for (const partial of ["api", "pdf", "pdf-partial", "pdf-ambiguous"]) {
   test(`partial ${partial} references remain visible without a complete persistent snapshot`, async () => {
     const env = fixture(),
@@ -2389,6 +2731,37 @@ test("existing correction survives a later refresh", async () => {
     fromCurrentPage: false,
   });
   assert.equal(state.refs[0].title, "User correction");
+});
+
+test("a connected References body cannot auto-fetch after disposal or a rapid rerender", async () => {
+  const env = fixture(),
+    item = host();
+  env.prefs.set("autoRefresh", true);
+  env.prefs.set("notAutoRefreshItemTypes", "");
+  let calls = 0;
+  const section = env.section({
+    "../sources": {
+      sources: { crossref: {} },
+      getReferencesByAPI: async () => {
+        calls++;
+        return null;
+      },
+    },
+  });
+  const panel = referencesPanel(env, section);
+  const pane = env.panes.get("references");
+  await panel.render(item);
+  pane.onItemChange({ body: panel.doc.body, item: null, setEnabled() {} });
+  await env.fire(350);
+  assert.equal(calls, 0);
+  await panel.render(item);
+  await panel.render(item);
+  assert.equal([...env.timers.values()].filter((t) => t.ms === 350).length, 1);
+  pane.onDestroy({ body: panel.doc.body });
+  assert.equal(env.timers.size, 0);
+  await panel.render(item);
+  await env.fire(350);
+  assert.equal(calls, 1);
 });
 
 test("cancelled first fetch remains retryable on return", async () => {

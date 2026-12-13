@@ -65,7 +65,13 @@ function fixture(options = {}) {
     unregister: (_type, id, predicate, value) =>
       inverseRelations.delete(relationKey(id, predicate, value)),
   };
-  const calls = { translate: [], requests: [], saves: 0, transactions: 0 };
+  const calls = {
+    translate: [],
+    requests: [],
+    saves: 0,
+    transactions: 0,
+    scans: 0,
+  };
   let transaction = false;
   let nextID = 10;
   let failSave = options.failSave;
@@ -182,8 +188,12 @@ function fixture(options = {}) {
       Prefs: { get: () => undefined },
       Libraries: { userLibraryID: 1 },
       Items: {
-        getAll: async (libraryID) =>
-          [...items.values()].filter((item) => item.libraryID === libraryID),
+        getAll: async (libraryID) => {
+          calls.scans++;
+          return [...items.values()].filter(
+            (item) => item.libraryID === libraryID,
+          );
+        },
         get: (id) => items.get(id),
       },
       ItemFields: { getID: (value) => value, isValidForType: () => true },
@@ -417,6 +427,80 @@ test("newly corroborated aliases join a pending import without starting another 
   const results = await Promise.all([a, b, c]);
   assert.equal(new Set(results.map((item) => item.id)).size, 1);
 });
+
+for (const identifiers of [
+  { DOI: "10.5555/other" },
+  { PMID: "12345678" },
+  { arXiv: "2312.12345" },
+]) {
+  const [kind, id] = Object.entries(identifiers)[0];
+  test(`mentions of another paper's ${kind} in Extra do not create a relation`, async () => {
+    const f = fixture();
+    const host = f.create({ title: "Host document" });
+    const other = f.create({
+      title: "Correction",
+      extra: `Correction of ${kind}:${id}`,
+    });
+    const target = ref({ identifiers });
+    const result = await f.importAll(host, [target], [], () => {});
+    assert.equal(result.ok, 1);
+    assert.deepEqual(other.relatedItems, []);
+    assert.equal(f.calls.translate.length, 1);
+    assert.deepEqual(host.relatedItems, [f.items.get(target.libItemID).key]);
+  });
+}
+
+test("identifier-only lookups use the same fields and versions as the importer", async () => {
+  const f = fixture();
+  const tests = [
+    [
+      { extra: "Note\nDOI: 10.5555/ABC" },
+      { DOI: "https://doi.org/10.5555/abc" },
+    ],
+    [{ extra: "PMID: 12345678" }, { PMID: "12345678" }],
+    [
+      { url: "https://pubmed.ncbi.nlm.nih.gov/23456789/" },
+      { PMID: "23456789" },
+    ],
+    [
+      { url: "https://arxiv.org/pdf/2312.12345v3.pdf?download=1" },
+      { arXiv: "2312.12345" },
+    ],
+    [{ extra: "arXiv: hep-th/9901001v1" }, { arXiv: "hep-th/9901001" }],
+  ].map(([fields, ids]) => [f.create(fields), ids]);
+  const imported = await f.createItemFromInfo(
+    ref({ identifiers: { arXiv: "2412.12345v2" } }),
+    [],
+  );
+  tests.push([imported, { arXiv: "2412.12345" }]);
+  for (const [item, identifiers] of tests) {
+    assert.equal(
+      await f.libraryIndex.match(ref({ title: "", identifiers })),
+      item,
+    );
+  }
+});
+
+for (const existing of [true, false]) {
+  test(`batch import indexes the library once for 25 ${existing ? "existing" : "new"} items`, async () => {
+    const f = fixture();
+    const host = f.create({ title: "Host document" });
+    const refs = Array.from({ length: 25 }, (_, i) => {
+      const DOI = `10.5555/batch-${i}`;
+      if (existing) f.create({ DOI });
+      return ref({ identifiers: { DOI } });
+    });
+    const result = await f.importAll(host, refs, [], () => {});
+    assert.equal(result.ok, refs.length);
+    assert.equal(new Set(host.relatedItems).size, refs.length);
+    assert.equal(f.calls.translate.length, existing ? 0 : refs.length);
+    assert.equal(f.calls.scans, 1);
+    for (const entry of refs) {
+      assert.equal((await f.libraryIndex.match(entry)).id, entry.libItemID);
+    }
+    assert.equal(f.calls.scans, 1);
+  });
+}
 
 test("completed import is immediately reusable without a notifier and adds a later collection", async () => {
   const f = fixture();

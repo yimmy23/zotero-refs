@@ -8,6 +8,7 @@ import type {
   Identifiers,
   MetaSource,
   PagedRefs,
+  ReferenceResult,
   RefItem,
   RefTag,
   SourceRequestOptions,
@@ -229,20 +230,57 @@ export async function getWorksBatch(
     const results: any[] = res?.results;
     if (!Array.isArray(results)) continue;
     for (const w of results) {
-      const id = bareId(w.id);
+      const id = typeof w?.id === "string" && bareId(w.id);
       if (!id) continue;
-      result.set(id, {
-        ref: mapWork(w),
-        referencedWorks:
-          withRefs && Array.isArray(w.referenced_works)
-            ? (w.referenced_works
-                .map((u: string) => bareId(u))
-                .filter(Boolean) as string[])
-            : [],
-      });
+      try {
+        result.set(id, {
+          ref: mapWork(w),
+          referencedWorks:
+            withRefs && Array.isArray(w.referenced_works)
+              ? (w.referenced_works
+                  .map((u: string) => bareId(u))
+                  .filter(Boolean) as string[])
+              : [],
+        });
+      } catch (error) {
+        ztoolkit.log("[openalex] invalid batch record", error);
+      }
     }
   }
   return result;
+}
+
+async function getReferencesResult(
+  ids: Identifiers,
+  _title?: string,
+  options?: SourceRequestOptions,
+): Promise<ReferenceResult> {
+  const full = await getWorkFull(ids, options);
+  if (!full) return { items: [], status: "unavailable" };
+  if (!full.referencedWorks.length) return { items: [], status: "empty" };
+  const batch = await getWorksBatch(full.referencedWorks, false, options);
+  const items: RefItem[] = [];
+  // A batch can fail independently. Preserve the original positions and never
+  // turn missing records into blank citations in the persistent API/FUSED cache.
+  full.referencedWorks.forEach((wid, index) => {
+    const ref = batch.get(wid)?.ref;
+    if (!ref) return;
+    const title = ref.title || ref.identifiers.DOI || ref.identifiers.PMID;
+    if (!title) return;
+    const byline = ref.authors[0] ? `${ref.authors[0]} et al., ` : "";
+    items.push({
+      ...ref,
+      number: index + 1,
+      text: `${byline}${ref.year || "n.d."}, ${title}`,
+    });
+  });
+  if (items.length === full.referencedWorks.length)
+    return { items, status: "ok" };
+  return {
+    items,
+    status: items.length ? "partial" : "unavailable",
+    error: { kind: "unavailable", recoverable: true },
+  };
 }
 
 export const openalex: MetaSource & {
@@ -314,27 +352,14 @@ export const openalex: MetaSource & {
     return mapWork(results[0]);
   },
 
+  getReferencesResult,
   async getReferences(
     ids: Identifiers,
-    _title?: string,
+    title?: string,
     options?: SourceRequestOptions,
   ): Promise<RefItem[] | null> {
-    const full = await getWorkFull(ids, options);
-    if (!full || !full.referencedWorks.length) return null;
-    const batch = await getWorksBatch(full.referencedWorks, false, options);
-    const refs: RefItem[] = full.referencedWorks.map((wid, index) => {
-      const hit = batch.get(wid);
-      const ref: RefItem = hit
-        ? { ...hit.ref }
-        : { identifiers: { openAlex: wid }, authors: [] };
-      ref.number = index + 1;
-      const firstAuthor = ref.authors?.[0];
-      ref.text = firstAuthor
-        ? `${firstAuthor} et al., ${ref.year || "n.d."}, ${ref.title || ""}`
-        : `${ref.year || "n.d."}, ${ref.title || ""}`;
-      return ref;
-    });
-    return refs;
+    const { items } = await getReferencesResult(ids, title, options);
+    return items.length ? items : null;
   },
 
   async getCitations(

@@ -140,7 +140,13 @@ export async function getReferencesByAPI(
       );
       const result = { ...state, refs: items, source: src.id };
       if (state.status === "ok" && items.length) return result;
-      if (state.status === "partial" || (!incomplete && state.error))
+      // Keep the largest usable partial list. Ties preserve source order
+      // (and the original retry cursor), while a complete answer always wins.
+      if (
+        (state.status === "partial" &&
+          (!incomplete || items.length > incomplete.refs.length)) ||
+        (!incomplete && state.error)
+      )
         incomplete = result;
       return null;
     }
@@ -248,7 +254,14 @@ export async function getCitationsByAPI(
         limit,
         options,
       );
-      if (res?.items.length || only === "semanticscholar") {
+      // A page of unresolved edges can still point to more citing works.
+      if (
+        res?.items.length ||
+        (res?.nextOffset != null &&
+          Number.isSafeInteger(res.nextOffset) &&
+          res.nextOffset > offset) ||
+        only === "semanticscholar"
+      ) {
         return res ? { ...res, source: "semanticscholar" } : null;
       }
       if (res) empty = { ...res, source: "semanticscholar" };

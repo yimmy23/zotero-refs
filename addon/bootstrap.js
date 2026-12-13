@@ -7,6 +7,30 @@
 
 var chromeHandle;
 
+// Zotero 10/11 register plugin locales after evaluating this file, before
+// startup(). That can retranslate the main window. Without the four native
+// titlebar messages, Fluent rejects that pass with an undefined reason.
+// Zotero ships browser/browser.ftl only in English. Loading it for other
+// locales can force unrelated window labels to fall back to English.
+function ensureTitlebarMessages(win) {
+  if (win.closed || !/^en(?:-|$)/i.test(Services.locale.appLocaleAsBCP47)) {
+    return;
+  }
+  try {
+    if (
+      win.document.querySelector('[data-l10n-id="browser-window-close-button"]')
+    ) {
+      win.MozXULElement?.insertFTLIfNeeded?.("browser/browser.ftl");
+    }
+  } catch (error) {
+    Zotero.logError(error);
+  }
+}
+
+for (const win of Zotero.getMainWindows()) {
+  ensureTitlebarMessages(win);
+}
+
 function install(data, reason) {}
 
 async function startup({ id, version, resourceURI, rootURI }, reason) {
@@ -35,6 +59,7 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
 }
 
 async function onMainWindowLoad({ window }, reason) {
+  ensureTitlebarMessages(window);
   await Zotero.__addonInstance__?.hooks.onMainWindowLoad(window);
 }
 

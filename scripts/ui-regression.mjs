@@ -342,6 +342,18 @@ test("collapsed native panels are scoped to the direct body and retain expanded 
   }
 });
 
+test("long graph legend entries may wrap without shrinking the color dot", () => {
+  const env = environment();
+  const doc = document();
+  env.load("src/ui/styles.ts").registerStyles({ document: doc });
+  const css = doc.getElementById(`${pkg.config.addonRef}-styles`).textContent;
+  const entry = css.match(/\.references-graph-legend-entry\s*\{([^}]+)\}/)?.[1];
+  assert.match(entry, /max-width:\s*100%/);
+  assert.match(entry, /overflow-wrap:\s*anywhere/);
+  assert.doesNotMatch(entry, /white-space:\s*nowrap/);
+  assert.match(css, /\.references-graph-legend-dot\s*\{[^}]*flex-shrink:\s*0/);
+});
+
 test("Zotero 11 uses one native search clear control and older hosts get the fallback", async () => {
   const env = environment();
   const doc = document();

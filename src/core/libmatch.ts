@@ -1,8 +1,8 @@
 import {
   hostIdentifiers,
+  identifierKey,
   identifiersConflict,
   normalizeTitle,
-  REGEX,
 } from "./text";
 import type { RefItem } from "./types";
 import { authorFamilyName } from "./authorNames";
@@ -51,31 +51,7 @@ class LibraryIndex {
             return;
           }
           if (event === "add" || event === "modify") {
-            for (const id of ids) {
-              try {
-                const item = Zotero.Items.get(Number(id));
-                if (item && item.libraryID === this.libraryID) {
-                  if (this.indexedFields.has(item.id)) {
-                    // Relations/tags also emit modify. Rebuild only when
-                    // indexed fields changed; inserting new keys alone
-                    // would leave the old DOI/title bound to this item.
-                    if (
-                      this.indexedFields.get(item.id) !== this.fingerprint(item)
-                    ) {
-                      this.dirty = true;
-                      break;
-                    }
-                    continue;
-                  }
-                  this.indexItem(item as Zotero.Item);
-                }
-              } catch {
-                // Changed fields may be temporarily unloaded. Do not keep
-                // answering from old keys until a subsequent rebuild.
-                this.dirty = true;
-              }
-            }
-            this.noMatch.clear();
+            for (const id of ids) this.updateItem(Number(id));
           } else if (event === "delete" || event === "trash") {
             // removals are rare interactively; a lazy rebuild is fine and
             // avoids reverse-map bookkeeping
@@ -94,6 +70,29 @@ class LibraryIndex {
 
   invalidate() {
     this.dirty = true;
+  }
+
+  /** Safe for both notification and immediate post-import updates. */
+  updateItem(id: number) {
+    if (this.dirty) return;
+    if (this.building) return this.invalidate();
+    try {
+      const item = Zotero.Items.get(id);
+      if (!item) return this.invalidate();
+      if (item.libraryID !== this.libraryID) return;
+      if (this.indexedFields.has(id)) {
+        // Changed fields could leave obsolete keys. Relations and collection
+        // changes alone do not require rebuilding the whole library.
+        if (this.indexedFields.get(id) !== this.fingerprint(item))
+          this.invalidate();
+      } else {
+        this.indexItem(item);
+      }
+      // Creator changes also affect negative title matches.
+      this.noMatch.clear();
+    } catch {
+      this.invalidate();
+    }
   }
 
   private async ensure(libraryID: number) {
@@ -122,22 +121,10 @@ class LibraryIndex {
     if (!item.isRegularItem() || item.deleted) return;
     const fingerprint = this.fingerprint(item);
     const id = item.id;
-    const extra = (item.getField("extra") as string) || "";
-    let doi = (item.getField("DOI") as string)?.trim();
-    if (!doi) {
-      // item types without a DOI field keep it in Extra ("DOI: 10.x/y")
-      doi = extra.match(/DOI:\s*(10\.\S+)/i)?.[1] || "";
-    }
-    if (doi) this.byDOI.set(doi.toLowerCase(), id);
-    const url = (item.getField("url") as string) || "";
-    const arxiv =
-      url.match(/arxiv\.org\/(?:abs|pdf)\/([^\s?#]+?)(?:\.pdf)?$/i)?.[1] ||
-      extra.match(REGEX.arXiv)?.[1];
-    if (arxiv) this.byArXiv.set(arxiv.toLowerCase(), id);
-    const pmid =
-      extra.match(/PMID:\s*(\d+)/i)?.[1] ||
-      url.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/)?.[1];
-    if (pmid) this.byPMID.set(pmid, id);
+    const { DOI, arXiv, PMID } = hostIdentifiers(item);
+    if (DOI) this.byDOI.set(identifierKey("DOI", DOI), id);
+    if (arXiv) this.byArXiv.set(identifierKey("arXiv", arXiv), id);
+    if (PMID) this.byPMID.set(identifierKey("PMID", PMID), id);
     const title = normalizeTitle(item.getField("title") as string);
     if (title.length >= 6) {
       const year =
@@ -221,13 +208,13 @@ class LibraryIndex {
     await this.ensure(lib);
     let id: number | undefined;
     if (ref.identifiers.DOI) {
-      id = this.byDOI.get(ref.identifiers.DOI.toLowerCase());
+      id = this.byDOI.get(identifierKey("DOI", ref.identifiers.DOI));
     }
     if (!id && ref.identifiers.arXiv) {
-      id = this.byArXiv.get(ref.identifiers.arXiv.toLowerCase());
+      id = this.byArXiv.get(identifierKey("arXiv", ref.identifiers.arXiv));
     }
     if (!id && ref.identifiers.PMID) {
-      id = this.byPMID.get(ref.identifiers.PMID);
+      id = this.byPMID.get(identifierKey("PMID", ref.identifiers.PMID));
     }
     if (!id) {
       const title = normalizeTitle(ref.title || ref.text);

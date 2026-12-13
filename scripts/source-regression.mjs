@@ -407,7 +407,7 @@ async function importerFixture(overrides = {}) {
     },
     {
       "./libmatch":
-        "export const libraryIndex={match:async()=>undefined,invalidate:()=>{}}; export const isRelated=()=>false;",
+        "export const libraryIndex={match:async()=>undefined,updateItem:()=>{}}; export const isRelated=()=>false;",
       "../utils/locale": "export const getString=(key)=>key;",
       "../sources":
         "export const sources={cnki:{getInfoByTitle:(...args)=>mocks.cnkiInfo(...args)}}; export const resolveDOIByTitle=(...args)=>mocks.resolveDOI(...args);",

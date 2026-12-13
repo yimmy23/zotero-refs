@@ -203,6 +203,120 @@ test("Related failure retry reaches recovered providers and explicit refresh rep
   assert.equal(f.calls.length, 12);
 });
 
+test("S2 citation pages with an advancing cursor stay on S2 even without displayable records", async () => {
+  const f = await fixture(({ url }) => {
+    if (url.hostname !== "api.semanticscholar.org") return failure(404);
+    return ok({ data: [{ citingPaper: null }], next: 1 });
+  });
+  const page = await f.getCitationsByAPI({ DOI: "10.5555/host" });
+  assert.equal(page.source, "semanticscholar");
+  assert.equal(page.items.length, 0);
+  assert.equal(page.nextOffset, 1);
+  assert.equal(f.calls.length, 1);
+});
+
+test("an empty final S2 first page still allows OpenAlex fallback", async () => {
+  const f = await fixture(({ url }) =>
+    url.hostname === "api.semanticscholar.org"
+      ? ok({ data: [] })
+      : ok({
+          results: [{ id: "W2", title: "Citing article" }],
+          meta: { count: 1 },
+        }),
+  );
+  const page = await f.getCitationsByAPI({
+    DOI: "10.5555/host",
+    openAlex: "W1",
+  });
+  assert.equal(page.source, "openalex");
+  assert.equal(page.items[0].title, "Citing article");
+});
+
+test("a shorter partial fallback cannot replace a fuller S2 reference list", async () => {
+  const f = await fixture(({ url }) => {
+    if (url.hostname === "api.semanticscholar.org")
+      return Number(url.searchParams.get("offset"))
+        ? failure(503)
+        : ok({ data: [paper(1), paper(2)], next: 2 });
+    if (url.hostname !== "api.openalex.org") return failure(404);
+    return url.pathname === "/works"
+      ? ok({ results: [{ id: "W2", title: "Second paper" }] })
+      : ok({ id: "W1", referenced_works: ["W2", "W3"] });
+  });
+  const page = await f.getReferencesByAPI(host);
+  assert.equal(page.status, "partial");
+  assert.equal(page.source, "semanticscholar");
+  assert.equal(page.refs.length, 2);
+  assert.equal(page.nextOffset, 2);
+});
+
+test("OpenAlex failed hydration never turns bare IDs into complete references", async () => {
+  const f = await fixture(({ url }) => {
+    if (url.hostname !== "api.openalex.org") return failure(404);
+    if (url.pathname === "/works") return failure(503);
+    return ok({ id: "W1", referenced_works: ["W2", "W3"] });
+  });
+  const result = await f.getReferencesByAPI(host);
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.refs.length, 0);
+  assert.equal(
+    await f.sources.openalex.getReferences({ openAlex: "W1" }),
+    null,
+  );
+});
+
+test("OpenAlex keeps the original numbering after a failed batch and retries only missing data", async () => {
+  const ids = Array.from({ length: 51 }, (_, i) => `W${i + 2}`);
+  let recovered = false;
+  const f = await fixture(({ url }) => {
+    if (url.hostname !== "api.openalex.org") return failure(404);
+    if (url.pathname !== "/works")
+      return ok({ id: "W1", referenced_works: ids });
+    const batch = url.searchParams.get("filter").split(":")[1].split("|");
+    if (!recovered && batch[0] === "W2") return failure(503);
+    return ok({
+      results: batch.reverse().map((id) => ({ id, title: `Paper ${id}` })),
+    });
+  });
+  const partial = await f.getReferencesByAPI(host);
+  assert.equal(partial.source, "openalex");
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.error.recoverable, true);
+  assert.equal(partial.refs.length, 1);
+  assert.equal(partial.refs[0].number, 51);
+  assert.equal(partial.refs[0].title, "Paper W52");
+  const before = f.calls.length;
+  recovered = true;
+  const complete = await f.getReferencesByAPI(host);
+  assert.equal(complete.status, "ok");
+  assert.deepEqual(
+    Array.from(complete.refs, (ref) => ref.identifiers.openAlex),
+    ids,
+  );
+  assert.equal(f.calls.length, before + 1);
+});
+
+test("OpenAlex missing or malformed details cannot discard valid neighbors", async () => {
+  const f = await fixture(({ url }) => {
+    if (url.hostname !== "api.openalex.org") return failure(404);
+    if (url.pathname !== "/works")
+      return ok({ id: "W1", referenced_works: ["W2", "W3", "W4", "W5"] });
+    return ok({
+      results: [
+        null,
+        { id: "W3" },
+        { id: "W4", title: "Paper W4" },
+        { id: "W5", authorships: [null] },
+      ],
+    });
+  });
+  const result = await f.getReferencesByAPI(host);
+  assert.equal(result.status, "partial");
+  assert.equal(result.refs.length, 1);
+  assert.equal(result.refs[0].number, 3);
+  assert.equal(result.refs[0].title, "Paper W4");
+});
+
 test("Graph work lookup and batch hydration accept refresh policy", async () => {
   let generation = 1;
   const f = await fixture(({ url }) =>

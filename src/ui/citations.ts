@@ -7,7 +7,12 @@ import { clearTimeout, setTimeout } from "../utils/window";
 import type { Identifiers, RefItem } from "../core/types";
 import { getCitationsByAPI } from "../sources";
 import type { CitationSource } from "../sources";
-import { hostIdentifiers, normalizeTitle } from "../core/text";
+import {
+  hostIdentifiers,
+  identifierKey,
+  identifiersConflict,
+  normalizeTitle,
+} from "../core/text";
 import { filterRows, renderRefRow } from "./rows";
 import { guard, guardAsync } from "../utils/guard";
 import type { RowContext } from "./rows";
@@ -22,6 +27,7 @@ import type { RowContext } from "./rows";
  */
 
 interface CitationsState {
+  itemID: number;
   stateKey: string;
   refs: RefItem[];
   total?: number;
@@ -30,8 +36,11 @@ interface CitationsState {
   loading: boolean;
   /** source that served page 1 — later pages stay on it */
   source?: CitationSource;
+  /** OpenAlex uses page numbers, so changing limits would move the boundary. */
+  openAlexPageSize?: number;
+  retry?: boolean;
   /** identity keys of everything shown, for cross-page dedupe */
-  seen: Set<string>;
+  seen: Map<string, Identifiers>;
   /**
    * DOM of the FRESHEST render of this item's section. A loadMore that
    * outlives its own render must paint into the current body, not the
@@ -41,14 +50,32 @@ interface CitationsState {
   doms: Set<PanelDOM>;
 }
 
-/** stable identity of a citing work for dedupe */
-function refKey(ref: RefItem): string {
-  return (
-    ref.identifiers.DOI?.toLowerCase() ||
-    ref.identifiers.s2 ||
-    ref.identifiers.openAlex ||
-    normalizeTitle(ref.title || ref.text)
-  );
+/** Index all stable aliases, even if a later page newly supplies a DOI. */
+function isNewCitation(seen: Map<string, Identifiers>, ref: RefItem): boolean {
+  const ids: Identifiers = {};
+  const keys: string[] = [];
+  for (const name of ["DOI", "s2", "openAlex", "PMID", "arXiv"]) {
+    const raw = ref.identifiers[name];
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const value =
+      name === "DOI" || name === "PMID" || name === "arXiv"
+        ? identifierKey(name, raw)
+        : raw.trim().toLowerCase();
+    ids[name] = value;
+    keys.push(`${name}:${value}`);
+  }
+  if (!keys.length) {
+    const title = normalizeTitle(ref.title || ref.text);
+    if (!title) return false;
+    keys.push(`title:${title}`);
+  }
+  const previous = keys
+    .map((key) => seen.get(key))
+    .find((known) => known && !identifiersConflict(known, ids));
+  // Keep identity snapshots separate from the displayed, locally enriched rows.
+  const identity = previous ? Object.assign(previous, ids) : ids;
+  for (const key of keys) if (!seen.has(key)) seen.set(key, identity);
+  return !previous;
 }
 
 const states = new Map<string, CitationsState>();
@@ -76,7 +103,10 @@ interface PanelDOM {
 
 async function loadMore(item: Zotero.Item, state: CitationsState) {
   const current = () =>
-    itemStateKey(item) === state.stateKey && addon.data.alive;
+    state.doms.size > 0 &&
+    !item.deleted &&
+    itemStateKey(item) === state.stateKey &&
+    addon.data.alive;
   if (!current() || state.loading || state.exhausted) return;
   const ids = idsOf(item);
   if (!ids) return;
@@ -93,37 +123,42 @@ async function loadMore(item: Zotero.Item, state: CitationsState) {
   }
   let failed = false;
   try {
-    const pageSize = Number(getPref("citationsPageSize")) || 25;
+    const pageSize =
+      state.openAlexPageSize ??
+      Math.max(
+        5,
+        Math.min(100, Math.trunc(Number(getPref("citationsPageSize"))) || 25),
+      );
     const page = await getCitationsByAPI(
       ids,
       state.nextOffset,
       pageSize,
       state.source,
+      state.retry ? { cachePolicy: "refresh" } : undefined,
     );
     if (!current()) return;
-    if (page === null) {
-      // transient API failure — keep the button so the user can retry
+    if (
+      page === null ||
+      (page.nextOffset != null &&
+        (!Number.isSafeInteger(page.nextOffset) ||
+          page.nextOffset <= state.nextOffset))
+    ) {
+      // Do not commit an invalid cursor or replay it from the HTTP cache.
       failed = true;
-    } else if (!page.items.length) {
-      state.exhausted = true;
     } else {
       state.source = page.source;
+      if (page.source === "openalex") state.openAlexPageSize = pageSize;
       state.total = page.total ?? state.total;
       state.nextOffset =
         page.nextOffset ?? state.nextOffset + page.items.length;
-      // NOTE: a short page (< pageSize) is NOT proof of exhaustion — the
-      // sources drop malformed entries inside a page. Only an empty page
-      // or reaching the reported total ends paging.
-      if (state.total !== undefined && state.nextOffset >= state.total) {
-        state.exhausted = true;
-      }
-      // drop entries already shown (retries / source quirks)
-      const fresh = page.items.filter((r) => {
-        const key = refKey(r);
-        if (!key || state.seen.has(key)) return false;
-        state.seen.add(key);
-        return true;
-      });
+      // S2 can filter out a whole page of missing citingPaper records.
+      // Its next cursor, not the displayed row count, determines completion.
+      state.exhausted =
+        page.source === "semanticscholar"
+          ? page.nextOffset == null
+          : !page.items.length ||
+            (state.total !== undefined && state.nextOffset >= state.total);
+      const fresh = page.items.filter((r) => isNewCitation(state.seen, r));
       const start = state.refs.length;
       state.refs.push(...fresh);
       // paint into the FRESHEST render of this item's section (the body
@@ -151,6 +186,7 @@ async function loadMore(item: Zotero.Item, state: CitationsState) {
     failed = true;
   } finally {
     state.loading = false;
+    state.retry = failed;
     for (const live of state.doms) {
       if (!current() || !live.list.isConnected) {
         state.doms.delete(live);
@@ -160,7 +196,13 @@ async function loadMore(item: Zotero.Item, state: CitationsState) {
       if (!state.refs.length)
         setListMessage(
           live.list,
-          getString(failed ? "panel-load-failed" : "citations-empty"),
+          getString(
+            failed
+              ? "panel-load-failed"
+              : state.exhausted
+                ? "citations-empty"
+                : "citations-ready",
+          ),
         );
       live.more.disabled = false;
       live.more.style.display = state.exhausted ? "none" : "";
@@ -248,12 +290,13 @@ export function registerCitationsSection() {
 
         if (!state) {
           state = {
+            itemID: item.id,
             stateKey,
             refs: [],
             nextOffset: 0,
             exhausted: false,
             loading: false,
-            seen: new Set(),
+            seen: new Map(),
             doms: new Set(),
           };
           // bound per-session memory: drop the oldest items' states
@@ -325,18 +368,10 @@ export function registerCitationsSection() {
   });
 }
 
-export function invalidateCitations(stateKeys?: string[]) {
-  if (!stateKeys) {
-    for (const state of states.values()) state.doms.clear();
-    states.clear();
-  } else
-    for (const key of states.keys())
-      if (
-        stateKeys.some(
-          (stateKey) => key === stateKey || key.startsWith(`${stateKey}@`),
-        )
-      ) {
-        states.get(key)?.doms.clear();
-        states.delete(key);
-      }
+export function invalidateCitations(removed: ReadonlySet<number>) {
+  for (const [key, state] of states) {
+    if (!removed.has(state.itemID)) continue;
+    state.doms.clear();
+    states.delete(key);
+  }
 }

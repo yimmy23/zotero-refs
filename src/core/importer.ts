@@ -1,5 +1,6 @@
 import {
   hostIdentifiers,
+  identifierKey,
   identifiersConflict,
   isChinese,
   isHttpUrl,
@@ -48,10 +49,8 @@ function writeItems<T>(run: () => Promise<T>): Promise<T> {
 
 function importKeys(ids: Identifiers, libraryID: number): string[] {
   return (["DOI", "arXiv", "PMID"] as const).flatMap((kind) => {
-    let id = ids[kind]?.trim().toLowerCase();
+    const id = identifierKey(kind, ids[kind] || "");
     if (!id) return [];
-    if (kind === "DOI") id = id.replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
-    if (kind === "arXiv") id = id.replace(/v\d+$/, "");
     return [JSON.stringify([libraryID, kind, id])];
   });
 }
@@ -234,7 +233,8 @@ export async function importReference(
       onStatus,
       hasIdentity,
     );
-    if (outcome) libraryIndex.invalidate();
+    // A translator can resolve before the add notification reaches us.
+    if (outcome?.created) libraryIndex.updateItem(outcome.item.id);
     return outcome;
   };
   const outcome = hasIdentity

@@ -74,8 +74,38 @@ interface PanelState {
 const states = new Map<string, PanelState>();
 const panels = new WeakMap<HTMLElement, PanelState>();
 const scrollPositions = new WeakMap<HTMLElement, number>();
+const autoFetchTimers = new WeakMap<HTMLElement, number>();
+
+function cancelAutoFetch(body: HTMLElement) {
+  clearTimeout(autoFetchTimers.get(body));
+  autoFetchTimers.delete(body);
+}
+
+/** Both the first load and a cancelled load's retry belong to this view. */
+function scheduleAutoFetch(body: HTMLElement, state: PanelState) {
+  cancelAutoFetch(body);
+  const scheduledRepair = state.needsPDFRefresh;
+  const timer = setTimeout(
+    guard("references.autoFetch", () => {
+      autoFetchTimers.delete(body);
+      if (!isCurrent(body, state)) return;
+      if (scheduledRepair && !state.needsPDFRefresh) return;
+      if (state.needsPDFRefresh ? state.pdfRepairAttempted : state.loadedOnce)
+        return;
+      const summary = state.renders.get(body);
+      if (summary)
+        void refresh(body, state.item, state, summary, {
+          useCache: true,
+          fromCurrentPage: false,
+        });
+    }),
+    350,
+  );
+  autoFetchTimers.set(body, timer);
+}
 
 function disposePanel(body: HTMLElement) {
+  cancelAutoFetch(body);
   const state = panels.get(body);
   state?.renders.delete(body);
   if (state && !state.renders.size) state.cancelFetch?.();
@@ -164,6 +194,7 @@ function getState(item: Zotero.Item): PanelState {
 function isCurrent(body: HTMLElement, state: PanelState): boolean {
   return (
     body.isConnected &&
+    state.renders.has(body) &&
     body.dataset.itemKey === state.stateKey &&
     itemStateKey(state.item) === state.stateKey &&
     addon.data.alive
@@ -795,14 +826,7 @@ async function refresh(
     // Zotero's awaited render hook once its old refresh has released the state.
     if (cancelled && !state.loadedOnce && getPref("autoRefresh")) {
       const live = [...state.renders].find(([view]) => isCurrent(view, state));
-      if (live)
-        setTimeout(() => {
-          if (isCurrent(live[0], state))
-            void refresh(live[0], item, state, live[1], {
-              useCache: true,
-              fromCurrentPage: false,
-            });
-        }, 350);
+      if (live) scheduleAutoFetch(live[0], state);
     }
   }
 }
@@ -845,6 +869,7 @@ function buildToolbar(
     longPressed = false;
     pressTimer = setTimeout(() => {
       pressTimer = undefined;
+      if (!refreshButton.isConnected || !isCurrent(body, state)) return;
       longPressed = true;
       void refresh(body, item, state, setSectionSummary, {
         useCache: false,
@@ -999,6 +1024,7 @@ export function registerReferencesSection() {
         // Rebuilding this same subscription is not leaving the item: retain
         // its active refresh while replacing only the DOM below.
         if (panels.get(body) !== state) disposePanel(body);
+        else cancelAutoFetch(body);
         // (re)build DOM for this item; the stamp guards all later async work
         body.textContent = "";
         (body as HTMLElement).dataset.itemKey = state.stateKey;
@@ -1087,25 +1113,7 @@ export function registerReferencesSection() {
           // pane's asyncRender in sequence, so sleeping here would delay the
           // whole item pane. Schedule the fetch and return at once; rapid
           // arrow-key browsing then never fires a request per item.
-          const scheduledRepair = state.needsPDFRefresh;
-          setTimeout(
-            guard("references.autoFetch", () => {
-              if (!isCurrent(body as HTMLElement, state)) return;
-              if (scheduledRepair && !state.needsPDFRefresh) return;
-              if (state.needsPDFRefresh && state.pdfRepairAttempted) return;
-              void refresh(
-                body as HTMLElement,
-                item,
-                state,
-                setSectionSummary,
-                {
-                  useCache: true,
-                  fromCurrentPage: false,
-                },
-              );
-            }),
-            350,
-          );
+          scheduleAutoFetch(body, state);
         }
       },
     ),
@@ -1113,16 +1121,10 @@ export function registerReferencesSection() {
 }
 
 /** drop cached panel state (called on notifier item deletes) */
-export function invalidatePanelState(stateKeys?: string[]) {
-  if (!stateKeys) {
-    states.clear();
-    return;
+export function invalidatePanelState(removed: ReadonlySet<number>) {
+  for (const [key, state] of states) {
+    if (!removed.has(state.item.id)) continue;
+    for (const body of state.renders.keys()) disposePanel(body);
+    states.delete(key);
   }
-  for (const key of states.keys())
-    if (
-      stateKeys.some(
-        (stateKey) => key === stateKey || key.startsWith(`${stateKey}@`),
-      )
-    )
-      states.delete(key);
 }

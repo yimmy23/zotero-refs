@@ -168,9 +168,11 @@ async function onNotify(
     sweepReaders();
   }
   if (type === "item" && (event === "delete" || event === "trash")) {
-    // dropped items: clear cached panel state (keys unknown -> clear all)
-    invalidatePanelState();
-    invalidateCitations();
+    // Preserve live subscriptions in other tabs. Deleted items need not be
+    // retrievable via Items.get() when their notification arrives.
+    const removed = new Set(ids.map(Number));
+    invalidatePanelState(removed);
+    invalidateCitations(removed);
     invalidateRelated();
     invalidateGraph();
   }

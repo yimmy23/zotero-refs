@@ -15,14 +15,19 @@ import type { RefItem } from "../core/types";
 let registeredID: string | undefined;
 let usedFallback = false;
 
-async function refsFor(item: Zotero.Item): Promise<RefItem[] | null> {
+interface MenuReferences {
+  refs: RefItem[];
+  partial: boolean;
+}
+
+async function refsFor(item: Zotero.Item): Promise<MenuReferences | null> {
   const identity = itemStateKey(item);
   // cached first (the fused list the panel shows, then either raw layer),
   // then API
   for (const slot of ["FUSED", "API", "PDF"]) {
     const cached = await refStorage.get(item, slot, identity);
     if (itemStateKey(item) !== identity) return null;
-    if (cached?.length) return cached;
+    if (cached?.length) return { refs: cached, partial: false };
   }
   const result = await getReferencesByAPI(item);
   if (itemStateKey(item) !== identity) return null;
@@ -30,10 +35,13 @@ async function refsFor(item: Zotero.Item): Promise<RefItem[] | null> {
     for (const r of result.refs) {
       r.source = (r.source ?? result.source) as RefItem["source"];
     }
-    if (getPref("saveAPIReferences")) {
+    // A later panel render treats a cached API layer as complete and may
+    // persist a FUSED list from it. Leave incomplete fetches retryable.
+    const partial = result.status !== "ok";
+    if (!partial && getPref("saveAPIReferences")) {
       void refStorage.set(item, "API", result.refs, identity);
     }
-    return result.refs;
+    return { refs: result.refs, partial };
   }
   return null;
 }
@@ -51,13 +59,20 @@ async function fetchAction(items: Zotero.Item[]) {
     .createLine({ text: `0/${targets.length}`, type: "default", progress: 0 })
     .show();
   let ok = 0;
+  let partial = 0;
   for (let i = 0; i < targets.length; i++) {
     const item = targets[i];
     try {
-      const refs = await refsFor(item);
-      if (refs) ok++;
+      const result = await refsFor(item);
+      if (result?.partial) partial++;
+      if (result && !result.partial) ok++;
+      const status = !result
+        ? "✗"
+        : result.partial
+          ? getString("panel-partial")
+          : "✓";
       popupWin.changeLine({
-        text: `${i + 1}/${targets.length} ${refs ? "✓" : "✗"} ${(item.getField("title") as string).slice(0, 30)}`,
+        text: `${i + 1}/${targets.length} ${status} ${(item.getField("title") as string).slice(0, 30)}`,
         progress: ((i + 1) / targets.length) * 100,
       });
     } catch (e) {
@@ -66,7 +81,9 @@ async function fetchAction(items: Zotero.Item[]) {
   }
   popupWin.changeHeadline(getString("progress-refs-done"));
   popupWin.changeLine({
-    text: `✓ ${ok}/${targets.length}`,
+    text:
+      `✓ ${ok}/${targets.length}` +
+      (partial ? ` · ${getString("panel-partial")} (${partial})` : ""),
     type: ok ? "success" : "fail",
     progress: 100,
   });
@@ -76,8 +93,8 @@ async function fetchAction(items: Zotero.Item[]) {
 /** import every reference of each selected item and relate bidirectionally */
 async function importAction(items: Zotero.Item[]) {
   for (const item of items.filter((i) => i.isRegularItem())) {
-    const refs = await refsFor(item);
-    if (!refs?.length) {
+    const list = await refsFor(item);
+    if (!list) {
       new ztoolkit.ProgressWindow(getString("menu-import-refs", "label"))
         .createLine({
           text: `✗ ${(item.getField("title") as string).slice(0, 40)}`,
@@ -86,13 +103,14 @@ async function importAction(items: Zotero.Item[]) {
         .show();
       continue;
     }
-    const result = await runBatchImport(
-      item,
-      refs,
-      `${getString("menu-import-refs", "label")} · ${(
-        item.getField("title") as string
-      ).slice(0, 40)}`,
-    );
+    const title = [
+      getString("menu-import-refs", "label"),
+      list.partial && getString("panel-partial"),
+      (item.getField("title") as string).slice(0, 40),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const result = await runBatchImport(item, list.refs, title);
     // declined or cancelled: stop the whole multi-item run, not just this one
     if (!result || result.stopped) break;
   }
@@ -102,19 +120,22 @@ async function importAction(items: Zotero.Item[]) {
 async function copyAction(items: Zotero.Item[]) {
   const item = items.find((i) => i.isRegularItem());
   if (!item) return;
-  const refs = await refsFor(item);
-  if (!refs?.length) {
+  const list = await refsFor(item);
+  if (!list) {
     new ztoolkit.ProgressWindow(getString("progress-refs"))
       .createLine({ text: getString("panel-api-fail"), type: "fail" })
       .show();
     return;
   }
-  const text = refs
+  const text = list.refs
     .map((r, i) => `[${r.number || i + 1}] ${r.text || r.title || ""}`)
     .join("\n");
   new ztoolkit.Clipboard().addText(text, "text/unicode").copy();
   new ztoolkit.ProgressWindow(getString("progress-refs"))
-    .createLine({ text: getString("panel-copy-all-done"), type: "success" })
+    .createLine({
+      text: getString(list.partial ? "panel-partial" : "panel-copy-all-done"),
+      type: list.partial ? "default" : "success",
+    })
     .show();
 }
 

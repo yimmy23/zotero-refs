@@ -279,9 +279,12 @@ export function registerStyles(win: Window) {
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      white-space: nowrap;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .references-graph-legend-dot {
+      flex-shrink: 0;
       width: 8px;
       height: 8px;
       border-radius: 50%;

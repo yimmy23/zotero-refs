@@ -225,7 +225,7 @@ test("Exact-title matching rejects ambiguous and identifier-conflicting candidat
     await libraryIndex.match(ref(title, "10.1234/neither")),
     undefined,
   );
-  // URL-form DOI bypasses the raw DOI map and must disambiguate title candidates.
+  // Resolver URLs and bare identifiers share an index entry.
   assert.equal(
     (await libraryIndex.match(ref(title, "https://doi.org/10.1234/first")))?.id,
     1,
@@ -235,7 +235,7 @@ test("Exact-title matching rejects ambiguous and identifier-conflicting candidat
 test("Prefix matching retains duplicate-title candidates and separates identifier contexts", async () => {
   const title = "A sufficiently long clinical trial title";
   const entries = [
-    item(1, `${title}: follow-up`, "10.1234/first"),
+    item(1, `${title}: follow-up`, undefined),
     item(2, `${title}: follow-up`, "10.1234/second"),
   ];
   const { libraryIndex } = await load("src/core/libmatch.ts", {
@@ -246,11 +246,8 @@ test("Prefix matching retains duplicate-title candidates and separates identifie
   });
   assert.equal(await libraryIndex.match(ref(title)), undefined);
   assert.equal(
-    await libraryIndex.match(ref(title, "10.1234/neither")),
-    undefined,
-  );
-  assert.equal(
-    (await libraryIndex.match(ref(title, "https://doi.org/10.1234/first")))?.id,
+    // No direct DOI hit. The second candidate conflicts, leaving the first.
+    (await libraryIndex.match(ref(title, "10.1234/first")))?.id,
     1,
   );
   assert.equal(
@@ -322,19 +319,26 @@ test("Prefix candidate filtering uses years and retains its scan limit", async (
     (await libraryIndex.match(ref(title, undefined, "2024")))?.id,
     2,
   );
-  // One long-title bucket must not bypass the prefix candidate scan limit.
+  // Only the first candidate has the right year. Without an identifier hit,
+  // this cannot be accepted unless the whole bucket fits the scan limit.
   entries.splice(
     0,
     entries.length,
     ...Array.from({ length: 5001 }, (_, i) =>
-      item(i + 1, `${title}: follow-up`, `10.1234/${i + 1}`),
+      item(
+        i + 1,
+        `${title}: follow-up`,
+        `10.1234/${i + 1}`,
+        1,
+        i ? "2020" : "2024",
+      ),
     ),
   );
   libraryIndex.invalidate();
-  assert.equal(
-    await libraryIndex.match(ref(title, "https://doi.org/10.1234/1")),
-    undefined,
-  );
+  assert.equal(await libraryIndex.match(ref(title)), undefined);
+  entries.pop();
+  libraryIndex.invalidate();
+  assert.equal((await libraryIndex.match(ref(title)))?.id, 1);
 });
 
 test("Library builds recover after a temporary getAll failure", async () => {
