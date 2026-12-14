@@ -216,6 +216,7 @@ await check(
 for (const title of [
   "Supplementary oxygen for pneumonia.",
   "Funding mechanisms for research.",
+  "Author disclaimer policies and © notices in reporting.",
   "Correspondence analysis of outcomes.",
   "Abbreviations in medicine.",
 ]) {
@@ -250,6 +251,21 @@ await check(
     assert.ok(
       refs.every((ref) => !/Acknowledg|investigators|©/.test(ref.text)),
     );
+  },
+);
+await check(
+  "independent page footer and author disclaimer stay out of numbered references",
+  async () => {
+    const refs = await parse([
+      [...oneColumn(3), item("8 | © 2024 by Example Press", 100, 24)],
+      [
+        item(reference(4), 100, 700),
+        item(reference(5), 100, 680),
+        item("Author Disclaimer: The views expressed are personal.", 100, 645),
+      ],
+    ]);
+    expectRefs(refs, 5);
+    assert.ok(refs.every((ref) => !/©|Disclaimer|personal/.test(ref.text)));
   },
 );
 await check(
@@ -2074,6 +2090,61 @@ for (const heading of ["B.2.6 – References", "4.2. References"])
       expectRefs(refs, 6);
     },
   );
+// A detached, right-aligned number can be painted after the last word of
+// an entry. Match by baseline before line formation joins adjacent runs.
+const bareRows = (numbers, mode = "") =>
+  numbers.flatMap((n, k) => {
+    const col = k < 3 ? 0 : 1;
+    const x = 70 + 255 * col,
+      y = 680 - (k % 3) * (mode === "dense" ? 11 : 38);
+    const w = String(n).length * 4;
+    return [
+      item("Li", x + (mode === "shift" && k === 1 ? 4 : 0), y, 8, 8),
+      item(" K. An example paper.", x + 8, y, 8, 140),
+      item(
+        mode === "table"
+          ? "Results 2018; ratio 1:1."
+          : "Journal. 2018;9:123-134.",
+        x,
+        y - 11,
+        8,
+        170,
+      ),
+      item(String(n), x - 8 - w, y, 8, w),
+    ];
+  });
+await check(
+  "detached bare numbers stay with their short author run across columns and digit widths",
+  () => {
+    const input = bareRows([8, 9, 10, 11, 12, 13]);
+    const copy = JSON.stringify(input);
+    const rows = parser.restoreGutterNumberItems(input);
+    assert.deepEqual(
+      rows
+        .filter((l) => l.str.endsWith("Li"))
+        .map((l) => parser.numAtStart(l.str)),
+      [8, 9, 10, 11, 12, 13],
+    );
+    assert.ok(rows.every((l) => !/^\d+$/.test(l.str)));
+    assert.equal(JSON.stringify(input), copy);
+  },
+);
+await check(
+  "do not promote incoherent bare margins, tables, or line numbers",
+  () => {
+    for (const rows of [
+      bareRows([1, 2, 3, 4, 5, 6], "table"),
+      bareRows([1, 2, 3, 4, 5, 6], "shift"),
+      bareRows([1, 2, 3, 4, 5, 6], "dense"),
+      bareRows([1, 2, 3, 5, 6, 7]),
+      bareRows([1, 2, 3, 1, 2, 3]),
+      bareRows([1, 2, 3, 4, 5, 6]).map((l, i) =>
+        i === 7 ? { ...l, url: "https://example.org" } : l,
+      ),
+    ])
+      assert.deepEqual(parser.restoreGutterNumberItems(rows), rows);
+  },
+);
 await check(
   "late drawn reference numbers return to their matching text band",
   async () => {

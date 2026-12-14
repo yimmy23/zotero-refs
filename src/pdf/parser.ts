@@ -404,7 +404,7 @@ function restoreNumberedColumnOrder(lines: PDFLine[]): PDFLine[] {
  * ("Published online…" or "Available from:" would, so they are absent).
  */
 const TAIL_HEADING_SRC =
-  "acknowledg|authors?'?\\s*(contributions?|disclosures?)|contributors|author information|additional information|competing (interests?|financial)|conflicts? of interest|disclosures?\\b|disclaimer|declarations? of|role of the funding|financial (support|disclosure)|grant support|sources? of (support|funding)|supplementary|supporting information|supplemental|funding|data availability|availability of data|data sharing|code availability|ethics (approval|statement|committee)|ethical (approval|statement)|informed consent|patient consent|consent for publication|trial registration|correspondence|abbreviations|key ?words|footnotes|affiliations|article (info|history)|online content|extended data|reporting summary|peer review|web resources|key resources|star\\W*methods|source data|figure legends?|figure \\d|fig\\. \\d|table \\d|e-table|e-figure|appendix|notes?:?$|[［[（(【]?(致谢|基金项目|作者贡献|利益冲突|作者简介|收稿日期|修回日期|责任编辑|通信作者|通讯作者|编辑[:：])";
+  "acknowledg|authors?'?\\s*(contributions?|disclosures?|disclaimers?\\b)|contributors|author information|additional information|competing (interests?|financial)|conflicts? of interest|disclosures?\\b|disclaimer|declarations? of|role of the funding|financial (support|disclosure)|grant support|sources? of (support|funding)|supplementary|supporting information|supplemental|funding|data availability|availability of data|data sharing|code availability|ethics (approval|statement|committee)|ethical (approval|statement)|informed consent|patient consent|consent for publication|trial registration|correspondence|abbreviations|key ?words|footnotes|affiliations|article (info|history)|online content|extended data|reporting summary|peer review|web resources|key resources|star\\W*methods|source data|figure legends?|figure \\d|fig\\. \\d|table \\d|e-table|e-figure|appendix|notes?:?$|[［[（(【]?(致谢|基金项目|作者贡献|利益冲突|作者简介|收稿日期|修回日期|责任编辑|通信作者|通讯作者|编辑[:：])";
 /**
  * Licence / copyright / running-head boilerplate. Ends the list when it
  * sits directly below the entry; on a later page it is more likely the
@@ -507,7 +507,7 @@ function joinReferenceText(
 }
 
 const STANDALONE_TAIL_HEADING =
-  /^(?:acknowledg(?:e?ments?)?|funding|author[s’']*\s+(?:contributions?|disclosures?)|contributors|disclosures?|conflicts? of interest|competing interests?|supplement(?:ary|al)(?:\s+(?:information|materials?|data|methods|references))?|correspondence|abbreviations|appendi(?:x|ces))\s*[:：.]?$/i;
+  /^(?:acknowledg(?:e?ments?)?|funding|author[s’']*\s+(?:contributions?|disclosures?|disclaimers?)|contributors|disclosures?|conflicts? of interest|competing interests?|supplement(?:ary|al)(?:\s+(?:information|materials?|data|methods|references))?|correspondence|abbreviations|appendi(?:x|ces))\s*[:：.]?$/i;
 
 /**
  * A line that starts like a new block rather than the wrapped tail of an
@@ -1080,6 +1080,19 @@ function mergeNumberedRefs(
     // entry, or on a later page once the entry reads as complete; a lone
     // boilerplate line — a footer or watermark the stream placed between
     // the two halves of an entry — is only dropped.
+    // A page number and divider can precede the copyright mark. Keep
+    // copyright text in titles and in-line citations intact.
+    if (
+      !line.url &&
+      line.y < 65 &&
+      line.pageNum === last.pageNum &&
+      last.y - line.y > 2 * line.height &&
+      input[i + 1]?.pageNum !== line.pageNum &&
+      /^\d{1,5}\s*\|\s*©\s*(?:19|20)\d{2}\b/.test(text.trim())
+    ) {
+      strayCount++;
+      continue;
+    }
     let noise = out.length > 1 ? tailNoiseKind(text) : null;
     // Heading words also open real titles ("Supplementary oxygen…",
     // "Funding mechanisms…"). Preserve a wrapped title while its citation
@@ -1603,8 +1616,90 @@ async function hasLineNumbers(
   return false;
 }
 
+/**
+ * Some publishers draw each bare label after its entire citation. A label
+ * on the last entry can merge into a neighbouring column if we wait until
+ * after line formation. Match both margins, including a change of digits.
+ */
+function restoreBareGutter(items: PDFItem[]): PDFItem[] {
+  type Pair = { n: number; label: number; head: number };
+  const columns = new Map<number, Pair[]>();
+  for (const [label, mark] of items.entries()) {
+    if (mark.url || !/^[1-9]\d{0,2}$/.test(mark.str.trim())) continue;
+    const h = mark.height,
+      right = mark.transform[4] + mark.width;
+    if (!(h > 0 && mark.width > 0 && mark.width <= 3 * h)) continue;
+    // Restrict the search to the preceding entry, even on dense tables.
+    let head = -1;
+    for (let j = label - 1; j >= Math.max(0, label - 64); j--) {
+      const run = items[j],
+        gap = run.transform[4] - right;
+      if (
+        gap < 0.3 * h ||
+        gap > 2 * h ||
+        Math.abs(run.transform[5] - mark.transform[5]) > 0.25 * h ||
+        !/^\p{L}/u.test(run.str.trim())
+      )
+        continue;
+      if (head < 0 || run.transform[4] < items[head].transform[4]) head = j;
+    }
+    if (head >= 0) {
+      const key = Math.round(right);
+      const column = columns.get(key) ?? [];
+      column.push({ n: Number(mark.str), label, head });
+      columns.set(key, column);
+    }
+  }
+
+  const pairs: Pair[] = [];
+  for (const column of columns.values()) {
+    if (column.length < 3) continue;
+    const x = items[column[0].head].transform[4];
+    let publications = 0;
+    for (const [i, { head, label }] of column.entries()) {
+      const mark = items[label];
+      if (
+        Math.abs(items[head].transform[4] - x) > 1 ||
+        (i &&
+          items[column[i - 1].label].transform[5] - mark.transform[5] <
+            2 * mark.height)
+      )
+        return items;
+      if (
+        hasCitationEvidence(
+          items
+            .slice(head, label)
+            .map((l) => l.str)
+            .join(" "),
+        )
+      )
+        publications++;
+    }
+    if (publications * 3 < 2 * column.length) return items;
+    pairs.push(...column);
+  }
+  if (pairs.length < 6) return items;
+  pairs.sort((a, b) => a.head - b.head);
+  if (
+    pairs.some(
+      ({ head, n }, i) =>
+        i && (n !== pairs[i - 1].n + 1 || head <= pairs[i - 1].label),
+    )
+  )
+    return items;
+  const labels = new Set(pairs.map((p) => p.label));
+  const heads = new Map(pairs.map((p) => [p.head, p.n]));
+  return items.flatMap((item, i) => {
+    if (labels.has(i)) return [];
+    const n = heads.get(i);
+    return n ? [{ ...item, str: n + " " + item.str }] : [item];
+  });
+}
+
 /** Restore only a proven numbered margin drawn after its citation text. */
 function restoreGutterNumberItems(items: PDFItem[]): PDFItem[] {
+  const restored = restoreBareGutter(items);
+  if (restored !== items) return restored;
   const number = (item: PDFItem) => {
     const m = compactLeadingDigits(item.str.trim()).match(
       /^(?:\[(\d{1,3})\]|(\d{1,3})[.)])$/,
@@ -3711,7 +3806,11 @@ async function segmentRegion(
   diagnostics.warnings.push("check-inferred-boundaries");
   summary.strategy = "refined-layout";
   return result.starts.map((i, k) =>
-    joinSpan(refLines.slice(i, result.starts[k + 1] ?? layout.end)),
+    joinSpan(
+      refLines
+        .slice(i, result.starts[k + 1] ?? layout.end)
+        .filter((_, j) => !result.ignored.has(i + j)),
+    ),
   );
 }
 

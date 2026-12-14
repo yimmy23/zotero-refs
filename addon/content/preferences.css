@@ -131,7 +131,8 @@
 #refs-preferences .refs-pref-row input[aria-invalid="true"] {
   border-color: var(--accent-red);
 }
-#refs-preferences :is(button, input, select, [role="tabpanel"]):focus-visible {
+#refs-preferences
+  :is(button, input, select, summary, [role="tabpanel"]):focus-visible {
   outline: 2px solid var(--fill-secondary);
   outline-offset: 2px;
 }
@@ -140,6 +141,56 @@
   margin: 22px 0 0;
   padding-top: 18px;
   border-top: 1px solid var(--fill-quinary);
+}
+#refs-settings-review .refs-review-guide {
+  padding: 12px 14px;
+  margin: 4px 0 14px;
+  border-inline-start: 3px solid var(--refs-accent-strong);
+  background-color: color-mix(in srgb, var(--refs-accent) 7%, transparent);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+#refs-settings-review h3,
+#refs-review-help summary,
+#refs-review-help dt {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0;
+}
+#refs-settings-review ol {
+  margin: 6px 0 0;
+  padding-inline-start: 1.6em;
+}
+#refs-settings-review li {
+  padding: 2px 0;
+}
+#refs-settings-review li::marker {
+  font-weight: 600;
+  color: var(--refs-accent-strong);
+}
+#refs-settings-review [hidden] {
+  display: none;
+}
+#refs-settings-review [role="alert"] {
+  color: var(--accent-red);
+}
+#refs-review-help {
+  border-top: 1px solid var(--fill-quinary);
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+#refs-review-help summary {
+  cursor: pointer;
+}
+#refs-review-help dl {
+  margin: 0;
+}
+#refs-review-help dt {
+  margin-top: 12px;
+}
+#refs-review-help dd {
+  color: var(--fill-secondary);
+  margin: 3px 0 0;
 }
 #refs-preferences .refs-pref-footer {
   display: flex;

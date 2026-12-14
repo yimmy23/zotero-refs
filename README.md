@@ -6,7 +6,7 @@
 
 A ground-up rebuild of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) for **Zotero 7–11**, implementing its full feature set on modern official APIs, plus new capabilities.
 
-[English](#install) | [中文说明](#中文说明) | [For AI agents](#for-ai-agents)
+[English](#install) | [中文说明](#中文说明) | [更新说明 · Changes](CHANGELOG.md) | [For AI agents](#for-ai-agents)
 
 ## Install
 
@@ -43,7 +43,7 @@ Numbered lists and recognized study groups keep their original boundaries. For u
 
 On pages with little selectable text, Refs can recover numbered references from tagged images when each text span has an unambiguous page position. Check these entries against the page. When title and author boundaries are unclear, Refs keeps the original citation and can still extract an explicit publication year.
 
-Online review is **off by default**. In Settings → Refs, select an installed, signed-in Codex or Claude CLI, or configure an OpenAI, Anthropic or compatible HTTPS API with a model ID and key. API keys are stored separately in Zotero’s login manager. A long press on Refresh or either fresh-read command in More can send up to two requests for disputed boundaries. Each request contains up to 20 coded windows of relative layout, word shapes and punctuation. The service receives no PDF, file path, title or identifier text. Ordinary clicks (including Ctrl+click) and automatic refreshes skip online review. Failed requests leave the local result intact.
+Online review is **off by default**. In **Settings → Refs → AI review**, choose a signed-in Codex or Claude CLI, or configure an API. Open a PDF and hold **Refresh** for one second. Refs only requests a review for uncertain boundaries. [Setup, privacy and troubleshooting](docs/ai-review.md#ai-review-in-refs-130).
 
 ### Hover card
 
@@ -65,7 +65,7 @@ Graph arrows run from the citing work to the cited work. Dashed links are provid
 
 ### Settings overview
 
-`Settings → Refs` groups settings into References, Hover cards, PDF reader, Discovery, Cache and Accounts. It follows Zest’s neutral material cards and native light/dark colors. Options include auto-refresh, item types excluded from auto-refresh, PDF pre-parse page count, per-item caching of PDF/API results and cache TTL, hover-card delay/behavior/translation, reader link behavior (Alt / Option+click to split, split direction), Cited By page size, graph max nodes, dimming opacity for not-in-library rows, network identity (email / S2 key / OpenAlex key), CNKI account.
+`Settings → Refs` groups settings into References, AI review, Hover cards, PDF reader, Discovery, Cache and Accounts. It follows Zest’s neutral material cards and native light/dark colors. Options include auto-refresh, item types excluded from auto-refresh, PDF pre-parse page count, per-item caching of PDF/API results and cache TTL, hover-card delay/behavior/translation, reader link behavior (Alt / Option+click to split, split direction), Cited By page size, graph max nodes, dimming opacity for not-in-library rows, network identity (email / S2 key / OpenAlex key), CNKI account.
 
 ## Build & develop
 
@@ -120,7 +120,7 @@ Architecture, invariants, and verified gotchas (Fluent l10n rules, hook guarding
 
 如果页面几乎没有可选文字，Refs 会尝试从带文字标记的图片中恢复连续编号的书目。只有文字与位置能一一对应时才会采用，结果会提示对照原页复核。作者与题名无法可靠拆分时，会保留原文并单独提取有明确出版信息的年份。
 
-在线复核默认关闭。在「设置 → Refs」选择已登录的 Codex 或 Claude 命令行工具，或配置 OpenAI、Anthropic、兼容接口的模型与密钥。密钥按服务或接口地址分别保存在 Zotero 登录管理器。启用后，长按刷新或在「更多」中选择「重新获取 · 跳过缓存」「从 PDF 当前页向前解析」时，可能发出最多 2 次请求，每次最多 20 个分歧位置。只发送相对版式、词形与标点编码，原文、标识符和路径留在本机。自动刷新、普通单击及 Ctrl 加单击均跳过在线复核。服务失败时保留本地结果。
+**在线复核默认关闭。** 打开「设置 → Refs → 大模型」，选择已登录的 Codex 或 Claude Code，或填写 API 配置。打开 PDF，长按「刷新」1 秒，仅在发现符合复核条件的疑似错分时发起请求。[查看图文教程、算法说明与常见问题](docs/ai-review.md)。
 
 **悬浮卡片**：多源信息整合成一张卡片，统一展示题名、发表信息、作者、摘要及来源链接。字段按固定优先顺序补缺，只采用一份摘要并标明出处，被引次数不跨来源相加。明确的第一／共同第一作者、通讯／共同通讯作者分别展示；缺少角色标注时显示首位和末位作者，截断的名单不冒充完整名单。跳转按钮按 **阅读全文 → 论文页面 → PubMed → 谷歌学术 → Zotero** 排列，仅显示可用入口；全文链接也可能打开HTML页面。摘要缺失时通过 Europe PMC 和 PubMed 核验文献身份后补抓；仍未获得摘要时显示“原始引文”。兼容的来源提供全名时，优先展示作者全名。文字可选中、复制，`Ctrl+滚轮` 缩放；装有 Translate for Zotero 时提供翻译；当前插件会话内重新打开卡片会保留已请求的译文及原文／译文选择，并复用进行中的请求。异步更新保留滚动位置与键盘焦点。
 

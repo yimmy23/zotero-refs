@@ -38,6 +38,16 @@
     <html:button
       type="button"
       role="tab"
+      id="refs-tab-review"
+      aria-controls="refs-settings-review"
+      aria-selected="false"
+      tabindex="-1"
+      data-settings-tab="review"
+      data-l10n-id="pref-nav-review"
+    ></html:button>
+    <html:button
+      type="button"
+      role="tab"
       id="refs-tab-popup"
       aria-controls="refs-settings-popup"
       aria-selected="false"
@@ -150,16 +160,25 @@
         max="1"
         step="0.05"
         aria-describedby="refs-pref-notInLibraryOpacity-hint" /></html:div
-    ><html:h3
-      class="refs-pref-subtitle"
+  ></html:section>
+  <html:section
+    id="refs-settings-review"
+    class="refs-pref-panel"
+    role="tabpanel"
+    aria-labelledby="refs-tab-review"
+    tabindex="0"
+    hidden="hidden"
+  >
+    <html:h2
+      class="refs-pref-section-title"
       data-l10n-id="pref-review-title"
-    ></html:h3
-    ><html:p
+    ></html:h2>
+    <html:p
       class="refs-pref-hint"
-      id="refs-review-hint"
-      data-l10n-id="pref-review-hint"
-    ></html:p
-    ><html:div class="refs-pref-row">
+      id="refs-review-intro"
+      data-l10n-id="pref-review-intro"
+    ></html:p>
+    <html:div class="refs-pref-row">
       <html:div class="refs-pref-copy">
         <html:label
           for="refs-pref-reviewProvider"
@@ -169,7 +188,7 @@
       <html:select
         id="refs-pref-reviewProvider"
         preference="reviewProvider"
-        aria-describedby="refs-review-hint"
+        aria-describedby="refs-review-intro refs-review-setup-off"
       >
         <html:option value="off" data-l10n-id="pref-review-off"></html:option>
         <html:option
@@ -193,6 +212,42 @@
           data-l10n-id="pref-review-compatible"
         ></html:option>
       </html:select>
+    </html:div>
+    <html:div class="refs-review-guide">
+      <html:h3 data-l10n-id="pref-review-guide"></html:h3>
+      <html:ol>
+        <html:li
+          id="refs-review-setup-off"
+          data-l10n-id="pref-review-setup-off"
+        ></html:li>
+        <html:li
+          id="refs-review-setup-codex"
+          data-l10n-id="pref-review-setup-codex"
+          hidden="hidden"
+        ></html:li>
+        <html:li
+          id="refs-review-setup-claude"
+          data-l10n-id="pref-review-setup-claude"
+          hidden="hidden"
+        ></html:li>
+        <html:li
+          id="refs-review-setup-openai"
+          data-l10n-id="pref-review-setup-openai"
+          hidden="hidden"
+        ></html:li>
+        <html:li
+          id="refs-review-setup-anthropic"
+          data-l10n-id="pref-review-setup-anthropic"
+          hidden="hidden"
+        ></html:li>
+        <html:li
+          id="refs-review-setup-compatible"
+          data-l10n-id="pref-review-setup-compatible"
+          hidden="hidden"
+        ></html:li>
+        <html:li data-l10n-id="pref-review-trigger"></html:li>
+        <html:li data-l10n-id="pref-review-outcome"></html:li>
+      </html:ol>
     </html:div>
     <html:div class="refs-pref-row" hidden="hidden">
       <html:div class="refs-pref-copy">
@@ -250,13 +305,20 @@
           id="refs-review-endpoint-hint"
           data-l10n-id="pref-review-endpoint-hint"
         ></html:p>
+        <html:p
+          id="refs-review-endpoint-error"
+          class="refs-pref-hint"
+          role="alert"
+          hidden="hidden"
+          data-l10n-id="pref-review-endpoint-error"
+        ></html:p>
       </html:div>
       <html:input
         id="refs-pref-reviewEndpoint"
         type="url"
         autocomplete="off"
         maxlength="2048"
-        aria-describedby="refs-review-endpoint-hint"
+        aria-describedby="refs-review-endpoint-hint refs-review-endpoint-error"
       />
     </html:div>
     <html:div class="refs-pref-row" hidden="hidden">
@@ -282,9 +344,28 @@
         id="refs-pref-reviewKey"
         type="password"
         autocomplete="off"
-        aria-describedby="refs-review-key-hint"
-      /> </html:div
-  ></html:section>
+        aria-describedby="refs-review-key-hint refs-review-key-error"
+      />
+    </html:div>
+    <html:p
+      id="refs-review-hint"
+      class="refs-pref-hint"
+      data-l10n-id="pref-review-hint"
+    ></html:p>
+    <html:details id="refs-review-help">
+      <html:summary data-l10n-id="pref-review-help"></html:summary>
+      <html:dl>
+        <html:dt data-l10n-id="pref-review-start-question"></html:dt>
+        <html:dd data-l10n-id="pref-review-start-answer"></html:dd>
+        <html:dt data-l10n-id="pref-review-cli-question"></html:dt>
+        <html:dd data-l10n-id="pref-review-cli-answer"></html:dd>
+        <html:dt data-l10n-id="pref-review-api-question"></html:dt>
+        <html:dd data-l10n-id="pref-review-api-answer"></html:dd>
+        <html:dt data-l10n-id="pref-review-stop-question"></html:dt>
+        <html:dd data-l10n-id="pref-review-stop-answer"></html:dd>
+      </html:dl>
+    </html:details>
+  </html:section>
   <html:section
     id="refs-settings-popup"
     class="refs-pref-panel"

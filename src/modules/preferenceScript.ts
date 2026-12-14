@@ -19,6 +19,14 @@ function wireReviewSettings(root: HTMLElement) {
   const url = field("Endpoint");
   const key = field("Key");
   const error = root.querySelector<HTMLElement>("#refs-review-key-error")!;
+  const endpointError = root.querySelector<HTMLElement>(
+    "#refs-review-endpoint-error",
+  )!;
+  const guides = Array.from(provider.options, (option) =>
+    root.querySelector<HTMLElement>(
+      "#refs-review-setup-" + option.getAttribute("value"),
+    )!,
+  );
   const show = (input: HTMLInputElement, visible: boolean) => {
     (input.parentElement as HTMLElement).hidden = !visible;
   };
@@ -28,6 +36,9 @@ function wireReviewSettings(root: HTMLElement) {
   const update = async () => {
     const version = ++revision;
     const service = provider.value;
+    const guide = guides[provider.selectedIndex] ?? guides[0];
+    for (const item of guides) item.hidden = item !== guide;
+    provider.setAttribute("aria-describedby", "refs-review-intro " + guide.id);
     const cli = service === "claude" || service === "codex";
     const compatible = service === "compatible";
     const api = compatible || service === "openai" || service === "anthropic";
@@ -42,7 +53,8 @@ function wireReviewSettings(root: HTMLElement) {
     show(path, cli);
     show(url, compatible);
     const invalid = compatible && !isReviewEndpoint(endpoint());
-    url.setAttribute("aria-invalid", String(invalid && !!url.value));
+    endpointError.hidden = !invalid || !url.value;
+    url.setAttribute("aria-invalid", String(!endpointError.hidden));
     show(key, api);
     key.disabled = !api || invalid;
     key.value = "";

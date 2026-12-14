@@ -26,9 +26,9 @@ test("review is opt-in and every review control has both locales", () => {
     reviewEndpoint: "",
     reviewCLIPath: "",
   });
-  const ids = [...markup.matchAll(/data-l10n-id="(pref-review[^"]+)"/g)].map(
-    (m) => m[1],
-  );
+  const ids = [
+    ...markup.matchAll(/data-l10n-id="(pref-review[^"]+|pref-nav-review)"/g),
+  ].map((m) => m[1]);
   assert.ok(ids.length);
   for (const locale of ["en-US", "zh-CN"]) {
     const ftl = read("addon/locale/" + locale + "/preferences.ftl");
@@ -209,7 +209,14 @@ async function settings(f) {
     el.querySelector = (selector) => document.getElementById(selector.slice(1));
     el.querySelectorAll = () => [];
     el.hidden = el.hasAttribute("hidden");
-    el.value = "";
+    el.value = el.getAttribute("value") || "";
+    if (el.localName === "select") {
+      el.options = Array.from(el.getElementsByTagNameNS("*", "option"));
+      Object.defineProperty(el, "selectedIndex", {
+        get: () => el.options.findIndex((opt) => opt.value === el.value),
+      });
+    }
+    el.id = el.getAttribute("id");
     Object.defineProperty(el, "isConnected", { value: true });
     const handlers = {};
     el.addEventListener = (type, fn) => (handlers[type] ??= []).push(fn);
@@ -219,6 +226,44 @@ async function settings(f) {
   await f.registerPrefsScripts({ document });
   return (name) => document.getElementById("refs-pref-review" + name);
 }
+
+test("AI review has its own tab, service-specific instructions and offline help", async () => {
+  const f = await fixture();
+  const field = await settings(f);
+  const provider = field("Provider");
+  const doc = provider.ownerDocument;
+  const tab = doc.getElementById("refs-tab-review");
+  assert.equal(tab?.getAttribute("role"), "tab");
+  const panel = doc.getElementById(tab.getAttribute("aria-controls"));
+  assert.equal(
+    panel.getAttribute("aria-labelledby"),
+    tab.id || tab.getAttribute("id"),
+  );
+  assert.ok(panel.hidden);
+  const help = doc.getElementById("refs-review-help");
+  assert.equal(help.localName, "details");
+  assert.ok(!help.hasAttribute("open"));
+  assert.equal(help.getElementsByTagNameNS("*", "summary").length, 1);
+  const names = [...provider.getElementsByTagNameNS("*", "option")].map(
+    (option) => option.getAttribute("value"),
+  );
+  const shown = () =>
+    names.filter(
+      (name) => !doc.getElementById("refs-review-setup-" + name).hidden,
+    );
+  assert.deepEqual(shown(), ["off"]);
+  for (const value of [...names.slice(1), "off"]) {
+    provider.value = value;
+    await provider.emit("change");
+    assert.deepEqual(shown(), [value]);
+    assert.ok(
+      provider
+        .getAttribute("aria-describedby")
+        .split(" ")
+        .includes("refs-review-setup-" + value),
+    );
+  }
+});
 
 test("review fields track the selected service, reject secret-bearing URLs and keep keys out of prefs", async () => {
   const f = await fixture();
@@ -255,14 +300,25 @@ test("review fields track the selected service, reject secret-bearing URLs and k
     model.required && !model.parentElement.hidden && path.parentElement.hidden,
   );
   assert.ok(!url.parentElement.hidden && key.disabled);
+  const warning = url.ownerDocument.getElementById(
+    "refs-review-endpoint-error",
+  );
+  assert.ok(warning.hidden);
   url.value = endpoint + "?key=raw-secret";
   await url.emit("input");
   assert.ok(key.disabled);
   assert.ok(!f.prefs.get(prefix + "reviewEndpoint"));
+  assert.equal(warning.hidden, false);
+  assert.equal(url.getAttribute("aria-invalid"), "true");
+  assert.ok(
+    url.getAttribute("aria-describedby").includes("refs-review-endpoint-error"),
+  );
   url.value = endpoint;
   await url.emit("input");
   await setImmediate();
   assert.equal(f.prefs.get(prefix + "reviewEndpoint"), endpoint);
+  assert.ok(warning.hidden);
+  assert.equal(url.getAttribute("aria-invalid"), "false");
   assert.equal(key.disabled, false);
   key.value = "fake-secret";
   await key.emit("input");
