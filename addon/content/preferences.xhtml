@@ -3,7 +3,7 @@
     rel="localization"
     href="__addonRef__-preferences.ftl" /><html:link
     rel="stylesheet"
-    href="chrome://__addonRef__/content/preferences.css"
+    href="chrome://__addonRef__/content/preferences.css?v=__buildVersion__"
 /></linkset>
 <vbox
   id="refs-preferences"
@@ -352,9 +352,7 @@
         class="refs-pref-hint"
         data-l10n-id="pref-test-cost"
       ></html:span>
-      <html:span id="refs-pref-reviewKey-saved"></html:span>
       <html:span id="refs-pref-reviewKey-result" role="status"></html:span>
-      <html:button type="button" id="refs-pref-reviewKey-reveal"></html:button>
       <html:button
         type="button"
         id="refs-pref-reviewKey-test"
@@ -617,9 +615,7 @@
         aria-describedby="refs-pref-s2ApiKey-hint"
     /></html:div>
     <html:div class="refs-check" id="refs-pref-s2ApiKey-check">
-      <html:span id="refs-pref-s2ApiKey-saved"></html:span>
       <html:span id="refs-pref-s2ApiKey-result" role="status"></html:span>
-      <html:button type="button" id="refs-pref-s2ApiKey-reveal"></html:button>
       <html:button
         type="button"
         id="refs-pref-s2ApiKey-test"
@@ -644,12 +640,7 @@
         aria-describedby="refs-pref-openAlexApiKey-hint"
     /></html:div>
     <html:div class="refs-check" id="refs-pref-openAlexApiKey-check">
-      <html:span id="refs-pref-openAlexApiKey-saved"></html:span>
       <html:span id="refs-pref-openAlexApiKey-result" role="status"></html:span>
-      <html:button
-        type="button"
-        id="refs-pref-openAlexApiKey-reveal"
-      ></html:button>
       <html:button
         type="button"
         id="refs-pref-openAlexApiKey-test"

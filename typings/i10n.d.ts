@@ -4,14 +4,12 @@
 // @ts-nocheck
 export type FluentMessageId =
   | 'api-configuration'
-  | 'api-hide'
   | 'api-invalid'
   | 'api-limited'
   | 'api-network'
   | 'api-passed'
   | 'api-pending'
   | 'api-saved'
-  | 'api-show'
   | 'api-testing'
   | 'api-unexpected'
   | 'api-unsaved'

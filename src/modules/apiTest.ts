@@ -64,35 +64,27 @@ export function wireTest(root: HTMLElement, field: Field) {
   const box = find<HTMLElement>("-check");
   if (!box || !input) return;
   const button = find<HTMLButtonElement>("-test");
-  const saved = find<HTMLElement>("-saved");
   const result = find<HTMLElement>("-result");
-  const reveal = find<HTMLButtonElement>("-reveal");
   const ai = field === "reviewKey";
   let active: AbortController | undefined;
   let stored = false;
+  const showResult = (message: string) => {
+    result.textContent = [getString("api-saved"), message].join(" · ");
+  };
   const reset = (ok: boolean, pending = false) => {
     active?.abort();
     active = undefined;
     stored = ok;
     const filled = !!input.value.trim();
-    saved.textContent = pending
-      ? getString("api-pending")
-      : ok && filled
-        ? getString("api-saved")
+    if (ok && filled) showResult(getString("api-unverified"));
+    else
+      result.textContent = pending
+        ? getString("api-pending")
         : !ok && !ai
           ? getString("api-unsaved")
           : "";
-    result.textContent = filled && ok ? getString("api-unverified") : "";
     button.disabled = !filled || !ok || input.disabled;
-    reveal.disabled = !filled || input.disabled;
-    if (!filled) mask(true);
   };
-  function mask(hidden: boolean) {
-    input.type = hidden ? "password" : "text";
-    reveal.textContent = getString(hidden ? "api-show" : "api-hide");
-  }
-  reveal.addEventListener("click", () => mask(input.type !== "password"));
-  mask(true);
   if (field !== "reviewKey") {
     const sync = () => reset(input.value === String(getPref(field) || ""));
     input.addEventListener("input", () => void Promise.resolve().then(sync));
@@ -106,13 +98,13 @@ export function wireTest(root: HTMLElement, field: Field) {
   button.addEventListener("click", async () => {
     if (!stored || button.disabled || active) return;
     if (ai && !String(getPref("reviewModel") || "").trim()) {
-      result.textContent = getString("api-configuration");
+      showResult(getString("api-configuration"));
       return;
     }
     const controller = new (Zotero.getMainWindow().AbortController)();
     active = controller;
     button.disabled = true;
-    result.textContent = getString("api-testing");
+    showResult(getString("api-testing"));
     const timer = setTimeout(() => controller.abort(), ai ? 30000 : 12000);
     try {
       const state = await verifyKey(
@@ -121,7 +113,7 @@ export function wireTest(root: HTMLElement, field: Field) {
         controller.signal,
       );
       if (active === controller && button.isConnected)
-        result.textContent = getString(`api-${state}`);
+        showResult(getString(`api-${state}`));
     } finally {
       clearTimeout(timer);
       if (active === controller) {
