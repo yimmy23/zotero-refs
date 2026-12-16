@@ -190,9 +190,23 @@ function fixture(provider = "compatible", config = {}) {
     },
     ...Object.values(globals),
   );
+  state.probe = () => module.exports.testReviewAPI(control.signal);
   state.request = (batch = windows) =>
     module.exports.requestReview(batch, control.signal);
   return state;
+}
+
+{
+  const f = fixture();
+  f.reply = chat('{"r01":"U"}');
+  await f.probe();
+  assert.deepEqual(f.sent[0].body.response_format.json_schema.schema.required, [
+    "r01",
+  ]);
+  f.reply = chat('{"r01":"bad"}');
+  await assert.rejects(f.probe(), /invalid-review/);
+  f.status = 429;
+  await assert.rejects(f.probe(), (e) => e === 429);
 }
 
 for (const provider of ["off", "invalid", "compatible"]) {

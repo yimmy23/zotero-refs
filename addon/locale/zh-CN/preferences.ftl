@@ -117,3 +117,7 @@ pref-review-api-question = 提示复核未完成怎么办？
 pref-review-api-answer = 命令行方式请确认已登录。API 方式请核对模型 ID、密钥、可用额度及 JSON Schema 支持。兼容接口需填写完整地址，仅填到 /v1 无效。
 pref-review-stop-question = 如何停用或删除密钥？
 pref-review-stop-answer = 选择「关闭」即可停用，已存密钥会保留。想删除密钥，请先选中对应服务和地址，清空密钥框并按 Tab，再关闭复核。
+
+pref-test-model = 测试连接
+pref-test-key = 验证密钥
+pref-test-cost = 测试会发送一条固定样例，可能产生少量费用。不会发送文献内容。

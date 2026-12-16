@@ -199,3 +199,22 @@ popup-last-listed-author-label = 末位作者
 popup-cofirst-authors-label = 共同第一作者
 popup-cocorresponding-authors-label = 共同通讯作者
 popup-abstract-source = 摘要来自 { $source }
+
+popup-rank = 期刊评价
+panel-help = 操作说明
+panel-help-close = 关闭操作说明
+panel-help-body = 单击复制 · 长按编辑 · 悬停查看详情
+    { $key } + 单击在文库中定位或在线打开
+api-pending = 待保存
+api-saved = 已保存
+api-unsaved = 未保存
+api-unverified = 尚未验证
+api-show = 显示密钥
+api-hide = 隐藏密钥
+api-testing = 正在验证…
+api-passed = 验证通过
+api-invalid = 密钥无效或无访问权限
+api-limited = 请求受限或额度不足
+api-configuration = 请检查模型和接口地址
+api-network = 连接失败，请稍后重试
+api-unexpected = 响应异常，请检查配置和输出格式

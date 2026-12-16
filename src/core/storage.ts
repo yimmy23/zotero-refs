@@ -52,6 +52,7 @@ function sanitizeRef(r: any): RefItem | null {
       str(r.year) ?? (typeof r.year === "number" ? String(r.year) : undefined),
     type: str(r.type) || "journalArticle",
     primaryVenue: cleanText(str(r.primaryVenue)),
+    issn: cleanText(str(r.issn)),
     publishDate: str(r.publishDate),
     number: typeof r.number === "number" ? r.number : undefined,
     x: typeof r.x === "number" ? r.x : undefined,

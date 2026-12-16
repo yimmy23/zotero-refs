@@ -545,8 +545,9 @@ export function mergePopupMetadata(
       (a === base ? 1 : b === base ? -1 : sortKey(a).localeCompare(sortKey(b)))
     );
   });
-  const field = (key: "title" | "primaryVenue" | "type" | "description") =>
-    all.map((c) => cleanText(c.info[key])).find(Boolean);
+  const field = (
+    key: "title" | "issn" | "primaryVenue" | "type" | "description",
+  ) => all.map((c) => cleanText(c.info[key])).find(Boolean);
   const authorOwner = all.find(
     (candidate) => names(candidate.info.authors, false).length,
   );
@@ -638,6 +639,7 @@ export function mergePopupMetadata(
       : undefined,
     year: date?.year,
     publishDate: date?.publishDate,
+    issn: field("issn"),
     primaryVenue: field("primaryVenue"),
     type: field("type"),
     description: field("description"),

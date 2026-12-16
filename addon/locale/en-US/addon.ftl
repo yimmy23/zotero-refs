@@ -199,3 +199,22 @@ popup-last-listed-author-label = Last listed
 popup-cofirst-authors-label = Co-first authors
 popup-cocorresponding-authors-label = Co-corresponding
 popup-abstract-source = Abstract from { $source }
+
+popup-rank = Journal metrics
+panel-help = Quick tips
+panel-help-close = Close quick tips
+panel-help-body = Click to copy · Hold to edit · Hover for details
+    { $key } + click to locate in the library or open online
+api-pending = Pending save
+api-saved = Saved
+api-unsaved = Not saved
+api-unverified = Not verified
+api-show = Show key
+api-hide = Hide key
+api-testing = Verifying…
+api-passed = Verified
+api-invalid = Invalid key or access denied
+api-limited = Rate or quota limit reached
+api-configuration = Check the model and endpoint
+api-network = Connection failed. Try again later.
+api-unexpected = Unexpected response. Check settings and output format.

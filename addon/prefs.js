@@ -53,3 +53,4 @@ pref("cacheTTLHours", 168);
 pref("CNKI.username", "");
 pref("CNKI.password", "");
 pref("CNKI.token", "");
+pref("rowHelpSeen", false);

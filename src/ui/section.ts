@@ -1,6 +1,6 @@
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
-import { getPref } from "../utils/prefs";
+import { getPref, setPref } from "../utils/prefs";
 import { setTimeout, clearTimeout } from "../utils/window";
 import { refStorage, itemStateKey } from "../core/storage";
 import {
@@ -75,6 +75,7 @@ interface PanelState {
 const states = new Map<string, PanelState>();
 const panels = new WeakMap<HTMLElement, PanelState>();
 const scrollPositions = new WeakMap<HTMLElement, number>();
+const helpObservers = new WeakMap<HTMLElement, IntersectionObserver>();
 const autoFetchTimers = new WeakMap<HTMLElement, number>();
 
 function cancelAutoFetch(body: HTMLElement) {
@@ -106,6 +107,7 @@ function scheduleAutoFetch(body: HTMLElement, state: PanelState) {
 }
 
 function disposePanel(body: HTMLElement) {
+  stopWatchingHelp(body);
   cancelAutoFetch(body);
   const state = panels.get(body);
   state?.renders.delete(body);
@@ -671,6 +673,72 @@ function exportRefs(state: PanelState, format: "text" | "markdown" | "csv") {
     .show();
 }
 
+function stopWatchingHelp(body: HTMLElement) {
+  helpObservers.get(body)?.disconnect();
+  helpObservers.delete(body);
+}
+
+// Zotero may render a section long before it scrolls into view.
+function showHelp(body: HTMLElement, manual = false) {
+  if (!manual && getPref("rowHelpSeen") !== false) return;
+  const doc = body.ownerDocument!;
+  const existing = body.querySelector<HTMLElement>(".references-help");
+  if (existing) {
+    if (manual) {
+      stopWatchingHelp(body);
+      setPref("rowHelpSeen", true);
+      existing.querySelector("button")?.focus();
+    }
+    return;
+  }
+  const list = body.querySelector<HTMLElement>(".references-list");
+  if (!list) return;
+  const box = doc.createElement("div");
+  box.className = "references-help";
+  const close = doc.createElement("button");
+  close.type = "button";
+  close.textContent = "×";
+  close.setAttribute("aria-label", getString("panel-help-close"));
+  close.addEventListener("click", () => {
+    stopWatchingHelp(body);
+    setPref("rowHelpSeen", true);
+    box.remove();
+    body.querySelector<HTMLElement>(".references-menu summary")?.focus();
+  });
+  const title = doc.createElement("strong");
+  title.textContent = getString("panel-help");
+  box.append(
+    close,
+    title,
+    doc.createElement("br"),
+    getString("panel-help-body", {
+      args: { key: Zotero.isMac ? "⌘" : "Ctrl" },
+    }),
+  );
+  list.before(box);
+  if (manual) {
+    setPref("rowHelpSeen", true);
+    close.focus();
+    return;
+  }
+  const observer = new doc.defaultView!.IntersectionObserver(
+    (entries: IntersectionObserverEntry[]) => {
+      if (
+        helpObservers.get(body) !== observer ||
+        !entries.some((e) => e.intersectionRatio >= 0.6)
+      )
+        return;
+      stopWatchingHelp(body);
+      if (!box.isConnected) return;
+      if (getPref("rowHelpSeen")) box.remove();
+      else setPref("rowHelpSeen", true);
+    },
+    { threshold: 0.6 },
+  );
+  helpObservers.set(body, observer);
+  observer.observe(box);
+}
+
 function renderList(
   body: HTMLElement,
   item: Zotero.Item,
@@ -689,6 +757,7 @@ function renderList(
     state.sourceUsed ? ` · ${state.sourceUsed}` : ""
   }`;
   setSectionSummary(`${state.refs.length}`);
+  if (state.refs.length && !state.provisional && !state.partial) showHelp(body);
   const originals = [...state.refs];
   const ctx: RowContext = {
     hostItem: item,
@@ -982,6 +1051,7 @@ function buildToolbar(
       exportRefs(state, format),
     );
   }
+  command(getString("panel-help"), () => showHelp(body, true));
   menu.append(summary, commands);
   menu.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -1041,6 +1111,7 @@ export function registerReferencesSection() {
         if (panels.get(body) !== state) disposePanel(body);
         else cancelAutoFetch(body);
         // (re)build DOM for this item; the stamp guards all later async work
+        stopWatchingHelp(body);
         body.textContent = "";
         (body as HTMLElement).dataset.itemKey = state.stateKey;
         (body as HTMLElement).classList.add("references-panel");

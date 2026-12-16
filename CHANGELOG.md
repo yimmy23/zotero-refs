@@ -1,5 +1,11 @@
 # Refs
 
+## 1.4.0
+
+参考文献悬浮卡可显示 Zest 1.6.0 或更高版本提供的期刊评价。操作说明只自动显示一次。设置中可查看密钥保存状态、验证文献服务密钥并测试大模型 API 连接。
+
+Reference cards can display journal metrics from Zest 1.6.0 or later. Quick tips appear once. Settings show key save status and let you verify provider keys and test the AI review API.
+
 ## 1.3.0
 
 升级后的 PDF 识别算法结合版式与上下文判断参考文献分界，新增「大模型」设置页和复核教程。

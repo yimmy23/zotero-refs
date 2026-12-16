@@ -12,6 +12,8 @@ A ground-up rebuild of [zotero-reference](https://github.com/MuiseDestiny/zotero
 
 Download `refs.xpi` from [Releases](https://github.com/yimmy23/zotero-refs/releases), then in Zotero go to `Tools → Plugins → ⚙ → Install Plugin From File…`. Later versions arrive through Zotero's built-in plugin updater (`Tools → Plugins → ⚙ → Check for Updates`, or automatically).
 
+With [Zest 1.6.0 or later](https://github.com/yimmy23/zotero-zest/releases/latest), reference cards show locally available journal rankings and impact factors. Reopen the one-time guide from More → Quick tips. Settings let you check saved API keys and test the AI review connection with a synthetic example that may incur a small charge.
+
 ## API keys — what do I need to fill in?
 
 **Nothing is required.** All primary data sources (Crossref, OpenAlex, Semantic Scholar, arXiv, PubMed, Unpaywall) work anonymously out of the box. Optional settings in `Settings → Refs`:
@@ -94,6 +96,8 @@ Architecture, invariants, and verified gotchas (Fluent l10n rules, hook guarding
 ---
 
 ## 中文说明
+
+安装 [Zest 1.6.0 或更高版本](https://github.com/yimmy23/zotero-zest/releases/latest) 后，悬浮卡可显示本地已有的期刊分区和影响因子。首次显示的操作提示可从「更多 → 操作说明」重新打开。设置中可查看保存状态、验证密钥并测试大模型 API 连接。连接测试使用固定样例，可能产生少量费用。
 
 **Refs 为每个 Zotero 条目提供参考文献、被引用、推荐文献与引文图谱。** 支持 Zotero 7–11。
 

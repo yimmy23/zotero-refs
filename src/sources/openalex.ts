@@ -149,6 +149,7 @@ function mapWork(w: any): RefItem {
       : undefined,
     year: w.publication_year != null ? String(w.publication_year) : undefined,
     publishDate: w.publication_date,
+    issn: cleanText(w.primary_location?.source?.issn_l),
     primaryVenue: cleanText(w.primary_location?.source?.display_name),
     citationCount,
     tags: tags.length ? tags : undefined,

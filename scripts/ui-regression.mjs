@@ -281,6 +281,13 @@ function environment() {
     "./types": types,
   });
   const shared = {
+    "./journal": load("src/ui/journal.ts"),
+    "./apiTest": load("src/modules/apiTest.ts", {
+      "../pdf/reviewProvider": {},
+      "../utils/prefs": prefs,
+      "../utils/locale": locale,
+      "../utils/window": windowTools,
+    }),
     "../pdf/reviewProvider": {},
     "../utils/locale": locale,
     "../utils/prefs": prefs,
@@ -976,6 +983,70 @@ test("Escape cancels editing without changing reference data", async () => {
   assert.equal(list.querySelector("textarea"), null);
 });
 
+test("optional Zest badges preserve source labels and custom values", () => {
+  const env = environment();
+  const badges = env.shared["./journal"].journalBadges;
+  assert.deepEqual(badges({}), []);
+  env.globals.Zotero.Zest = {
+    api: {
+      journalBadges: (id, name, issn) => {
+        assert.deepEqual([id, name, issn], [7, "Journal", "1234-5679"]);
+        return [
+          { field: "sci", text: "Q1" },
+          { field: "sciif", text: "8.5" },
+          { field: "sciif", text: "9", customized: true },
+        ];
+      },
+    },
+  };
+  assert.deepEqual(
+    badges({ libItemID: 7, primaryVenue: "Journal", issn: "1234-5679" }).map(
+      (x) => x.text,
+    ),
+    ["JCR Q1", "IF 8.5", "9"],
+  );
+  env.globals.Zotero.Zest.api.journalBadges = () => {
+    throw Error("unloaded");
+  };
+  assert.deepEqual(badges({}), []);
+});
+
+test("API verification bypasses caches, separates errors and never puts keys in URLs", async () => {
+  const env = environment();
+  let status = 200,
+    reply = { rate_limit: { credits_remaining: 1 } };
+  const calls = [];
+  env.globals.fetch = async (url, options) => {
+    calls.push({ url, options });
+    if (!status) throw new TypeError("offline");
+    return { status, json: async () => reply };
+  };
+  const { verifyKey } = env.load("src/modules/apiTest.ts", env.shared);
+  const verify = (field = "openAlexApiKey") =>
+    verifyKey(field, "fake-secret", { aborted: false });
+  assert.equal(await verify(), "passed");
+  reply = { rate_limit: { credits_remaining: 0 } };
+  assert.equal(await verify(), "limited");
+  reply = { paperId: "649def34f8be52c8b66281af98ae884c09aef38b" };
+  assert.equal(await verify("s2ApiKey"), "passed");
+  assert.equal(await verify(), "unexpected");
+  for (const [code, expected] of [
+    [401, "invalid"],
+    [403, "invalid"],
+    [429, "limited"],
+    [0, "network"],
+    [503, "network"],
+  ]) {
+    status = code;
+    assert.equal(await verify(), expected);
+  }
+  for (const { url, options } of calls) {
+    assert.ok(!url.includes("fake-secret"));
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.redirect, "error");
+  }
+});
+
 test("built full preference keys restore invalid values; CNKI password uses the login store", async () => {
   const env = environment(),
     doc = document(),
@@ -986,6 +1057,7 @@ test("built full preference keys restore invalid values; CNKI password uses the 
   password.type = "password";
   let stored = "from-login-store";
   const module = env.load("src/modules/preferenceScript.ts", {
+    "./apiTest": env.shared["./apiTest"],
     "../utils/prefs": env.prefs,
     "../utils/reviewKey": {},
     "../utils/credentials": {

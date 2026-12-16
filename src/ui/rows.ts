@@ -1,3 +1,4 @@
+import { journalBadges } from "./journal";
 import { setListMessage } from "./controls";
 import { formatCitationText } from "./citationText";
 import { getNumPref, getPref } from "../utils/prefs";
@@ -135,6 +136,7 @@ function localInfo(ref: RefItem): RefItem | undefined {
       title: field("title"),
       year: field("year"),
       publishDate: field("date"),
+      issn: field("ISSN"),
       primaryVenue: field("publicationTitle"),
       abstract: field("abstractNote"),
       url: field("url"),
@@ -369,6 +371,7 @@ export function showRefPopup(
         firstAuthorsByOrder: result.firstAuthorsByOrder,
         correspondingAuthors: result.correspondingAuthors,
         lastAuthors: result.lastAuthors,
+        badges: journalBadges(info),
         venue: [info.primaryVenue, toTimeInfo(info.publishDate) || info.year]
           .filter(Boolean)
           .join(" · "),
@@ -685,7 +688,10 @@ export function renderRefRow(
   label.textContent = formatCitationText(cleanText(refText));
   label.tabIndex = 0;
   label.setAttribute("role", "button");
-  label.title = getString(ctx.editable ? "row-tip" : "row-tip-readonly");
+  label.setAttribute(
+    "aria-description",
+    getString(ctx.editable ? "row-tip" : "row-tip-readonly"),
+  );
   row.append(label);
   const markRetracted = () => {
     if (!ref.retracted || row.querySelector(".references-retracted")) return;

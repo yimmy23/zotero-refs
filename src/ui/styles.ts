@@ -316,6 +316,11 @@ export function registerStyles(win: Window) {
     .references-menu > summary { cursor: pointer; list-style-position: inside; }
     .references-menu > summary::marker { font-size: .7em; }
     .references-menu-content { position: absolute; inset-inline-end: 0; top: calc(100% + 5px); z-index: 20; display: flex; flex-direction: column; min-width: 200px; padding: 5px; background-color: var(--material-background); border: 1px solid var(--fill-quarternary); border-radius: 9px; box-shadow: 0 5px 18px color-mix(in srgb, var(--fill-primary) 15%, transparent); }
+    .references-help { background: var(--fill-quinary); padding: 8px 10px; border-radius: 7px; line-height: 1.6; margin: 5px 0; font-size: .92em; white-space: pre-line; }
+    .references-help button { float: right; cursor: pointer; color: inherit; border: none; background: transparent; font: inherit; padding: 0 5px; }
+    .references-help button:hover { background: var(--fill-quarternary); }
+    .references-ranks { display:flex; gap:5px; flex-wrap:wrap; }
+    .references-ranks span { padding:1px 6px; font-size:.9em; line-height:1.5; border-radius:4px; overflow-wrap:anywhere; }
     .references-menu-command { font: inherit; text-align: start; border: 0; background-color: transparent; color: inherit; padding: 8px 10px; border-radius: 5px; cursor: pointer; }
     .references-menu-command:hover { background-color: var(--fill-quinary); }
     .references-search input { min-width: 0; margin: 0; padding: 0; }

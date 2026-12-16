@@ -171,7 +171,8 @@ async function api(
   });
   const reader = response.body?.getReader() as ReadableStreamDefaultReader;
   try {
-    check(response.status === 200 && !response.redirected);
+    if (response.status !== 200) throw response.status;
+    check(!response.redirected);
     const raw = await bounded(async () => (await reader.read()).value);
     return answer(provider, decode(raw));
   } finally {
@@ -388,6 +389,19 @@ async function cli(
 }
 
 /** Single batch only. The caller owns the deadline and the rule-based fallback. */
+/** Fixed synthetic case exercises the actual model, schema and decoder. */
+export async function testReviewAPI(signal: AbortSignal) {
+  const result = await api(
+    String(getPref("reviewProvider")),
+    String(getPref("reviewModel") || "").trim(),
+    requestParts(["*(0,X,90,!NAY)"]),
+    signal,
+  );
+  check(
+    result && Object.keys(result).length === 1 && labels.includes(result.r01),
+  );
+}
+
 export async function requestReview(
   windows: readonly string[],
   signal: AbortSignal,

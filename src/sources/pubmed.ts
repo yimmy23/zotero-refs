@@ -210,6 +210,7 @@ export const pubmed: MetaSource & {
       authors: full?.authors.length ? full.authors : authors,
       authorsTruncated: full?.authorsTruncated,
       year,
+      issn: cleanText(result.issn || result.essn),
       primaryVenue: cleanText(result.fulljournalname),
       abstract,
       source: "pubmed",

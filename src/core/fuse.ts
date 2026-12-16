@@ -151,6 +151,7 @@ function enrich(p: RefItem, a: RefItem): RefItem {
     year: a.year || p.year,
     publishDate: a.publishDate || p.publishDate,
     primaryVenue: a.primaryVenue || p.primaryVenue,
+    issn: a.issn || p.issn,
     abstract: a.abstract || p.abstract,
     oaUrl: a.oaUrl || p.oaUrl,
     url: p.url || a.url,

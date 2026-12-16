@@ -39,6 +39,7 @@ export interface PopupDetails {
   correspondingAuthors?: string[];
   lastAuthors?: string[];
   venue?: string;
+  badges?: ReturnType<typeof import("./journal").journalBadges>;
   note?: string;
   /** Localized label: an abstract and a raw citation must remain distinct. */
   contentLabel?: string;
@@ -296,6 +297,27 @@ export class PopupCard {
         metadata.push(
           this.detailProps(getString("popup-publication-label"), details.venue),
         );
+      if (details.badges?.length)
+        metadata.push({
+          tag: "div",
+          classList: ["references-popup-detail"],
+          children: [
+            {
+              tag: "span",
+              classList: ["references-popup-caption"],
+              properties: { textContent: getString("popup-rank") },
+            },
+            {
+              tag: "div",
+              classList: ["references-ranks"],
+              children: details.badges.map(({ text, title, styles }) => ({
+                tag: "span",
+                properties: { textContent: text, title },
+                styles,
+              })),
+            },
+          ],
+        });
       if (details.note)
         metadata.push(
           this.detailProps(getString("popup-notes-label"), details.note),

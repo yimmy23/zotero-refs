@@ -124,6 +124,7 @@ function environment() {
       "src/ui/rows.ts",
       {
         "./controls": {},
+        "./journal": load("src/ui/journal.ts"),
         "./citationText": load("src/ui/citationText.ts"),
         "../utils/prefs": {},
         "../utils/locale": { getString },

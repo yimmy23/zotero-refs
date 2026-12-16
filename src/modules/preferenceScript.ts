@@ -1,3 +1,4 @@
+import { wireTest } from "./apiTest";
 import { config } from "../../package.json";
 import { getPref, setPref } from "../utils/prefs";
 import { getCNKIPassword, setCNKIPassword } from "../utils/credentials";
@@ -18,6 +19,8 @@ function wireReviewSettings(root: HTMLElement) {
   const path = field("CLIPath");
   const url = field("Endpoint");
   const key = field("Key");
+  const test = wireTest(root, "reviewKey");
+  model.addEventListener("input", () => test?.invalidate());
   const error = root.querySelector<HTMLElement>("#refs-review-key-error")!;
   const endpointError = root.querySelector<HTMLElement>(
     "#refs-review-endpoint-error",
@@ -58,10 +61,15 @@ function wireReviewSettings(root: HTMLElement) {
     show(key, api);
     key.disabled = !api || invalid;
     key.value = "";
+    if (test) test.box.hidden = !api;
+    test?.reset(false);
     error.hidden = true;
     if (key.disabled) return;
     const stored = await getReviewKey(service, endpoint());
-    if (revision === version && key.isConnected) key.value = stored;
+    if (revision === version && key.isConnected) {
+      key.value = stored;
+      test?.reset(true);
+    }
   };
   // Zotero writes declaratively bound preferences on *every input*. Never
   // persist a pasted URL with credentials, even while the field is edited.
@@ -91,6 +99,7 @@ function wireReviewSettings(root: HTMLElement) {
   provider.addEventListener("syncfrompreference", update);
   key.addEventListener("input", () => {
     ++revision;
+    test?.reset(false, true);
     error.hidden = true;
   });
   key.addEventListener("change", async () => {
@@ -101,7 +110,10 @@ function wireReviewSettings(root: HTMLElement) {
       endpoint(),
       key.value.trim(),
     );
-    if (revision === version && key.isConnected) error.hidden = saved;
+    if (revision === version && key.isConnected) {
+      error.hidden = saved;
+      test?.reset(saved);
+    }
   });
   provider.value = getPref("reviewProvider") || "off";
   void update();
@@ -120,6 +132,8 @@ export async function registerPrefsScripts(_window: Window) {
   if (!root || root.hasAttribute("data-wired")) return;
   root.setAttribute("data-wired", "true");
   wireReviewSettings(root);
+  wireTest(root, "s2ApiKey");
+  wireTest(root, "openAlexApiKey");
   // Not a declarative preference: the password is kept in the login manager.
   const cnkiPassword = root.querySelector<HTMLInputElement>(
     "#refs-pref-CNKI-password",

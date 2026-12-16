@@ -117,3 +117,7 @@ pref-review-api-question = What if review doesn’t finish?
 pref-review-api-answer = Check your CLI sign-in. For APIs, verify the model ID, key, remaining quota and JSON Schema support. A compatible endpoint must include the full path beyond /v1.
 pref-review-stop-question = How do I disable review or remove a key?
 pref-review-stop-answer = Choosing Off keeps your saved keys. To remove one, select its service and endpoint, clear the key field and press Tab before switching off.
+
+pref-test-model = Test connection
+pref-test-key = Verify key
+pref-test-cost = Tests use one synthetic example and may incur a small charge. No library content is sent.

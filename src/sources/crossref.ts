@@ -138,6 +138,7 @@ function mapWork(w: any): RefItem {
         ? normalizeAbstractText(w.abstract) || undefined
         : undefined,
     publishDate,
+    issn: Array.isArray(w.ISSN) ? w.ISSN.join(" ") : undefined,
     primaryVenue: cleanText(
       Array.isArray(w["container-title"]) ? w["container-title"][0] : undefined,
     ),

@@ -74,6 +74,7 @@ export interface RefItem {
   abstract?: string;
   publishDate?: string;
   primaryVenue?: string;
+  issn?: string;
   /** which source produced this metadata */
   source?: SourceID;
   tags?: (RefTag | string)[];
