@@ -72,6 +72,7 @@ graph-legend-edge-tip = 實心節點：已在文獻庫。箭頭：引用文獻 �
 
 import-confirm = 將 { $count } 條參考文獻匯入文獻庫並與本項目關聯？附件按 Zotero 設定自動下載。匯入過程中點選進度視窗可隨時停止。
 import-cancel-hint = 點選此處停止
+import-stopping = 正在停止——先處理完目前這一筆……
 import-cancelled = 已停止——已匯入 { $ok } 條，其餘 { $left } 條未處理
 import-finished = 已匯入並關聯 { $ok } 條
 import-failed = { $count } 條未能匯入：

@@ -52,6 +52,7 @@ export type FluentMessageId =
   | 'import-failed'
   | 'import-failed-more'
   | 'import-finished'
+  | 'import-stopping'
   | 'importer-create'
   | 'importer-importing'
   | 'importer-search-doi'

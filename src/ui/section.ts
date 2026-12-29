@@ -87,6 +87,8 @@ interface PanelState {
   loadedOnce: boolean;
   /** why the last attempt left the list empty */
   emptyMessage?: EmptyMessage;
+  /** the last attempt had no open PDF to read */
+  withoutPDF?: boolean;
   needsPDFRefresh: boolean;
   pdfRepairAttempted: boolean;
   /** Never save a provisional/partial list as a complete fused snapshot. */
@@ -253,6 +255,24 @@ function findReaderForItem(item: Zotero.Item): any {
   return null;
 }
 
+/**
+ * An attempt that found nothing asked for the PDF. Once it is open, load
+ * again without waiting for a click.
+ */
+function retryWithPDF(state: PanelState): boolean {
+  if (
+    state.loading ||
+    state.refs.length ||
+    !state.loadedOnce ||
+    !state.withoutPDF ||
+    !findReaderForItem(state.item)
+  )
+    return false;
+  state.loadedOnce = false;
+  state.withoutPDF = false;
+  return true;
+}
+
 /** mark the API-only tail rows so the user can tell them apart */
 function tagTail(refs: RefItem[], tailStart: number) {
   for (let i = tailStart; i < refs.length; i++) {
@@ -351,6 +371,7 @@ async function fetchReferences(
     }
   }
   const reader = findReaderForItem(item);
+  state.withoutPDF = !reader;
   const popupWin = options.quiet
     ? SILENT
     : new ztoolkit.ProgressWindow(getString("progress-refs-pending"), {
@@ -943,7 +964,9 @@ async function refresh(
     }
     // A user can return before the cancelled transport settles. Retry outside
     // Zotero's awaited render hook once its old refresh has released the state.
-    if (cancelled && !state.loadedOnce && getPref("autoRefresh")) {
+    // The PDF may also have been opened while the online sources answered.
+    const retry = (cancelled && !state.loadedOnce) || retryWithPDF(state);
+    if (retry && getPref("autoRefresh")) {
       const live = [...state.renders].find(([view]) => isCurrent(view, state));
       if (live) scheduleAutoFetch(live[0], state);
     }
@@ -1158,6 +1181,7 @@ export function registerReferencesSection() {
             scrollPositions.set(body, list.scrollTop);
         });
         body.append(list);
+        retryWithPDF(state);
         setListMessage(
           list,
           getString(

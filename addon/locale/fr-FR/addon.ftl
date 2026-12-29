@@ -72,6 +72,7 @@ graph-legend-edge-tip = Nœuds pleins : dans votre bibliothèque. Flèches : tra
 
 import-confirm = Importer { $count } références dans votre bibliothèque et les lier à ce document ? Les fichiers joints sont téléchargés selon vos paramètres Zotero. Cliquez sur la fenêtre de progression pour interrompre.
 import-cancel-hint = Cliquer ici pour arrêter
+import-stopping = Arrêt en cours : fin du traitement de la référence actuelle…
 import-cancelled = Arrêté — { $ok } importées, { $left } non traitées
 import-finished = Importées et liées : { $ok }
 import-failed = Échec de l'importation : { $count }

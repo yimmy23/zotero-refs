@@ -86,7 +86,19 @@ function oneLine(text: string) {
 function showProgress(title: string, text: string, onStop: () => void) {
   let percent = 0;
   let ended = false;
+  let finished = false;
   let popup: any;
+  let stopping: any;
+  /** The click closed the window, but the current entry can take seconds. */
+  const showStopping = () => {
+    if (finished || !addon.data.alive) return;
+    stopping = new ztoolkit.ProgressWindow(title, {
+      closeTime: -1,
+      ongoing: true,
+    })
+      .createLine({ text: getString("import-stopping"), type: "stopped" })
+      .show();
+  };
   const open = (first: boolean) => {
     const opened = new ztoolkit.ProgressWindow(title, {
       closeTime: -1,
@@ -122,7 +134,16 @@ function showProgress(title: string, text: string, onStop: () => void) {
       if (ended || popup !== opened) return;
       const dialog = opened.lines?.[0]?._hbox?.ownerDocument?.defaultView;
       // Capture runs before Zotero's own click handler closes the window.
-      if (dialog) dialog.addEventListener("mouseup", stop, true);
+      if (dialog)
+        dialog.addEventListener(
+          "mouseup",
+          () => {
+            if (ended) return;
+            stop();
+            setTimeout(showStopping, 0);
+          },
+          true,
+        );
       else if (attempts) setTimeout(() => watch(attempts - 1), 50);
       else watched = false;
     };
@@ -141,6 +162,8 @@ function showProgress(title: string, text: string, onStop: () => void) {
       if (!ended) popup.changeLine({ text, progress: percent });
     },
     close() {
+      finished = true;
+      stopping?.close();
       if (ended) return;
       ended = true;
       popup.close();
@@ -162,7 +185,7 @@ function showResult(
     text: stopped
       ? getString("import-cancelled", { args: { ok, left: stopped } })
       : getString("import-finished", { args: { ok } }),
-    type: ok && !stopped ? "success" : "default",
+    type: ok && !stopped ? "success" : "stopped",
   });
   if (fail) {
     popup.createLine({

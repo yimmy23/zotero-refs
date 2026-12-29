@@ -72,6 +72,7 @@ graph-legend-edge-tip = Solid nodes: in your library. Arrows: citing work → ci
 
 import-confirm = Import { $count } references into your library and relate them to this item? Attachments are downloaded per your Zotero settings. Click the progress window to stop midway.
 import-cancel-hint = Click here to stop
+import-stopping = Stopping — finishing the current reference…
 import-cancelled = Stopped — { $ok } imported, { $left } left untouched
 import-finished = Imported and related: { $ok }
 import-failed = Could not import: { $count }

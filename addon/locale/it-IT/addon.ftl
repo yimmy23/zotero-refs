@@ -72,6 +72,7 @@ graph-legend-edge-tip = Nodo pieno: nella biblioteca. Freccia: chi cita → cita
 
 import-confirm = Importare { $count } riferimenti nella biblioteca e collegarli a questo elemento? Gli allegati vengono scaricati secondo le impostazioni di Zotero. Per interrompere, fare clic sulla finestra di avanzamento.
 import-cancel-hint = Fare clic qui per interrompere
+import-stopping = Interruzione in corso: completamento del riferimento attuale…
 import-cancelled = Interrotto: { $ok } importati, { $left } non elaborati
 import-finished = Importati e collegati: { $ok }
 import-failed = Non importati: { $count }

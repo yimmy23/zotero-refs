@@ -72,6 +72,7 @@ graph-legend-edge-tip = 채워진 노드: 라이브러리에 있음. 화살표: 
 
 import-confirm = 참고문헌 { $count }개를 라이브러리로 가져와 이 항목과 연결할까요? 첨부 파일은 Zotero 설정에 따라 다운로드됩니다. 중단하려면 진행 창을 클릭하세요.
 import-cancel-hint = 여기를 클릭하여 중단
+import-stopping = 중지하는 중 — 현재 참고문헌 처리를 마치고 있습니다…
 import-cancelled = 중단됨 — { $ok }개 가져옴, { $left }개 처리 안 함
 import-finished = { $ok }개를 가져와 연결했습니다
 import-failed = { $count }개를 가져오지 못했습니다:

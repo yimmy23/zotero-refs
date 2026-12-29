@@ -3366,3 +3366,62 @@ test("Related shows no count before a source has answered", async () => {
   assert.equal(panel.summaries.at(-1), "0", "an answer of none is zero");
   assert.match(count.textContent, /^0 /);
 });
+
+test("opening the PDF loads a list that could not be found without it", async () => {
+  for (const during of [false, true]) {
+    const env = fixture(),
+      item = host(),
+      online = deferred();
+    env.prefs.set("autoRefresh", true);
+    env.prefs.set("notAutoRefreshItemTypes", "");
+    env.prefs.set("rowHelpSeen", true);
+    let parsed = 0;
+    const section = env.section({
+      "../sources": {
+        sources: { crossref: {} },
+        getReferencesByAPI: () => online.promise,
+      },
+      "../pdf/parser": {
+        parsePDFReferences: async () => {
+          parsed++;
+          return [reference("Printed in the PDF")];
+        },
+      },
+    });
+    const openPDF = () => {
+      env.globals.Zotero.Items.get = () => ({
+        id: 2,
+        parentID: item.id,
+        libraryID: item.libraryID,
+      });
+      env.globals.Zotero.Reader._readers = [{ itemID: 2 }];
+    };
+    const settle = async () => {
+      for (let i = 0; i < 6; i++) await tick();
+    };
+    const library = referencesPanel(env, section);
+    await library.render(item);
+    await env.fire(350);
+    if (during) openPDF();
+    online.resolve(null);
+    await settle();
+    assert.equal(parsed, 0);
+    let panel = library;
+    if (!during) {
+      assert.equal(library.rows().length, 0);
+      // Without a PDF, coming back does not ask the sources again.
+      await library.render(item);
+      assert.equal(
+        [...env.timers.values()].filter((t) => t.ms === 350).length,
+        0,
+      );
+      openPDF();
+      panel = referencesPanel(env, section);
+      await panel.render(item);
+    }
+    await env.fire(350);
+    await settle();
+    assert.equal(parsed, 1);
+    assert.equal(panel.rows().length, 1);
+  }
+});

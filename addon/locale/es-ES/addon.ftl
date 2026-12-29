@@ -72,6 +72,7 @@ graph-legend-edge-tip = Nodos rellenos: en tu biblioteca. Flechas: trabajo que c
 
 import-confirm = ¿Importar { $count } referencias a tu biblioteca y relacionarlas con este elemento? Los adjuntos se descargan según tu configuración de Zotero. Haz clic en la ventana de progreso para detener la importación.
 import-cancel-hint = Haz clic aquí para detener
+import-stopping = Deteniendo: se termina la referencia actual…
 import-cancelled = Detenido: { $ok } importadas, { $left } sin tocar
 import-finished = Importadas y relacionadas: { $ok }
 import-failed = No se pudieron importar: { $count }

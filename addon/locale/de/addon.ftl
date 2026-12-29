@@ -72,6 +72,7 @@ graph-legend-edge-tip = Gefüllte Knoten: in Ihrer Bibliothek. Pfeile: zitierend
 
 import-confirm = { $count } Literaturverweise in Ihre Bibliothek importieren und mit diesem Eintrag verknüpfen? Anhänge werden gemäß Ihren Zotero-Einstellungen heruntergeladen. Klicken Sie auf das Fortschrittsfenster, um abzubrechen.
 import-cancel-hint = Zum Abbrechen hier klicken
+import-stopping = Wird angehalten – die aktuelle Referenz wird noch abgeschlossen …
 import-cancelled = Abgebrochen — { $ok } importiert, { $left } unverändert
 import-finished = Importiert und verknüpft: { $ok }
 import-failed = Nicht importiert: { $count }

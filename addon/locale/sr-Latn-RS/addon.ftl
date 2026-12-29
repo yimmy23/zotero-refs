@@ -72,6 +72,7 @@ graph-legend-edge-tip = Puni čvorovi: u tvojoj biblioteci. Strelice: rad koji c
 
 import-confirm = Uvesti { $count } referenci u tvoju biblioteku i povezati ih sa ovom stavkom? Prilozi se preuzimaju prema podešavanjima Zotera. Klikni na prozor napretka da prekineš uvoz.
 import-cancel-hint = Klikni ovde za prekid
+import-stopping = Zaustavljanje — završava se tekuća referenca…
 import-cancelled = Prekinuto — uvezeno: { $ok }; nedirnuto: { $left }
 import-finished = Uvezeno i povezano: { $ok }
 import-failed = Nije uvezeno: { $count }

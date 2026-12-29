@@ -824,6 +824,9 @@ test("a click on the progress window finishes and counts the current reference, 
   const pending = f.runBatchImport(f.host, f.targets, "Batch");
   await f.entered.promise;
   f.windows[0].click();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(f.windows.length, 2);
+  assert.match(f.windows[1].lines[0].text, /import-stopping/);
   f.release.resolve();
   const result = await pending;
   assert.equal(result.ok, 1);
@@ -832,8 +835,10 @@ test("a click on the progress window finishes and counts the current reference, 
   // Never an item in the library that is neither related nor reported.
   assert.deepEqual(f.host.relatedItems, ["ITEM2"]);
   assert.deepEqual(f.created[0].relatedItems, ["ITEM1"]);
-  assert.equal(f.windows.length, 2, "a stopped batch does not reopen");
-  assert.match(f.windows[1].lines[0].text, /import-cancelled/);
+  assert.equal(f.windows[1].closed, true);
+  assert.equal(f.windows.length, 3, "a stopped batch does not reopen");
+  assert.match(f.windows[2].lines[0].text, /import-cancelled/);
+  assert.equal(f.windows[2].lines[0].type, "stopped");
 });
 
 test("a progress window closed by something else reopens and the batch completes", async () => {

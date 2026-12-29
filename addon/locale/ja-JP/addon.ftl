@@ -72,6 +72,7 @@ graph-legend-edge-tip = 塗りつぶしのノード：ライブラリ内。矢�
 
 import-confirm = { $count } 件の参考文献をライブラリに取り込み、このアイテムに関連付けますか？添付ファイルは Zotero の設定に従ってダウンロードされます。途中で止めるには進行状況ウィンドウをクリックしてください。
 import-cancel-hint = ここをクリックして中止
+import-stopping = 停止中——現在の文献の処理を完了しています…
 import-cancelled = 中止しました — { $ok } 件を取り込み、{ $left } 件は未処理
 import-finished = { $ok } 件を取り込み、関連付けました
 import-failed = { $count } 件を取り込めませんでした：
