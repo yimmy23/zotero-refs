@@ -1,0 +1,123 @@
+pref-title = Definições do Refs
+
+pref-group-refresh = Lista de referências
+pref-autoRefresh =
+    .label = Obter referências automaticamente ao exibir um item
+pref-notAutoRefreshItemTypes = Ignorar estes tipos de item
+pref-preLoadingPageNum = Páginas finais do PDF a pré-carregar
+pref-savePDFReferences =
+    .label = Armazenar em cache as referências extraídas do PDF
+pref-saveAPIReferences =
+    .label = Armazenar em cache as referências obtidas de APIs web
+pref-notInLibraryOpacity = Opacidade dos artigos fora da sua biblioteca
+
+pref-group-popup = Cartão flutuante
+pref-showPopup =
+    .label = Mostrar um cartão flutuante ao passar o rato sobre uma referência
+pref-popupDelay = Atraso ao mostrar (ms)
+pref-graphPopupDelay = Atraso ao mostrar em nós do grafo (ms)
+pref-popupRemoveDelay = Atraso ao ocultar (ms)
+pref-ctrlClickTranslate =
+    .label = Ctrl / Cmd+clique no título/resumo para traduzir (requer o extra Translate for Zotero)
+
+pref-group-reader = Links do leitor de PDF
+pref-clickLink =
+    .label = Alt / Option+clique numa citação ou link interno para abri-lo em vista dividida
+pref-clickLinkCmd = Direção da divisão
+pref-split-horizontally =
+    .label = Horizontal
+pref-split-vertically =
+    .label = Vertical
+
+pref-group-sections = Descoberta de literatura
+pref-loadingRelated =
+    .label = Carregar recomendações de artigos relacionados
+pref-loadingCitations =
+    .label = Carregar automaticamente a lista “Citado por”
+pref-citationsPageSize = Citações por página
+pref-graphEnable =
+    .label = Ativar a secção do grafo de citações
+pref-graphMaxNodes = Máximo de nós no grafo
+
+pref-group-network = Rede
+pref-email = E-mail de contacto
+pref-s2ApiKey = Chave de API do Semantic Scholar (opcional)
+pref-cacheTTLHours = Duração da cache de rede (horas)
+
+pref-group-cnki = CNKI 知网研学 (apenas para listas de referências do CNKI)
+pref-cnki-username = Nome de utilizador
+pref-cnki-password = Palavra-passe
+
+pref-help = { $name } Build { $version } { $time }
+
+pref-intro = Configure a descoberta, a pré-visualização e a recolha de artigos.
+pref-navigation =
+    .aria-label = Categorias de definições
+pref-nav-list = Referências
+pref-nav-review = Revisão por IA
+pref-nav-popup = Cartões flutuantes
+pref-nav-reader = Leitor de PDF
+pref-nav-discovery = Descoberta
+pref-nav-cache = Cache
+pref-nav-accounts = Contas
+pref-list-intro = Controle o carregamento automático e a legibilidade da lista.
+pref-types-hint = Use os nomes de tipo do Zotero, por exemplo: book, letter, note, thesis.
+pref-opacity-hint = Valores menores esbatem os artigos fora da sua biblioteca. Use 1 para contraste total.
+pref-popup-intro = Pré-visualize metadados nas linhas de referências e nos nós do grafo. Os atrasos estão em milissegundos.
+pref-reader-intro = Um clique normal salta dentro do PDF. Mantenha Alt / Option ao clicar para manter a sua posição e abrir o destino em vista dividida. A pré-visualização de citações ao passar o rato continua a ser a do Zotero.
+pref-discovery-intro = Escolha quais seções de descoberta carregar e quanto mostrar.
+pref-group-cache = Cache local
+pref-cache-intro = Reutiliza resultados guardados para carregar artigos mais rápido e reduzir pedidos repetidos.
+pref-cache-hint = Aplica-se às respostas de rede desta sessão. 0 desativa essa cache; as listas de referências guardadas são separadas.
+pref-network-intro = Configure os dados de contacto e as credenciais opcionais das fontes de metadados.
+pref-email-hint = Enviado ao Crossref e ao Unpaywall com os pedidos.
+pref-key-hint = Opcional. Uma chave do Semantic Scholar pode aumentar o limite de pedidos.
+pref-cnki-hint = Usado apenas para listas de referências do CNKI. A palavra-passe fica no gestor de credenciais do Zotero, não no ficheiro de definições. Alterar qualquer campo encerra a sessão em cache.
+pref-autosave = As alterações são guardadas automaticamente.
+
+pref-openAlexApiKey = Chave de API do OpenAlex (opcional)
+pref-openalex-hint = O acesso básico anónimo funciona sem chave. Adicione uma para aumentar a quota de grafos e consultas em lote.
+
+pref-review-title = Revisar com IA os limites das referências do PDF
+pref-review-intro = Se uma referência se divide em duas ou duas entradas ficam juntas, um modelo online pode ajudar a identificar onde cada uma começa. Por predefinição, o Refs separa as referências no seu dispositivo.
+pref-review-provider = Serviço de revisão
+pref-review-off = Desativado · apenas análise local
+pref-review-codex = Codex CLI
+pref-review-claude = Claude Code CLI
+pref-review-openai = OpenAI API
+pref-review-anthropic = Anthropic API
+pref-review-compatible = API compatível com OpenAI
+pref-review-guide = Como usar a revisão por IA
+pref-review-setup-off = Se as entradas parecem corretas, deixe a revisão desativada. Para experimentar, escolha uma CLI em que já tenha sessão iniciada ou utilize a sua própria chave de API.
+pref-review-setup-codex = Execute codex login num terminal. Comece com o modelo e o caminho em branco. Não é preciso introduzir uma chave de API aqui.
+pref-review-setup-claude = Execute claude auth login num terminal. Comece com o modelo e o caminho em branco. Não é preciso introduzir uma chave de API aqui.
+pref-review-setup-openai = Introduza o ID do modelo da OpenAI e a chave de API. Escolha um modelo compatível com Responses API e saídas estruturadas.
+pref-review-setup-anthropic = Introduza o ID do modelo da Anthropic e a chave de API. Escolha um modelo compatível com Messages API e saídas estruturadas.
+pref-review-setup-compatible = Introduza um ID de modelo e o ponto de acesso completo para ativar o campo da chave. O serviço deve oferecer suporte a Chat Completions com JSON Schema.
+pref-review-trigger = Depois de escolher um serviço, abra um PDF. Em Referências, mantenha Atualizar por um segundo ou escolha Mais → Obter novamente · ignorar a cache.
+pref-review-outcome = “A rever os limites das referências…” aparece apenas quando o Refs solicita a verificação de um limite incerto. Compare o resultado com o PDF.
+pref-review-model = ID do modelo
+pref-review-model-cli = Opcional. Deixe em branco para usar o modelo predefinido da CLI.
+pref-review-model-api = Obrigatório. Use o ID informado pelo provedor. Verifique-o novamente ao trocar de serviço.
+pref-review-path = Executável da CLI
+pref-review-path-hint = Deixe em branco para deteção automática. Se falhar, introduza o caminho completo do executável.
+pref-review-endpoint = Ponto de acesso da API
+pref-review-endpoint-hint = Por exemplo, https://api.example.com/v1/chat/completions
+pref-review-endpoint-error = Introduza um URL HTTPS completo terminado em /chat/completions. Remova credenciais, parâmetros de consulta e a barra final.
+pref-review-key = Chave de API
+pref-review-key-hint = Guarda separadamente por serviço ou ponto de acesso no gestor de credenciais do Zotero. Limpe o campo e prima Tab para remover a chave.
+pref-review-key-error = O Zotero não conseguiu guardar esta alteração. Verifique a chave e tente novamente.
+pref-review-hint = A revisão envia apenas posições codificadas, formas de palavras e pontuação. O PDF e o texto das citações ficam no seu dispositivo. Cada atualização pode fazer até duos pedidos que consomem quota ou geram custo. Se a revisão falhar, o Refs mantém os resultados locais.
+pref-review-help = Solução de problemas e perguntas frequentes
+pref-review-start-question = Por que não vi uma mensagem de revisão?
+pref-review-start-answer = Atualizações automáticas, cliques normais e cliques com Ctrl ou Cmd ignoram a revisão por IA. Mesmo ignorando a cache, uma lista claramente numerada pode não precisar dela.
+pref-review-cli-question = Como encontro o executável?
+pref-review-cli-answer = No macOS ou Linux, execute command -v codex ou command -v claude. No Windows, use where.exe codex ou where.exe claude e selecione o ficheiro .exe correspondente.
+pref-review-api-question = E se a revisão não terminar?
+pref-review-api-answer = Verifique o início de sessão da CLI. Para APIs, confira o ID do modelo, a chave, a quota restante e o suporte a JSON Schema. Um ponto de acesso compatível deve incluir o caminho completo, além de /v1.
+pref-review-stop-question = Como desativo a revisão ou removo uma chave?
+pref-review-stop-answer = Escolher Desativado mantém as suas chaves. Para remover uma, selecione o serviço e o ponto de acesso, limpe o campo e prima Tab antes de desativar.
+
+pref-test-model = Testar ligação
+pref-test-key = Verificar chave
+pref-test-cost = Os testes usam um exemplo fictício e podem gerar um pequeno custo. Nenhum conteúdo da biblioteca é enviado.
