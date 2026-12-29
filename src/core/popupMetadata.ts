@@ -609,7 +609,7 @@ export function mergePopupMetadata(
   // Keep keywords/library tags, but counts and source/navigation chips are
   // assembled separately so their meaning and order cannot change by source.
   const tags: RefTag[] = [];
-  const tagNames = new Set<string>();
+  const tagNames = new Map<string, RefTag>();
   for (const c of all) {
     for (const value of c.info.tags || []) {
       const tag = typeof value === "string" ? { text: value } : value;
@@ -622,9 +622,18 @@ export function mergePopupMetadata(
       )
         continue;
       const text = cleanText(tag.text);
-      if (!text || tagNames.has(text)) continue;
-      tagNames.add(text);
-      tags.push({ text, color: tag.color, tip: cleanText(tag.tip) });
+      if (!text) continue;
+      // Only a colour the user gave a tag in the library means something,
+      // also when another source lists the same keyword first.
+      const color = c.kind === "library" ? tag.color : undefined;
+      const known = tagNames.get(text);
+      if (known) {
+        known.color ??= color;
+        continue;
+      }
+      const added: RefTag = { text, color, tip: cleanText(tag.tip) };
+      tagNames.set(text, added);
+      tags.push(added);
     }
   }
   const library = accepted.find((c) => c.kind === "library");

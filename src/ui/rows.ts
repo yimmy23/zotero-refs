@@ -162,15 +162,15 @@ function localInfo(ref: RefItem): RefItem | undefined {
       /* API metadata can fill unloaded creators */
     }
     try {
-      const colored =
-        typeof (item as any).getColoredTags === "function"
-          ? (item as any).getColoredTags() || []
-          : [];
-      info.tags = item.getTags().map((tag: any) => {
-        const color = colored.find(
-          (entry: any) => entry.tag === tag.tag,
-        )?.color;
-        return { text: tag.tag, color };
+      info.tags = item.getTags().map(({ tag }: { tag: string }) => {
+        let color: string | undefined;
+        try {
+          const assigned = Zotero.Tags.getColor(item.libraryID, tag);
+          color = (assigned && (assigned as { color?: string }).color) || color;
+        } catch {
+          /* a library's colours may not be loaded yet */
+        }
+        return { text: tag, color };
       });
     } catch {
       /* tags are optional */
