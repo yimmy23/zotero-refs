@@ -303,6 +303,7 @@ function environment() {
       itemStateKey: (item) => `${item.libraryID}/${item.key}`,
     },
   };
+  shared["./itemSection"] = load("src/ui/itemSection.ts", shared);
   return { load, shared, globals, errors, timers, copied, preferences, prefs };
 }
 function host() {
@@ -315,14 +316,112 @@ function host() {
   };
 }
 
-test("menu entries may take two lines despite Zotero's fixed button height", () => {
+test("the More button opens one reusable native menu below itself", async () => {
   const env = environment(),
-    doc = document();
-  env.load("src/ui/styles.ts").registerStyles({ document: doc });
-  const css = doc.getElementById(`${pkg.config.addonRef}-styles`).textContent;
-  const rule = css.match(/\.references-menu-command \{([^}]*)\}/)[1];
-  assert.match(rule, /(?:^|;)\s*height: auto;/);
-  assert.match(rule, /max-height: none;/);
+    doc = document(),
+    opened = [];
+  doc.createXULElement = (name) => {
+    const node = doc.createElement(name);
+    node.openPopup = (...args) => opened.push(args);
+    return node;
+  };
+  doc.querySelector = (selector) => doc.root.querySelector(selector);
+  const { openMenu, LIST_MENU_ID } = env.shared["./controls"];
+  const anchor = append(doc.root, "button");
+  let ran = 0;
+  openMenu(anchor, [{ label: "Old", run: () => {} }]);
+  openMenu(anchor, [
+    { label: "Copy", run: () => ran++ },
+    null,
+    { label: "Export", run: () => {}, disabled: true },
+  ]);
+  const menus = doc.root.querySelectorAll("menupopup");
+  assert.equal(menus.length, 1);
+  assert.equal(menus[0].id, LIST_MENU_ID);
+  assert.deepEqual(
+    menus[0].children.map((node) => [
+      node.localName,
+      node.getAttribute("label"),
+      node.getAttribute("disabled"),
+    ]),
+    [
+      ["menuitem", "Copy", null],
+      ["menuseparator", null, null],
+      ["menuitem", "Export", "true"],
+    ],
+  );
+  await menus[0].children[0].emit("command");
+  assert.equal(ran, 1);
+  assert.deepEqual(opened.at(-1).slice(0, 2), [anchor, "after_end"]);
+});
+
+test("a new notice closes only this plugin's passing notices", () => {
+  const env = environment(),
+    closed = [];
+  let closeAll = 0;
+  env.globals.Zotero.ProgressWindowSet = { closeAll: () => closeAll++ };
+  class ProgressWindowHelper {
+    constructor(header, options) {
+      this.options = options;
+      this.win = { close: () => closed.push(header) };
+      if (options.closeOtherProgressWindows)
+        env.globals.Zotero.ProgressWindowSet.closeAll();
+    }
+    show() {
+      return this;
+    }
+    close() {
+      this.win.close();
+    }
+  }
+  const { NoticeWindow } = env.load("src/ui/noticeWindow.ts", {
+    "zotero-plugin-toolkit": { ProgressWindowHelper },
+  });
+  new NoticeWindow("import", { ongoing: true, closeTime: -1 }).show();
+  new NoticeWindow("copied").show();
+  const replacing = { closeOtherProgressWindows: true };
+  new NoticeWindow("loaded", replacing).show();
+  assert.deepEqual(closed, ["copied"]);
+  new NoticeWindow("again", replacing).show();
+  assert.deepEqual(closed, ["copied", "loaded"], "each closes only once");
+  assert.equal(closeAll, 0, "other windows in Zotero are left alone");
+});
+
+test("open rows follow the library without being rendered again", async () => {
+  const env = environment(),
+    doc = document(),
+    list = append(doc.root, "div", "references-list");
+  doc.querySelectorAll = (selector) => doc.root.querySelectorAll(selector);
+  env.globals.Zotero.getMainWindows = () => [{ document: doc }];
+  let item,
+    related = false;
+  const rows = rowsModule(
+    env,
+    async () => item,
+    () => related,
+  );
+  rows.renderRefRow({ hostItem: host(), list }, [ref("Study")], 0);
+  await tick();
+  const row = list.querySelector(".references-row"),
+    action = row.querySelector(".references-row-action");
+  const settle = async () => {
+    rows.refreshRowStates();
+    env.timers.at(-1)();
+    await tick();
+    return [action.dataset.state, row.style["--refs-row-opacity"]];
+  };
+  assert.equal(action.dataset.state, "import");
+  item = { id: 2, itemType: "book" };
+  assert.deepEqual(await settle(), ["relate", "1"]);
+  related = true;
+  assert.deepEqual(await settle(), ["unlink", "1"]);
+  item = undefined;
+  assert.deepEqual(await settle(), ["import", "0.7"]);
+  // A running import owns its button.
+  action.dataset.state = "busy";
+  item = { id: 2, itemType: "book" };
+  assert.equal((await settle())[0], "busy");
+  assert.equal(env.errors.length, 0);
 });
 
 test("collapsed native panels are scoped to the direct body and retain expanded insets", () => {
@@ -427,7 +526,7 @@ test("a library match without a relation offers linking instead of import", asyn
   rows.renderRefRow({ hostItem: host(), list }, [ref("Existing item")], 0);
   await tick();
   const action = list.querySelector(".references-row-action");
-  assert.equal(action.textContent, "↔");
+  assert.equal(action.dataset.state, "relate");
   assert.equal(action.title, "row-relate-tip");
 });
 
@@ -644,7 +743,12 @@ test("badge and metadata filters select the same rows for batch import", async (
     },
     "\nexport { buildToolbar };\n",
   );
-  section.buildToolbar(body, host(), { refs, importing: false }, () => {});
+  section.buildToolbar(
+    body,
+    host(),
+    { refs, importing: false, renders: new Map() },
+    () => {},
+  );
   const list = append(body, "div", "references-list");
   refs.forEach((_, index) =>
     rows.renderRefRow({ hostItem: host(), list }, refs, index),
@@ -900,7 +1004,12 @@ test("formatted and raw Chinese searches use the same row and batch-import key",
     },
     "\nexport { buildToolbar };\n",
   );
-  section.buildToolbar(body, host(), { refs, importing: false }, () => {});
+  section.buildToolbar(
+    body,
+    host(),
+    { refs, importing: false, renders: new Map() },
+    () => {},
+  );
   const list = append(body, "div", "references-list");
   refs.forEach((_, index) =>
     rows.renderRefRow({ hostItem: host(), list }, refs, index),
@@ -947,7 +1056,10 @@ test("editing replaces old identity and relation state while retaining printed p
   );
   rows.renderRefRow({ hostItem: host(), list, editable: true }, refs, 0);
   await tick();
-  assert.equal(list.querySelector(".references-row-action").textContent, "-");
+  assert.equal(
+    list.querySelector(".references-row-action").dataset.state,
+    "unlink",
+  );
   await list
     .querySelector(".references-row-label")
     .emit("keydown", { key: "F2" });
@@ -965,7 +1077,10 @@ test("editing replaces old identity and relation state while retaining printed p
     [3, 5, 40, 500],
   );
   assert.equal(list.querySelectorAll(".references-row").length, 1);
-  assert.equal(list.querySelector(".references-row-action").textContent, "+");
+  assert.equal(
+    list.querySelector(".references-row-action").dataset.state,
+    "import",
+  );
   await list
     .querySelector(".references-row-label")
     .emit("keydown", { key: "Enter" });
@@ -1207,7 +1322,7 @@ test("details opens from keyboard activation without hover or citation copying",
   const trigger = row.querySelector(".references-row-details");
   const actions = row.querySelector(".references-row-actions");
   const action = row.querySelector(".references-row-action");
-  assert.deepEqual(actions.children, [trigger, action]);
+  assert.deepEqual(actions.children, [action, trigger]);
   assert.equal(trigger.localName, "button");
   assert.equal(trigger.getAttribute("aria-haspopup"), "dialog");
   assert.equal(opened, 0);

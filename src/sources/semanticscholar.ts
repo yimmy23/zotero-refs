@@ -195,6 +195,15 @@ async function getReferencesResult(
       ...options,
       headers: authHeaders(),
     });
+    // An unknown paper, or `data: null` for a list the publisher withholds,
+    // is an answer: asking again cannot produce the references.
+    if (
+      !refs.length &&
+      (response.ok
+        ? response.data?.data === null
+        : response.error.kind === "not_found")
+    )
+      return { items: [], status: "empty" };
     if (!response.ok) return partial(response.error, offset);
     const res = response.data;
     if (!Array.isArray(res?.data)) {

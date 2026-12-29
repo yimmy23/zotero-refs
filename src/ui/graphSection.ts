@@ -1,4 +1,5 @@
-import { actionButton } from "./controls";
+import { registerItemSection } from "./itemSection";
+import { actionButton, LIST_MENU_ID } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
 import { getNumPref, getPref } from "../utils/prefs";
@@ -456,7 +457,7 @@ async function renderGraph(
 }
 
 export function registerGraphSection() {
-  Zotero.ItemPaneManager.registerSection({
+  registerItemSection({
     paneID: "citation-graph",
     pluginID: config.addonID,
     header: {
@@ -467,16 +468,21 @@ export function registerGraphSection() {
       l10nID: getLocaleID("item-section-graph-sidenav-tooltip"),
       icon: `chrome://${config.addonRef}/content/icons/20/graph.svg`,
     },
-    onItemChange: guard("graph.onItemChange", ({ body, item, setEnabled }) => {
-      disposeGraph(body, true);
-      if (!item?.isRegularItem?.() || !getPref("graphEnable")) {
-        setEnabled(false);
+    onItemChange: guard(
+      "graph.onItemChange",
+      ({ body, item, setEnabled, setSectionSummary }) => {
+        disposeGraph(body, true);
+        // The collapsed header would otherwise keep the last item's count.
+        setSectionSummary("");
+        if (!item?.isRegularItem?.() || !getPref("graphEnable")) {
+          setEnabled(false);
+          return true;
+        }
+        const ids = hostIdentifiers(item);
+        setEnabled(!!(ids.DOI || ids.PMID));
         return true;
-      }
-      const ids = hostIdentifiers(item);
-      setEnabled(!!(ids.DOI || ids.PMID));
-      return true;
-    }),
+      },
+    ),
     onDestroy: guard("graph.onDestroy", ({ body }) => disposeGraph(body, true)),
     onToggle: guard("graph.onToggle", ({ body, item, setSectionSummary }) => {
       if (!graphVisible(body)) disposeGraph(body);
@@ -498,9 +504,6 @@ export function registerGraphSection() {
         const status = doc.createElement("span");
         status.className = "references-graph-status references-count";
         toolbar.append(status);
-        const spacer = doc.createElement("span");
-        spacer.className = "references-spacer";
-        toolbar.append(spacer);
         // a fresh render always starts centred on the item itself
         centers.delete(body as HTMLElement);
         const home = doc.createElement("button");
@@ -575,13 +578,12 @@ export function registerGraphSection() {
   });
 }
 
-/** remove the per-window node context menu (plugin shutdown / window unload) */
-export function removeGraphMenus() {
+/** remove the per-window menus (plugin shutdown / window unload) */
+export function removeMenus() {
   for (const win of Zotero.getMainWindows()) {
     try {
-      win.document
-        .getElementById(`${config.addonRef}-graph-node-menu`)
-        ?.remove();
+      for (const id of [`${config.addonRef}-graph-node-menu`, LIST_MENU_ID])
+        win.document.getElementById(id)?.remove();
     } catch {
       // window already gone
     }

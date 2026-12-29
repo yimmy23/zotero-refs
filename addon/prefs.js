@@ -44,7 +44,7 @@ pref("graphEnable", true);
 pref("graphMaxNodes", 50);
 
 // Network
-pref("email", "zotero-refs@mailinator.com");
+pref("email", "__contactEmail__");
 pref("s2ApiKey", "");
 pref("openAlexApiKey", "");
 pref("cacheTTLHours", 168);

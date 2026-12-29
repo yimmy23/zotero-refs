@@ -35,6 +35,7 @@ row-api-only-tip = 仅在线来源——未能与 PDF 中印出的条目对齐
 
 citations-count-suffix = 篇引证文献
 citations-load-more = 加载更多
+citations-load = 加载引证文献
 
 related-count-suffix = 篇相关文献
 related-refresh = 更新推荐
@@ -71,7 +72,11 @@ graph-legend-edge-tip = 实心节点：已在文库。箭头：引用文献 → 
 
 import-confirm = 将 { $count } 条参考文献导入文库并与本条目关联？附件按 Zotero 设置自动下载。导入过程中点击进度窗口可随时停止。
 import-cancel-hint = 点击此处停止
+import-stopping = 正在停止——先处理完当前这一条……
 import-cancelled = 已停止——已导入 { $ok } 条，其余 { $left } 条未处理
+import-finished = 已导入并关联 { $ok } 条
+import-failed = { $count } 条未能导入：
+import-failed-more = ……另有 { $count } 条
 
 row-tip = 单击：复制 · 长按：编辑 · Ctrl/⌘+单击：在文库中定位或在线打开 · 悬停：详情
 row-tip-readonly = 单击：复制 · Ctrl/⌘+单击：在文库中定位或在线打开 · 悬停：详情
@@ -152,7 +157,10 @@ panel-no-matches = 没有匹配的文献，请尝试减少关键词。
 panel-loading = 正在加载文献…
 panel-ready = 点击刷新，加载本文的参考文献。
 panel-empty = 尚未找到参考文献。请打开 PDF，或检查条目的 DOI、PMID、arXiv 标识后刷新。
+panel-not-found = 在线来源没有收录本文的参考文献。请核对标识符，或打开 PDF 后刷新。
+panel-not-found-pdf = PDF 和在线来源里都没有找到参考文献列表。
 panel-load-failed = 暂时无法加载结果，请重试。
+panel-retry = 重试
 panel-refresh = 刷新
 panel-check-boundaries = 部分结果，请核对文献分段
 panel-review-failed = 复核未完成，保留本地识别结果。
@@ -164,7 +172,7 @@ panel-export-text = 复制列表 · 纯文本
 panel-export-markdown = 复制列表 · Markdown
 panel-export-csv = 复制列表 · CSV
 citations-empty = 该数据源暂未返回被引文献。
-citations-ready = 点击“加载更多”获取引用本文的文献。
+citations-ready = 点击下方按钮，获取引用本文的文献。
 panel-partial = 部分结果
 panel-pdf-pending = 已有结果 · PDF 仍在加载
 related-empty = 暂无相关文献，点击刷新获取推荐。

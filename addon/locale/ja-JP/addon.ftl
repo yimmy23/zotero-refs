@@ -35,6 +35,7 @@ row-api-only-tip = オンラインのみで検出 — PDF に印刷された項�
 
 citations-count-suffix = 件の引用
 citations-load-more = さらに読み込む
+citations-load = 引用している論文を読み込む
 
 related-count-suffix = 件の関連論文
 related-refresh = 更新
@@ -71,7 +72,11 @@ graph-legend-edge-tip = 塗りつぶしのノード：ライブラリ内。矢�
 
 import-confirm = { $count } 件の参考文献をライブラリに取り込み、このアイテムに関連付けますか？添付ファイルは Zotero の設定に従ってダウンロードされます。途中で止めるには進行状況ウィンドウをクリックしてください。
 import-cancel-hint = ここをクリックして中止
+import-stopping = 停止中——現在の文献の処理を完了しています…
 import-cancelled = 中止しました — { $ok } 件を取り込み、{ $left } 件は未処理
+import-finished = { $ok } 件を取り込み、関連付けました
+import-failed = { $count } 件を取り込めませんでした：
+import-failed-more = … ほか { $count } 件
 
 row-tip = クリック：コピー · 長押し：編集 · Ctrl/⌘+クリック：ライブラリで表示またはオンラインで開く · ホバー：詳細
 row-tip-readonly = クリック：コピー · Ctrl/⌘+クリック：ライブラリで表示またはオンラインで開く · ホバー：詳細
@@ -152,7 +157,10 @@ panel-no-matches = 条件に一致する論文がありません。キーワー�
 panel-loading = 参考文献を読み込み中…
 panel-ready = 更新すると、この論文の参考文献を読み込みます。
 panel-empty = 参考文献が見つかりません。PDF を開くか、アイテムの DOI、PMID、arXiv ID を確認してから更新してください。
+panel-not-found = オンラインの情報源にこのアイテムの参考文献がありません。識別子を確認するか、PDF を開いて更新してください。
+panel-not-found-pdf = PDF にもオンラインにも参考文献リストが見つかりませんでした。
 panel-load-failed = 結果を読み込めませんでした。もう一度お試しください。
+panel-retry = 再試行
 panel-refresh = 更新
 panel-check-boundaries = 一部の結果です。参考文献の区切りを確認してください。
 panel-review-failed = 確認を完了できませんでした。ローカルの結果を保持しました。
@@ -164,7 +172,7 @@ panel-export-text = リストをプレーンテキストでコピー
 panel-export-markdown = リストを Markdown でコピー
 panel-export-csv = リストを CSV でコピー
 citations-empty = この情報源からは引用文献が返されませんでした。
-citations-ready = 「さらに読み込む」で、このアイテムを引用している論文を取得します。
+citations-ready = 下のボタンで、このアイテムを引用している論文を取得します。
 panel-partial = 一部の結果
 panel-pdf-pending = 取得済みの結果 · PDF を読み込み中
 related-empty = 関連論文はまだありません。更新しておすすめを探してください。

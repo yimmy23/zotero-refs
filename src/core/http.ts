@@ -1,3 +1,4 @@
+import { config } from "../../package.json";
 import { getNumPref, getPref } from "../utils/prefs";
 import { clearTimeout, setTimeout } from "../utils/window";
 import type { RequestFailure, SourceRequestOptions } from "./types";
@@ -497,5 +498,5 @@ export const http = new Http();
 /** Contact email: Crossref polite pool and Unpaywall required parameter. */
 export function politeEmail(): string {
   const email = (getPref("email") as string)?.trim();
-  return email || "zotero-refs@mailinator.com";
+  return email || config.contactEmail;
 }

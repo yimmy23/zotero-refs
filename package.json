@@ -8,7 +8,8 @@
     "addonID": "refs@zotero-refs.app",
     "addonRef": "refs",
     "addonInstance": "Refs",
-    "prefsPrefix": "extensions.zotero.refs"
+    "prefsPrefix": "extensions.zotero.refs",
+    "contactEmail": "gilbertyim96@outlook.com"
   },
   "repository": {
     "type": "git",

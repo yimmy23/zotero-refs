@@ -1,3 +1,4 @@
+import { registerItemSection } from "./itemSection";
 import { createSearch, actionButton, setListMessage } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
@@ -74,7 +75,7 @@ function zoteroRelated(item: Zotero.Item): RefItem[] {
 }
 
 export function registerRelatedSection() {
-  Zotero.ItemPaneManager.registerSection({
+  registerItemSection({
     paneID: "related-papers",
     pluginID: config.addonID,
     header: {
@@ -87,8 +88,10 @@ export function registerRelatedSection() {
     },
     onItemChange: guard(
       "related.onItemChange",
-      ({ body, item, setEnabled }) => {
+      ({ body, item, setEnabled, setSectionSummary }) => {
         views.get(body)?.dispose();
+        // The collapsed header would otherwise keep the last item's count.
+        setSectionSummary("");
         setEnabled(!!item?.isRegularItem?.());
         return true;
       },
@@ -146,10 +149,15 @@ export function registerRelatedSection() {
         const refs: RefItem[] = [];
 
         const update = () => {
-          count.textContent = `${refs.length} ${getString(
-            "related-count-suffix",
-          )}`;
-          setSectionSummary(`${refs.length}`);
+          // Before a source has answered, an empty list is not zero papers.
+          const known =
+            refs.length > 0 ||
+            (!!last?.complete &&
+              last.sources.some((source) => source.status === "ready"));
+          count.textContent = known
+            ? `${refs.length} ${getString("related-count-suffix")}`
+            : "";
+          setSectionSummary(known ? `${refs.length}` : "");
         };
         const ids = idsOf(item);
         reload.disabled = !ids;
@@ -270,7 +278,9 @@ export function registerRelatedSection() {
               result?.sources.filter(({ status }) => status === "unavailable")
                 .length || 0;
             const emptyMessage = !result
-              ? "related-empty"
+              ? ids
+                ? "related-empty"
+                : "related-no-identifier"
               : !result.complete
                 ? "panel-loading"
                 : unavailable === result.sources.length
@@ -279,7 +289,11 @@ export function registerRelatedSection() {
                     ? "related-partial-empty"
                     : "related-empty-result";
             setListMessage(list, getString(emptyMessage));
-            if (emptyMessage === "panel-load-failed") status.textContent = "";
+            if (
+              emptyMessage === "panel-load-failed" ||
+              emptyMessage === "related-no-identifier"
+            )
+              status.textContent = "";
           }
           update();
         };

@@ -631,6 +631,50 @@ test("validated library metadata retains full authors and does not fabricate Jan
   assert.equal(popup.last.tags.find((tag) => tag.itemID)?.itemID, 9);
 });
 
+test("the user's coloured tags keep their colour in the card", () => {
+  const env = environment();
+  const asked = [];
+  env.Zotero.Tags = {
+    getColor: (libraryID, name) => {
+      asked.push(libraryID);
+      if (name === "Unloaded") throw new Error("tag colors not loaded");
+      return name === "Priority" ? { color: "#FF8C19", position: 0 } : false;
+    },
+  };
+  env.items.set(9, {
+    id: 9,
+    libraryID: 3,
+    deleted: false,
+    isRegularItem: () => true,
+    getField: (key) => (key === "DOI" ? "10.5555/synthetic" : ""),
+    getCreators: () => [],
+    getTags: () => [
+      { tag: "Priority" },
+      { tag: "Plain", type: 1 },
+      { tag: "Unloaded" },
+    ],
+  });
+  const popup = env.rows().showRefPopup(
+    makeRef("pdf", {
+      libItemID: 9,
+      tags: [{ text: "Priority" }, { text: "Keyword", color: "#2da44e" }],
+    }),
+    {},
+    "left",
+  );
+  assert.equal(
+    popup.last.tags.filter((tag) => tag.text === "Priority").length,
+    1,
+  );
+  const color = (text) =>
+    popup.last.tags.find((tag) => tag.text === text).color;
+  assert.equal(color("Priority"), "#FF8C19");
+  assert.equal(color("Plain"), undefined);
+  assert.equal(color("Unloaded"), undefined);
+  assert.equal(color("Keyword"), undefined);
+  assert.ok(asked.every((id) => id === 3));
+});
+
 test("accepted retraction metadata reaches the shared import action", async () => {
   const env = environment();
   env.sources.thunks = [async () => makeRef("openalex", { retracted: true })];
@@ -978,7 +1022,7 @@ function importFixture() {
     }),
   );
   const { addReference } = env.rows("\nexport { addReference };\n");
-  const action = { style: {}, setAttribute() {}, classList: { toggle() {} } };
+  const action = { dataset: {}, setAttribute() {} };
   const row = { isConnected: true, style: { setProperty() {} } };
   const ref = makeRef();
   return {

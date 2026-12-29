@@ -35,6 +35,7 @@ row-api-only-tip = Nur online gefunden — keinem im PDF gedruckten Eintrag zuge
 
 citations-count-suffix = Zitationen
 citations-load-more = Mehr laden
+citations-load = Zitierende Artikel laden
 
 related-count-suffix = verwandte Artikel
 related-refresh = Aktualisieren
@@ -71,7 +72,11 @@ graph-legend-edge-tip = Gefüllte Knoten: in Ihrer Bibliothek. Pfeile: zitierend
 
 import-confirm = { $count } Literaturverweise in Ihre Bibliothek importieren und mit diesem Eintrag verknüpfen? Anhänge werden gemäß Ihren Zotero-Einstellungen heruntergeladen. Klicken Sie auf das Fortschrittsfenster, um abzubrechen.
 import-cancel-hint = Zum Abbrechen hier klicken
+import-stopping = Wird angehalten – die aktuelle Referenz wird noch abgeschlossen …
 import-cancelled = Abgebrochen — { $ok } importiert, { $left } unverändert
+import-finished = Importiert und verknüpft: { $ok }
+import-failed = Nicht importiert: { $count }
+import-failed-more = … und { $count } weitere
 
 row-tip = Klick: kopieren · Halten: bearbeiten · Strg/⌘+Klick: in der Bibliothek anzeigen oder online öffnen · Zeigen: Details
 row-tip-readonly = Klick: kopieren · Strg/⌘+Klick: in der Bibliothek anzeigen oder online öffnen · Zeigen: Details
@@ -152,7 +157,10 @@ panel-no-matches = Kein Artikel entspricht diesem Filter. Versuchen Sie weniger 
 panel-loading = Literaturverweise werden geladen…
 panel-ready = Aktualisieren Sie, um die Literaturverweise dieses Artikels zu laden.
 panel-empty = Keine Literaturverweise gefunden. Öffnen Sie das PDF oder prüfen Sie DOI, PMID oder arXiv-ID des Eintrags und aktualisieren Sie dann.
+panel-not-found = Keine Online-Quelle enthält die Literaturverweise dieses Eintrags. Prüfen Sie die Kennungen oder öffnen Sie das PDF und aktualisieren Sie.
+panel-not-found-pdf = Weder im PDF noch online wurde ein Literaturverzeichnis gefunden.
 panel-load-failed = Ergebnisse konnten nicht geladen werden. Versuchen Sie es erneut.
+panel-retry = Erneut versuchen
 panel-refresh = Aktualisieren
 panel-check-boundaries = Unvollständige Ergebnisse. Prüfen Sie die Grenzen der Literaturverweise.
 panel-review-failed = Prüfung nicht abgeschlossen. Die lokalen Ergebnisse wurden behalten.
@@ -164,7 +172,7 @@ panel-export-text = Liste als reinen Text kopieren
 panel-export-markdown = Liste als Markdown kopieren
 panel-export-csv = Liste als CSV kopieren
 citations-empty = Diese Quelle hat keine zitierenden Artikel geliefert.
-citations-ready = Mit „Mehr laden“ rufen Sie Artikel ab, die diesen Eintrag zitieren.
+citations-ready = Mit der Schaltfläche unten rufen Sie Artikel ab, die diesen Eintrag zitieren.
 panel-partial = Unvollständige Ergebnisse
 panel-pdf-pending = Verfügbare Ergebnisse · PDF wird noch geladen
 related-empty = Noch keine verwandten Artikel. Aktualisieren Sie, um Empfehlungen zu finden.

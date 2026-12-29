@@ -162,15 +162,15 @@ function localInfo(ref: RefItem): RefItem | undefined {
       /* API metadata can fill unloaded creators */
     }
     try {
-      const colored =
-        typeof (item as any).getColoredTags === "function"
-          ? (item as any).getColoredTags() || []
-          : [];
-      info.tags = item.getTags().map((tag: any) => {
-        const color = colored.find(
-          (entry: any) => entry.tag === tag.tag,
-        )?.color;
-        return { text: tag.tag, color };
+      info.tags = item.getTags().map(({ tag }: { tag: string }) => {
+        let color: string | undefined;
+        try {
+          const assigned = Zotero.Tags.getColor(item.libraryID, tag);
+          color = (assigned && (assigned as { color?: string }).color) || color;
+        } catch {
+          /* a library's colours may not be loaded yet */
+        }
+        return { text: tag, color };
       });
     } catch {
       /* tags are optional */
@@ -281,16 +281,8 @@ export function showRefPopup(
           .catch(() => {});
       }
     }
-    const colors = {
-      pdf: "#00b8a9",
-      doi: SOURCE_BADGE.DOI.color,
-      pubmed: SOURCE_BADGE.pubmed.color,
-      scholar: "#4285f4",
-      zotero: SOURCE_BADGE.Zotero.color,
-    };
     const tags: RefTag[] = popupLinks(info).map((link) => ({
       text: getString(`popup-link-${link.kind}` as any),
-      color: colors[link.kind],
       tip:
         link.kind === "pdf"
           ? getString("popup-fulltext-tip" as any)
@@ -304,7 +296,6 @@ export function showRefPopup(
     if (readerItemID) {
       tags.push({
         text: getString("popup-open-reader"),
-        color: colors.zotero,
         onClick: () => {
           const win = popup.container.ownerDocument
             ?.defaultView as _ZoteroTypes.MainWindow | null;
@@ -319,7 +310,6 @@ export function showRefPopup(
     if (!info.libItemID && actions?.onImport) {
       tags.push({
         text: getString("popup-import"),
-        color: "#39bf68",
         tip: getString("row-import-tip"),
         onClick: () => {
           popup.clear();
@@ -334,7 +324,6 @@ export function showRefPopup(
         text: getString("popup-cited-count" as any, {
           args: { count: info.citationCount },
         }),
-        color: CITED_CHIP_COLOR,
         tip: getString("tag-cited-tip", {
           args: { source: popupSourceName(result.citationSource) },
         }),
@@ -344,7 +333,6 @@ export function showRefPopup(
         text: getString("popup-reference-count" as any, {
           args: { count: info.referenceCount },
         }),
-        color: REFCOUNT_CHIP_COLOR,
         tip: getString("tag-refcount-tip", {
           args: { source: popupSourceName(result.referenceSource) },
         }),
@@ -417,20 +405,36 @@ export function showRefPopup(
   return popup;
 }
 
-function setActionState(action: HTMLElement, state: "+" | "↔" | "-" | "") {
-  action.textContent = state;
-  action.title =
-    state === "+"
-      ? getString("row-import-tip")
-      : state === "↔"
-        ? getString("row-relate-tip")
-        : state === "-"
-          ? getString("row-unlink-tip")
-          : "";
+/** What the row's button does next; "busy" while it is doing it. */
+type ActionState = "import" | "relate" | "unlink" | "busy";
+
+const ACTION_TIP = {
+  import: "row-import-tip",
+  relate: "row-relate-tip",
+  unlink: "row-unlink-tip",
+} as const;
+
+function setActionState(action: HTMLElement, state: ActionState) {
+  action.dataset.state = state;
+  // A busy button keeps its name.
+  if (state === "busy") return;
+  action.title = getString(ACTION_TIP[state]);
   action.setAttribute("aria-label", action.title);
-  action.style.opacity = state === "" ? "0.23" : "1";
-  action.classList.toggle("is-plus", state === "+" || state === "↔");
-  action.classList.toggle("is-minus", state === "-");
+}
+
+const rowStates = new WeakMap<Element, () => void>();
+let rowStatesTimer: number | undefined;
+
+/** Match the visible rows with the library again, once it has settled. */
+export function refreshRowStates() {
+  clearTimeout(rowStatesTimer);
+  rowStatesTimer = setTimeout(() => {
+    rowStatesTimer = undefined;
+    if (!addon.data.alive) return;
+    for (const win of Zotero.getMainWindows())
+      for (const row of win.document.querySelectorAll(".references-row"))
+        rowStates.get(row)?.();
+  }, 300);
 }
 
 /** ctrl+click: locate in library, else open in browser */
@@ -501,7 +505,7 @@ async function addReference(
   row: HTMLElement,
   collections?: number[],
 ) {
-  const previous = action.textContent === "↔" ? "↔" : "+";
+  const previous = action.dataset.state === "relate" ? "relate" : "import";
   const identity = itemStateKey(ctx.hostItem);
   const current = () =>
     addon.data.alive &&
@@ -519,7 +523,7 @@ async function addReference(
       type: "default",
     })
     .show();
-  setActionState(action, "");
+  setActionState(action, "busy");
   try {
     const refItem = await importReference(
       ctx.hostItem,
@@ -555,7 +559,7 @@ async function addReference(
       type: "success",
     });
     popupWin.startCloseTimer(3000);
-    setActionState(action, "-");
+    setActionState(action, "unlink");
     row.style.setProperty("--refs-row-opacity", "1");
   } catch (e) {
     if (!current()) {
@@ -587,7 +591,7 @@ async function unlinkReference(
       type: "default",
     })
     .show();
-  setActionState(action, "");
+  setActionState(action, "busy");
   try {
     const refItem = await libraryIndex.match(ref, ctx.hostItem.libraryID);
     if (refItem && isRelated(ctx.hostItem, refItem)) {
@@ -596,12 +600,12 @@ async function unlinkReference(
     popupWin.changeHeadline(getString("progress-unlinked"));
     popupWin.changeLine({ type: "success" });
     popupWin.startCloseTimer(2000);
-    setActionState(action, refItem ? "↔" : "+");
+    setActionState(action, refItem ? "relate" : "import");
   } catch (e) {
     ztoolkit.log("[rows] unlink failed", e);
     popupWin.changeLine({ type: "fail" });
     popupWin.startCloseTimer(3000);
-    setActionState(action, "-");
+    setActionState(action, "unlink");
   }
 }
 
@@ -648,7 +652,7 @@ function pickCollectionAndAdd(
 }
 
 /**
- * Render one reference row (icon + text + "+"/"−" action) with the full
+ * Render one reference row (icon + text + action) with the full
  * behavior set of the original plugin.
  */
 export function renderRefRow(
@@ -718,18 +722,18 @@ export function renderRefRow(
 
   const action = doc.createElement("button");
   action.type = "button";
-  action.className = "references-row-action zotero-clicky";
-  setActionState(action, "+");
+  action.className = "references-icon-button references-row-action";
+  setActionState(action, "import");
 
   const details = doc.createElement("button");
   details.type = "button";
-  details.className = "references-button references-row-details";
-  details.textContent = getString("row-details");
+  details.className = "references-icon-button references-row-details";
+  details.setAttribute("aria-label", getString("row-details"));
   details.title = getString("row-details-tip");
   details.setAttribute("aria-haspopup", "dialog");
   const actions = doc.createElement("div");
   actions.className = "references-row-actions";
-  actions.append(details, action);
+  actions.append(action, details);
   row.append(actions);
 
   const openDetails = () => {
@@ -755,15 +759,31 @@ export function renderRefRow(
   });
 
   // resolve in-library state asynchronously (index lookup is cheap)
-  void (async () => {
-    const originalRef = ref;
-    const item = await libraryIndex.match(ref, ctx.hostItem.libraryID);
-    if (item && row.isConnected && originalRef === ref) {
-      row.style.setProperty("--refs-row-opacity", "1");
-      icon.setAttribute("data-item-type", item.itemType);
-      setActionState(action, isRelated(ctx.hostItem, item) ? "-" : "↔");
-    }
-  })().catch((e) => ztoolkit.log("[rows] match failed", e));
+  const resolveState = () =>
+    void (async () => {
+      const originalRef = ref;
+      const before = action.dataset.state;
+      const item = await libraryIndex.match(ref, ctx.hostItem.libraryID);
+      // A click meanwhile owns the button and sets the state itself.
+      if (
+        !row.isConnected ||
+        originalRef !== ref ||
+        before === "busy" ||
+        action.dataset.state !== before
+      )
+        return;
+      row.style.setProperty("--refs-row-opacity", item ? "1" : String(opacity));
+      icon.setAttribute(
+        "data-item-type",
+        item?.itemType || ref.type || "journalArticle",
+      );
+      setActionState(
+        action,
+        !item ? "import" : isRelated(ctx.hostItem, item) ? "unlink" : "relate",
+      );
+    })().catch((e) => ztoolkit.log("[rows] match failed", e));
+  rowStates.set(row, resolveState);
+  resolveState();
 
   // ---------- label interactions: copy / edit / locate ----------
   let editTimer: number | undefined;
@@ -898,18 +918,18 @@ export function renderRefRow(
     }
   });
 
-  // ---------- action (+ / −) ----------
+  // ---------- action (import / relate / unlink) ----------
   action.addEventListener("click", async (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    const state = action.textContent;
-    if (state === "+" || state === "↔") {
+    const state = action.dataset.state;
+    if (state === "import" || state === "relate") {
       if (event.ctrlKey || event.metaKey) {
         pickCollectionAndAdd(ctx, ref, action, row);
       } else {
         await addReference(ctx, ref, action, row);
       }
-    } else if (state === "-") {
+    } else if (state === "unlink") {
       await unlinkReference(ctx, ref, action);
     }
   });

@@ -1,25 +1,25 @@
 import {
   BasicTool,
   ClipboardHelper,
-  ProgressWindowHelper,
   UITool,
   makeHelperTool,
   unregister,
 } from "zotero-plugin-toolkit";
 import { config } from "../../package.json";
+import { NoticeWindow } from "../ui/noticeWindow";
 
 export { createZToolkit };
 
 /** Minimal toolkit: only the modules this plugin actually uses. */
 class MyToolkit extends BasicTool {
   UI: UITool;
-  ProgressWindow: typeof ProgressWindowHelper;
+  ProgressWindow: typeof NoticeWindow;
   Clipboard: typeof ClipboardHelper;
 
   constructor() {
     super();
     this.UI = new UITool(this);
-    this.ProgressWindow = makeHelperTool(ProgressWindowHelper, this);
+    this.ProgressWindow = makeHelperTool(NoticeWindow, this);
     this.Clipboard = makeHelperTool(ClipboardHelper, this);
   }
 
@@ -48,4 +48,10 @@ function initZToolkit(_ztoolkit: MyToolkit) {
     "default",
     `chrome://${config.addonRef}/content/icons/favicon.png`,
   );
+  // Zotero no longer ships the bitmaps the toolkit points to.
+  for (const type of ["success", "fail", "stopped"])
+    _ztoolkit.ProgressWindow.setIconURI(
+      type,
+      `chrome://${config.addonRef}/content/icons/${type}.svg`,
+    );
 }

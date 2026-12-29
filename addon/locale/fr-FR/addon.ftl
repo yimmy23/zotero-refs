@@ -35,6 +35,7 @@ row-api-only-tip = Trouvé uniquement en ligne — sans correspondance avec une 
 
 citations-count-suffix = citations
 citations-load-more = Charger plus
+citations-load = Charger les articles citants
 
 related-count-suffix = articles connexes
 related-refresh = Mettre à jour
@@ -71,7 +72,11 @@ graph-legend-edge-tip = Nœuds pleins : dans votre bibliothèque. Flèches : tra
 
 import-confirm = Importer { $count } références dans votre bibliothèque et les lier à ce document ? Les fichiers joints sont téléchargés selon vos paramètres Zotero. Cliquez sur la fenêtre de progression pour interrompre.
 import-cancel-hint = Cliquer ici pour arrêter
+import-stopping = Arrêt en cours : fin du traitement de la référence actuelle…
 import-cancelled = Arrêté — { $ok } importées, { $left } non traitées
+import-finished = Importées et liées : { $ok }
+import-failed = Échec de l'importation : { $count }
+import-failed-more = … et { $count } de plus
 
 row-tip = Clic : copier · Maintenir : modifier · Ctrl/⌘+clic : localiser dans la bibliothèque ou ouvrir en ligne · Survol : détails
 row-tip-readonly = Clic : copier · Ctrl/⌘+clic : localiser dans la bibliothèque ou ouvrir en ligne · Survol : détails
@@ -152,7 +157,10 @@ panel-no-matches = Aucun article ne correspond à ce filtre. Essayez avec moins 
 panel-loading = Chargement des références…
 panel-ready = Actualisez pour charger les références de cet article.
 panel-empty = Aucune référence trouvée. Ouvrez le PDF ou vérifiez le DOI, le PMID ou l'identifiant arXiv du document, puis actualisez.
+panel-not-found = Aucune source en ligne ne fournit les références de ce document. Vérifiez ses identifiants, ou ouvrez le PDF puis actualisez.
+panel-not-found-pdf = Aucune liste de références trouvée dans le PDF ni en ligne.
 panel-load-failed = Impossible de charger les résultats. Réessayez.
+panel-retry = Réessayer
 panel-refresh = Actualiser
 panel-check-boundaries = Résultats partiels. Vérifiez les limites des références.
 panel-review-failed = La vérification n'a pas abouti. Les résultats locaux sont conservés.
@@ -164,7 +172,7 @@ panel-export-text = Copier la liste en texte brut
 panel-export-markdown = Copier la liste en Markdown
 panel-export-csv = Copier la liste en CSV
 citations-empty = Cette source n'a renvoyé aucun article citant.
-citations-ready = Utilisez « Charger plus » pour récupérer les articles citant ce document.
+citations-ready = Utilisez le bouton ci-dessous pour récupérer les articles citant ce document.
 panel-partial = Résultats partiels
 panel-pdf-pending = Résultats disponibles · PDF en cours de chargement
 related-empty = Aucun article connexe pour l'instant. Actualisez pour trouver des recommandations.
