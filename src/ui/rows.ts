@@ -281,16 +281,8 @@ export function showRefPopup(
           .catch(() => {});
       }
     }
-    const colors = {
-      pdf: "#00b8a9",
-      doi: SOURCE_BADGE.DOI.color,
-      pubmed: SOURCE_BADGE.pubmed.color,
-      scholar: "#4285f4",
-      zotero: SOURCE_BADGE.Zotero.color,
-    };
     const tags: RefTag[] = popupLinks(info).map((link) => ({
       text: getString(`popup-link-${link.kind}` as any),
-      color: colors[link.kind],
       tip:
         link.kind === "pdf"
           ? getString("popup-fulltext-tip" as any)
@@ -304,7 +296,6 @@ export function showRefPopup(
     if (readerItemID) {
       tags.push({
         text: getString("popup-open-reader"),
-        color: colors.zotero,
         onClick: () => {
           const win = popup.container.ownerDocument
             ?.defaultView as _ZoteroTypes.MainWindow | null;
@@ -319,7 +310,6 @@ export function showRefPopup(
     if (!info.libItemID && actions?.onImport) {
       tags.push({
         text: getString("popup-import"),
-        color: "#39bf68",
         tip: getString("row-import-tip"),
         onClick: () => {
           popup.clear();
@@ -334,7 +324,6 @@ export function showRefPopup(
         text: getString("popup-cited-count" as any, {
           args: { count: info.citationCount },
         }),
-        color: CITED_CHIP_COLOR,
         tip: getString("tag-cited-tip", {
           args: { source: popupSourceName(result.citationSource) },
         }),
@@ -344,7 +333,6 @@ export function showRefPopup(
         text: getString("popup-reference-count" as any, {
           args: { count: info.referenceCount },
         }),
-        color: REFCOUNT_CHIP_COLOR,
         tip: getString("tag-refcount-tip", {
           args: { source: popupSourceName(result.referenceSource) },
         }),

@@ -5,6 +5,9 @@ import { collapseText } from "../core/text";
 import type { RefItem } from "../core/types";
 import { itemStateKey } from "../core/storage";
 
+/** Width of a title that fits one line of the window, in Latin letters. */
+const TITLE_WIDTH = 26;
+
 /** Failed entries named in the result; the rest are only counted. */
 const MAX_FAILURES = 5;
 
@@ -44,7 +47,10 @@ export async function runBatchImport(
       collections,
       (done, total, msg, failed) => {
         if (failed) failures.push(failed);
-        progress.update(`${done}/${total} ${msg}`, (done / total) * 100);
+        progress.update(
+          `${done}/${total} ${oneLine(msg)}`,
+          (done / total) * 100,
+        );
       },
       () => cancelled || !addon.data.alive,
       () => addon.data.alive && itemStateKey(hostItem) === identity,
@@ -54,6 +60,22 @@ export async function runBatchImport(
   }
   if (addon.data.alive) showResult(title, result, failures);
   return result;
+}
+
+/**
+ * The window is sized for one line per entry; a longer title would push the
+ * hint on how to stop out of it.
+ */
+function oneLine(text: string) {
+  let width = 0;
+  let out = "";
+  for (const char of text) {
+    // CJK and full-width characters are twice as wide.
+    width += char >= "\u2e80" ? 2 : 1;
+    if (width > TITLE_WIDTH) return `${out.trimEnd()}…`;
+    out += char;
+  }
+  return out;
 }
 
 /**
@@ -148,13 +170,13 @@ function showResult(
       type: "fail",
     });
     for (const label of failures.slice(0, MAX_FAILURES))
-      popup.createLine({ text: collapseText(label, 60), type: "default" });
+      popup.createLine({ text: collapseText(label, 60), type: "fail" });
     if (fail > MAX_FAILURES)
       popup.createLine({
         text: getString("import-failed-more", {
           args: { count: fail - MAX_FAILURES },
         }),
-        type: "default",
+        type: "fail",
       });
   }
   popup.show();

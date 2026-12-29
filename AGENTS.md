@@ -84,5 +84,8 @@ Run in the dev instance via the eval endpoint: select a DOI-bearing item → Ref
 - Imports share compatible identifiers within one library. Related-item writes use one native transaction; failure restores SQL, item objects and Zotero's reverse relation index. Keep rollback tests against the isolated real host as well as offline fixtures.
 - Progress windows go through `ztoolkit.ProgressWindow` (`ui/noticeWindow.ts`): a new notice closes only this plugin's passing notices, never other windows or an `ongoing` one. A list that loads by itself reports in the panel and opens no window.
 - An unknown count is never shown as 0, and an empty list says why it is empty. `onItemChange` clears the header summary, or a closed section keeps the previous item's count.
+- Sections register through `registerItemSection` (`ui/itemSection.ts`). Zotero reports every item change but skips rendering a section out of view, and never renders the same item twice in a row, so A → B → A can end on content that was already disposed; the wrapper renders it again.
+- A source that answers "unknown paper" or withholds the list is `empty`, not a failure: only a failure may offer a retry.
+- Hover-card links and metrics use one neutral chip; only the user's own tag colours and the retraction warning are coloured.
 - `refreshRowStates()` follows library changes in rows already on screen. A row's action lives in `dataset.state`, not in its text.
 - The default contact email is `config.contactEmail` in `package.json`; the build fills it into `prefs.js` and `core/http.ts` reads it.

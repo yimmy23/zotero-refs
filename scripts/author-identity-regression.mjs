@@ -851,6 +851,20 @@ test("a progress window closed by something else reopens and the batch completes
   assert.match(f.windows[2].lines[0].text, /import-finished/);
 });
 
+test("progress lines stay short enough to keep the stop hint in the window", async () => {
+  const f = await batchFixture();
+  f.release.resolve();
+  f.targets[0].title =
+    "Globalization and healthcare: Understanding health and medical tourism";
+  f.targets[1].title = "医疗旅游与全球化背景下的卫生服务利用研究综述与展望";
+  await f.runBatchImport(f.host, f.targets, "Batch");
+  const texts = f.windows[0].lines.slice(1).map((line) => line.text);
+  assert.deepEqual(texts, [
+    "1/2 ✓ Globalization and health…",
+    "2/2 ✓ 医疗旅游与全球化背景下的…",
+  ]);
+});
+
 test("a finished batch names the references it could not import", async () => {
   const f = await batchFixture();
   f.release.resolve();

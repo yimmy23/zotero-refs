@@ -175,7 +175,7 @@ export function registerStyles(win: Window) {
       user-select: none;
       /* The hover card and the details button show the whole citation. */
       display: -webkit-box;
-      -webkit-line-clamp: 3;
+      -webkit-line-clamp: 4;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
@@ -320,7 +320,9 @@ export function registerStyles(win: Window) {
     .references-popup-detail-value { font-size: .93em; line-height: 1.55; overflow-wrap: anywhere; cursor: pointer; border-radius: 3px; }
     .references-popup-detail-value:hover { text-decoration: underline; text-decoration-color: var(--fill-quarternary); text-underline-offset: 3px; }
     .references-popup-container .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-    .references-popup-chip { font: inherit; font-size: .82em; min-height: 26px; max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; }
+    .references-popup-chip { font: inherit; font-size: .82em; min-height: 26px; max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; margin: 0; padding: 0 8px; border: 1px solid transparent; border-radius: 5px; background-color: color-mix(in srgb, currentColor 7%, transparent); color: inherit; cursor: default; user-select: text; }
+    .references-popup-chip.is-action { cursor: pointer; user-select: none; }
+    .references-popup-chip.is-action:hover { background-color: color-mix(in srgb, currentColor 14%, transparent); }
     .references-popup-body { display: flex; flex-direction: column; gap: 7px; padding-top: 12px; border-top: 1px solid var(--fill-quinary); }
     .references-popup-body-heading { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: space-between; }
     .references-popup-body-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; }

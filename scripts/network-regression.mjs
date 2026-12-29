@@ -700,6 +700,28 @@ test("S2 later-page failures preserve refs, cursor and error across the real reg
   assert.equal(completed.nextOffset, undefined);
 });
 
+test("a paper no source has references for is not reported as a failure to retry", async () => {
+  // Semantic Scholar answers 404, or `data: null` when the publisher
+  // withholds the list.
+  for (const answer of [failure(404), ok({ data: null })]) {
+    const f = await fixture(({ url }) =>
+      url.hostname.includes("semanticscholar") ? answer : failure(404),
+    );
+    assert.equal(await f.getReferencesByAPI(host), null);
+    const direct = await f.sources.semanticscholar.getReferencesResult({
+      DOI: "10.5555/unlisted",
+    });
+    assert.equal(direct.status, "empty");
+    assert.equal(direct.error, undefined);
+  }
+  const down = await fixture(() => failure(503));
+  assert.equal(
+    (await down.getReferencesByAPI(host)).error.kind,
+    "unavailable",
+    "an outage still offers a retry",
+  );
+});
+
 test("S2 malformed, non-progressing and capped pages remain explicitly partial", async () => {
   const variants = [
     () => ({ data: {} }),

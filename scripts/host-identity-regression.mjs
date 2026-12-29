@@ -377,6 +377,7 @@ function fixture(options = {}) {
       closePopup: () => {},
     },
   };
+  shared["./itemSection"] = load("src/ui/itemSection.ts", shared);
   const section = (overrides = {}) =>
     load(
       "src/ui/section.ts",
@@ -3252,4 +3253,116 @@ test("Cited By shows no count before it knows one and names each button by what 
   await panel.click();
   assert.match(panel.count.textContent, /^1 /);
   assert.equal(panel.more.textContent, "citations-load-more");
+});
+
+test("a section comes back to life after a round trip that Zotero never rendered", async () => {
+  // Zotero announces every item but skips rendering sections out of view, and
+  // does not render the same item twice in a row.
+  for (const id of ["references", "related-papers", "citations"]) {
+    const env = fixture();
+    env.prefs.set("loadingRelated", true);
+    env
+      .section({
+        "../sources": {
+          sources: { crossref: {} },
+          getReferencesByAPI: async () => ({
+            refs: [reference("First")],
+            source: "crossref",
+            status: "ok",
+          }),
+        },
+      })
+      .registerReferencesSection();
+    env
+      .related({
+        "../sources": {
+          getRelatedByAPI: async () => relatedResult([reference("First")]),
+        },
+      })
+      .registerRelatedSection();
+    env
+      .load("src/ui/citations.ts", {
+        ...env.shared,
+        "../sources": {
+          getCitationsByAPI: async (_ids, offset) => ({
+            items: [reference(offset ? "Second" : "First")],
+            nextOffset: offset + 1,
+            source: "semanticscholar",
+          }),
+        },
+      })
+      .registerCitationsSection();
+    env.prefs.set("autoRefresh", true);
+    env.prefs.set("notAutoRefreshItemTypes", "");
+    env.prefs.set("rowHelpSeen", true);
+    const pane = env.panes.get(id),
+      doc = document(),
+      a = host(),
+      b = host(2);
+    b.key = "OTHERKEY";
+    b.fields.DOI = "10.5555/b";
+    let summary = "";
+    const props = (item) => ({
+      body: doc.body,
+      item,
+      setEnabled() {},
+      setSectionSummary: (value) => (summary = value),
+    });
+    const more = () => doc.body.querySelector(".references-load-more");
+    const settle = async () => {
+      for (let i = 0; i < 6; i++) await tick();
+    };
+    pane.onItemChange(props(a));
+    await pane.onAsyncRender(props(a));
+    if (id === "citations") await more().events.get("click")();
+    await env.fire(350);
+    await settle();
+    const loaded = summary;
+    assert.match(loaded, /^1/, id);
+    // Being told about the same item again changes nothing.
+    const list = doc.body.querySelector(".references-list");
+    pane.onItemChange(props(a));
+    await settle();
+    assert.equal(summary, loaded, id);
+    assert.equal(doc.body.querySelector(".references-list"), list, id);
+
+    pane.onItemChange(props(b));
+    assert.equal(summary, "", id);
+    pane.onItemChange(props(a));
+    await settle();
+    await env.fire(350);
+    await settle();
+    assert.equal(summary, loaded, `${id}: the count is back`);
+    assert.equal(doc.body.querySelectorAll(".references-row").length, 1, id);
+    if (id === "citations") {
+      await more().events.get("click")();
+      assert.equal(doc.body.querySelectorAll(".references-row").length, 2);
+    }
+    // Once B was rendered, Zotero renders A itself.
+    pane.onItemChange(props(b));
+    await pane.onAsyncRender(props(b));
+    const other = doc.body.querySelector(".references-list");
+    pane.onItemChange(props(a));
+    await settle();
+    assert.equal(doc.body.querySelector(".references-list"), other, id);
+  }
+});
+
+test("Related shows no count before a source has answered", async () => {
+  const env = fixture(),
+    wait = deferred();
+  env.prefs.set("loadingRelated", true);
+  const panel = relatedPanel(
+    env,
+    env.related({ "../sources": { getRelatedByAPI: () => wait.promise } }),
+  );
+  await panel.render(host());
+  const count = panel.doc.body.querySelector(".references-count");
+  assert.equal(count.textContent, "");
+  assert.equal(panel.summaries.at(-1), "");
+  await env.fire(350);
+  wait.resolve(relatedResult([]));
+  await tick();
+  assert.equal(panel.summaries.at(-1), "0", "an answer of none is zero");
+  assert.match(count.textContent, /^0 /);
 });

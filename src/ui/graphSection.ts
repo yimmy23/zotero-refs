@@ -1,3 +1,4 @@
+import { registerItemSection } from "./itemSection";
 import { actionButton, LIST_MENU_ID } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
@@ -456,7 +457,7 @@ async function renderGraph(
 }
 
 export function registerGraphSection() {
-  Zotero.ItemPaneManager.registerSection({
+  registerItemSection({
     paneID: "citation-graph",
     pluginID: config.addonID,
     header: {

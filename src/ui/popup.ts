@@ -49,9 +49,6 @@ export interface PopupDetails {
   sources?: Array<{ name: string; url?: string }>;
 }
 
-/** Chip color used when a RefTag carries no color of its own. */
-const TAG_DEFAULT_COLOR = "#59C1BD";
-
 /** Relative luminance (0..1) of a #rgb / #rrggbb color; null if unparseable. */
 function hexLuminance(hex: string): number | null {
   const m = hex.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -591,18 +588,14 @@ export class PopupCard {
           : {}),
         ...(tag.tip ? { title: String(tag.tip) } : {}),
       },
-      styles: {
-        backgroundColor: `color-mix(in srgb, ${tag.color || TAG_DEFAULT_COLOR} 12%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${tag.color || TAG_DEFAULT_COLOR} 24%, transparent)`,
-        borderRadius: "5px",
-        margin: "0",
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "0 8px",
-        color: "var(--fill-primary)",
-        cursor: actionable ? "pointer" : "default",
-        userSelect: actionable ? "none" : "text",
-      },
+      // Only a colour that means something: the user's own tag colours and
+      // the retraction warning. Links are neutral, like Zotero's own.
+      styles: tag.color
+        ? {
+            backgroundColor: `color-mix(in srgb, ${tag.color} 12%, transparent)`,
+            borderColor: `color-mix(in srgb, ${tag.color} 24%, transparent)`,
+          }
+        : {},
       listeners: actionable
         ? [
             {

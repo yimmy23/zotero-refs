@@ -1,3 +1,4 @@
+import { registerItemSection } from "./itemSection";
 import { createSearch, setListMessage } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
@@ -241,7 +242,7 @@ async function loadMore(item: Zotero.Item, state: CitationsState) {
 }
 
 export function registerCitationsSection() {
-  Zotero.ItemPaneManager.registerSection({
+  registerItemSection({
     paneID: "citations",
     pluginID: config.addonID,
     header: {

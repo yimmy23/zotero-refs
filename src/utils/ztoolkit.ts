@@ -48,4 +48,10 @@ function initZToolkit(_ztoolkit: MyToolkit) {
     "default",
     `chrome://${config.addonRef}/content/icons/favicon.png`,
   );
+  // Zotero no longer ships the bitmaps the toolkit points to.
+  for (const type of ["success", "fail"])
+    _ztoolkit.ProgressWindow.setIconURI(
+      type,
+      `chrome://${config.addonRef}/content/icons/${type}.svg`,
+    );
 }

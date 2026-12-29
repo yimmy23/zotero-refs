@@ -303,6 +303,7 @@ function environment() {
       itemStateKey: (item) => `${item.libraryID}/${item.key}`,
     },
   };
+  shared["./itemSection"] = load("src/ui/itemSection.ts", shared);
   return { load, shared, globals, errors, timers, copied, preferences, prefs };
 }
 function host() {

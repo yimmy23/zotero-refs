@@ -1,3 +1,4 @@
+import { registerItemSection } from "./itemSection";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
@@ -1100,7 +1101,7 @@ function buildToolbar(
 }
 
 export function registerReferencesSection() {
-  Zotero.ItemPaneManager.registerSection({
+  registerItemSection({
     paneID: "references",
     pluginID: config.addonID,
     header: {
