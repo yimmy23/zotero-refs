@@ -7,13 +7,14 @@ item-section-citations-head-text =
 item-section-citations-sidenav-tooltip =
     .tooltiptext = Radovi koji citiraju ovu stavku
 item-section-related-head-text =
-    .label = Srodni radovi
+    .label = Preporučeni radovi
 item-section-related-sidenav-tooltip =
-    .tooltiptext = Srodni i preporučeni radovi
+    .tooltiptext = Preporučeni radovi
 item-section-graph-head-text =
     .label = Graf citata
 item-section-graph-sidenav-tooltip =
     .tooltiptext = Graf citata ove stavke
+
 panel-count-suffix = referenci
 panel-no-source = Nema dostupnog izvora referenci — otvori PDF u čitaču ili dodaj DOI, arXiv ID ili PMID stavci
 panel-api-fail = Reference nisu pronađene preko veb-servisa
@@ -31,8 +32,10 @@ panel-export-done = Reference su kopirane
 panel-search-placeholder = Filtriraj reference…
 panel-cached = u kešu
 row-api-only-tip = Pronađeno samo na mreži — ne odgovara zapisu odštampanom u PDF-u
+
 citations-count-suffix = radova koji citiraju
 citations-load-more = Učitaj još
+
 related-count-suffix = srodnih radova
 related-refresh = Ažuriraj
 related-search-placeholder = Filtriraj srodne radove…
@@ -45,9 +48,11 @@ related-ranking-tip = Objedinjuje redosled iz izvornih spiskova metodom uzajamno
 related-loading-more = Učitavanje drugih izvora · { $sources }
 related-partial = Delimične preporuke · { $sources }
 related-no-identifier = Dodaj DOI, PMID ili arXiv ID za preporuke sa mreže.
+
 graph-loading = Pravljenje grafa citata…
 graph-unavailable = Graf citata nije dostupan. Proveri DOI ili PMID, pa pokušaj ponovo.
 graph-rebuild = Napravi ponovo
+
 menu-references =
     .label = Reference
 menu-fetch-refs =
@@ -56,18 +61,22 @@ menu-import-refs =
     .label = Uvezi sve reference
 menu-copy-refs =
     .label = Kopiraj reference
+
 graph-legend-origin = ovaj rad
 graph-legend-reference = reference
 graph-legend-citation = radovi koji citiraju
 graph-legend-related = preporuke iz OpenAlex-a
 graph-legend-hint = Puni čvorovi: u biblioteci · Strelice: citira
 graph-legend-edge-tip = Puni čvorovi: u tvojoj biblioteci. Strelice: rad koji citira → citirani rad. Isprekidane linije: preporuke iz OpenAlex-a, ne potvrđeni citati. Tanke linije: bibliografska povezanost (zajedničke reference).
+
 import-confirm = Uvesti { $count } referenci u tvoju biblioteku i povezati ih sa ovom stavkom? Prilozi se preuzimaju prema podešavanjima Zotera. Klikni na prozor napretka da prekineš uvoz.
 import-cancel-hint = Klikni ovde za prekid
 import-cancelled = Prekinuto — uvezeno: { $ok }; nedirnuto: { $left }
+
 row-tip = Klik: kopiraj · Drži: uredi · Ctrl/⌘ + klik: pronađi u biblioteci ili otvori na mreži · Prelazak mišem: detalji
 row-tip-readonly = Klik: kopiraj · Ctrl/⌘ + klik: pronađi u biblioteci ili otvori na mreži · Prelazak mišem: detalji
 row-import-tip = Uvezi u biblioteku i poveži sa ovom stavkom · Ctrl/⌘ + klik: izaberi zbirku
+row-relate-tip = Poveži postojeću stavku iz biblioteke · Ctrl/⌘ + klik: izaberi zbirku
 row-unlink-tip = Ukloni vezu (stavka ostaje u tvojoj biblioteci)
 row-details = Detalji
 row-details-tip = Otvori detalje · Alt + Enter sa citata · Escape za povratak
@@ -85,6 +94,7 @@ graph-menu-recenter = Postavi ovaj rad u središte grafa
 graph-back-home = nazad na ovu stavku
 graph-centered-on = Graf je usredsređen na
 popup-import = + Uvezi
+
 # Opisi oznaka — jedan naziv za svaki pojam, bez sirovih naziva API polja
 tag-cited-tip = Broj citiranja ({ $source })
 tag-refcount-tip = Broj referenci ({ $source })
@@ -94,6 +104,7 @@ tag-oa-pdf-tip = Ceo tekst PDF-a u otvorenom pristupu
 tag-scholar-tip = Pretraži ovaj naslov u Google Scholar-u
 tag-pubmed-search-tip = Pretraži ovaj naslov u PubMed-u
 popup-untitled = Referenca
+
 # Objašnjenja oznaka izvora
 source-tip-pdf = Izdvojeno iz tekstualnog sloja PDF-a
 source-tip-crossref = Crossref — metapodaci zvanične agencije za registraciju DOI-ja
@@ -106,6 +117,7 @@ source-tip-connectedpapers = Connected Papers — vizuelno istraživanje naučni
 source-tip-cnki = CNKI — kineska nacionalna infrastruktura znanja
 source-tip-arxiv = arXiv — arhiva preprinta u otvorenom pristupu
 source-tip-zotero = Ova referenca je u tvojoj Zotero biblioteci
+
 # Naslovi i redovi prozora napretka
 progress-refs = Reference
 progress-refs-local = [Lokalno] Reference
@@ -125,6 +137,7 @@ importer-importing = Uvoz
 importer-create = Pravljenje stavke
 parser-read-text = Čitanje teksta
 parser-analyze = Analiza rasporeda
+parser-review = Provera granica referenci…
 parser-done = Završeno
 graph-status-lookup = Traženje rada u OpenAlex-u…
 graph-status-refs = Učitavanje { $count } referenci…
@@ -133,6 +146,7 @@ graph-status-related = Učitavanje srodnih radova…
 graph-status-match = Poređenje sa tvojom bibliotekom…
 graph-status-edges = Povezivanje čvorova…
 graph-status-ready = Graf je spreman: { $nodes } čvorova, { $edges } veza
+
 panel-clear-search = Obriši filter
 panel-no-matches = Nijedan rad ne odgovara ovom filteru. Pokušaj sa manje ključnih reči.
 panel-loading = Učitavanje referenci…
@@ -140,6 +154,8 @@ panel-ready = Osveži prikaz da učitaš reference za ovaj rad.
 panel-empty = Reference nisu pronađene. Otvori PDF ili proveri DOI, PMID ili arXiv ID stavke, pa osveži prikaz.
 panel-load-failed = Rezultati nisu mogli da se učitaju. Pokušaj ponovo.
 panel-refresh = Osveži
+panel-check-boundaries = Delimični rezultati. Proveri granice referenci.
+panel-review-failed = Provera nije dovršena. Zadržani su lokalni rezultati.
 panel-edits-preserved = Tvoj uređeni spisak je sačuvan: neki citati nisu mogli da se povežu posle osvežavanja
 panel-actions = Još
 panel-fetch-fresh = Preuzmi ponovo · preskoči keš
@@ -175,6 +191,7 @@ popup-link-doi = Stranica članka
 popup-link-pubmed = PubMed
 popup-link-scholar = Google Scholar
 popup-link-zotero = Prikaži u Zoteru
+popup-open-reader = Otvori u Zotero čitaču
 popup-cited-count = Citirano { $count } puta
 popup-reference-count = { $count } referenci
 popup-first-listed-author-label = Prvi navedeni
@@ -183,3 +200,19 @@ popup-cofirst-authors-label = Autori sa jednakim prvim doprinosom
 popup-cocorresponding-authors-label = Autori sa jednakom odgovornošću za prepisku
 popup-abstract-source = Sažetak iz izvora { $source }
 
+popup-rank = Pokazatelji časopisa
+panel-help = Kratki saveti
+panel-help-close = Zatvori kratke savete
+panel-help-body = Klikni za kopiranje · Drži za uređivanje · Pređi mišem za detalje
+    { $key } + klik za prikaz u biblioteci ili otvaranje na mreži
+api-pending = Čeka na čuvanje
+api-saved = Sačuvano
+api-unsaved = Nije sačuvano
+api-unverified = Nije provereno
+api-testing = Provera…
+api-passed = Provereno
+api-invalid = Ključ nije ispravan ili je pristup odbijen
+api-limited = Dostignuto je ograničenje broja zahteva ili kvote
+api-configuration = Proveri model i adresu servisa
+api-network = Povezivanje nije uspelo. Pokušaj ponovo kasnije.
+api-unexpected = Neočekivan odgovor. Proveri podešavanja i format izlaza.

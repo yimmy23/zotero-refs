@@ -1,4 +1,5 @@
 pref-title = Podešavanja dodatka Refs
+
 pref-group-refresh = Spisak referenci
 pref-autoRefresh =
     .label = Automatski učitaj reference pri prikazu stavke
@@ -9,6 +10,7 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Sačuvaj reference pribavljene preko veb-servisa u keš
 pref-notInLibraryOpacity = Vidljivost radova koji nisu u tvojoj biblioteci
+
 pref-group-popup = Kartica pri prelasku mišem
 pref-showPopup =
     .label = Prikaži karticu pri prelasku mišem preko reference
@@ -17,6 +19,7 @@ pref-graphPopupDelay = Odlaganje prikaza na čvorovima grafa (ms)
 pref-popupRemoveDelay = Odlaganje skrivanja (ms)
 pref-ctrlClickTranslate =
     .label = Ctrl / Cmd + klik na naslov ili sažetak za prevod (potreban je dodatak Translate for Zotero)
+
 pref-group-reader = Veze u PDF čitaču
 pref-clickLink =
     .label = Alt / Option + klik na citat ili unutrašnju vezu otvara odredište u podeljenom prikazu
@@ -25,6 +28,7 @@ pref-split-horizontally =
     .label = Vodoravno
 pref-split-vertically =
     .label = Uspravno
+
 pref-group-sections = Otkrivanje literature
 pref-loadingRelated =
     .label = Učitaj preporuke srodnih radova
@@ -34,25 +38,30 @@ pref-citationsPageSize = Citata po stranici
 pref-graphEnable =
     .label = Uključi graf citata
 pref-graphMaxNodes = Najviše čvorova u grafu
+
 pref-group-network = Mreža
 pref-email = Kontakt adresa e-pošte
 pref-s2ApiKey = Semantic Scholar API ključ (nije obavezno)
 pref-cacheTTLHours = Trajanje mrežnog keša (sati)
+
 pref-group-cnki = CNKI 知网研学 (samo za CNKI spiskove referenci)
 pref-cnki-username = Korisničko ime
 pref-cnki-password = Lozinka
+
 pref-help = { $name }, verzija { $version }, { $time }
+
 pref-intro = Podesi pronalaženje, pregled i prikupljanje radova.
 pref-navigation =
     .aria-label = Kategorije podešavanja
 pref-nav-list = Reference
+pref-nav-review = AI provera
 pref-nav-popup = Kartice pri prelasku mišem
 pref-nav-reader = PDF čitač
 pref-nav-discovery = Otkrivanje
 pref-nav-cache = Keš
 pref-nav-accounts = Nalozi
 pref-list-intro = Podesi automatsko učitavanje i preglednost spiska referenci.
-pref-types-hint = Unesi vrste stavki odvojene zarezima, na primer: knjiga, pismo, beleška, teza. Prihvataju se i Zoterove tehničke oznake.
+pref-types-hint = Koristi Zoterove engleske oznake vrsta stavki, na primer: book, letter, note, thesis.
 pref-opacity-hint = Manja vrednost prigušuje radove van tvoje biblioteke. Vrednost 1 daje pun kontrast.
 pref-popup-intro = Pregledaj metapodatke iz redova referenci i čvorova grafa. Odlaganja su u milisekundama.
 pref-reader-intro = Običan klik vodi na odredište u PDF-u. Drži Alt / Option pri kliku da zadržiš mesto čitanja i otvoriš odredište u podeljenom prikazu. Pregled citata pri prelasku mišem ostaje Zoterov.
@@ -63,8 +72,52 @@ pref-cache-hint = Odnosi se na mrežne odgovore u ovoj sesiji. Nula isključuje 
 pref-network-intro = Podesi kontakt podatke i neobavezne pristupne podatke za izvore metapodataka.
 pref-email-hint = Šalje se servisima Crossref i Unpaywall uz zahteve.
 pref-key-hint = Neobavezno. Semantic Scholar ključ može da poveća dozvoljeni broj zahteva.
-pref-cnki-hint = Koristi se samo za CNKI spiskove referenci. Promena bilo kog polja odjavljuje sačuvanu sesiju.
+pref-cnki-hint = Koristi se samo za CNKI spiskove referenci. Lozinka se čuva u Zoterovom skladištu lozinki, a ne u datoteci sa podešavanjima. Promena bilo kog polja odjavljuje sačuvanu sesiju.
 pref-autosave = Izmene se čuvaju automatski.
+
 pref-openAlexApiKey = OpenAlex API ključ (nije obavezno)
 pref-openalex-hint = Osnovni anonimni pristup radi i bez ključa. Dodaj ključ za više upita za grafove i grupne pretrage.
 
+pref-review-title = Provera granica PDF referenci pomoću AI
+pref-review-intro = Ako se jedna referenca podeli na dve ili se dva zapisa spoje, mrežni model može da pomogne u određivanju početka svakog zapisa. Refs podrazumevano razdvaja reference na tvom uređaju.
+pref-review-provider = Servis za proveru
+pref-review-off = Isključeno · samo lokalna obrada
+pref-review-codex = Codex CLI
+pref-review-claude = Claude Code CLI
+pref-review-openai = OpenAI API
+pref-review-anthropic = Anthropic API
+pref-review-compatible = API usklađen sa OpenAI-jem
+pref-review-guide = Kako se koristi AI provera
+pref-review-setup-off = Ako zapisi izgledaju ispravno, ostavi proveru isključenu. Za isprobavanje izaberi CLI na kojem već imaš aktivnu prijavu ili koristi sopstveni API ključ.
+pref-review-setup-codex = Pokreni codex login u terminalu. Za početak ostavi model i putanju prazne. Ovde ne moraš da uneseš API ključ.
+pref-review-setup-claude = Pokreni claude auth login u terminalu. Za početak ostavi model i putanju prazne. Ovde ne moraš da uneseš API ključ.
+pref-review-setup-openai = Unesi ID OpenAI modela i API ključ. Izaberi model koji podržava Responses API i strukturirani izlaz.
+pref-review-setup-anthropic = Unesi ID Anthropic modela i API ključ. Izaberi model koji podržava Messages API i strukturirani izlaz.
+pref-review-setup-compatible = Unesi ID modela i punu adresu servisa da omogućiš polje za ključ. Servis mora da podržava Chat Completions sa JSON Schema.
+pref-review-trigger = Kada izabereš servis, otvori PDF. U odeljku Reference drži Osveži jednu sekundu ili izaberi Još → Preuzmi ponovo · preskoči keš.
+pref-review-outcome = „Provera granica referenci…“ pojavljuje se samo kada Refs zatraži proveru nesigurne granice. Uporedi rezultat sa PDF-om.
+pref-review-model = ID modela
+pref-review-model-cli = Neobavezno. Ostavi prazno za podrazumevani model CLI-ja.
+pref-review-model-api = Obavezno. Koristi ID koji navodi pružalac servisa. Proveri ga ponovo posle promene servisa.
+pref-review-path = Izvršna datoteka CLI-ja
+pref-review-path-hint = Ostavi prazno za automatsko pronalaženje. Ako ne uspe, unesi punu putanju do izvršne datoteke.
+pref-review-endpoint = Adresa API servisa
+pref-review-endpoint-hint = Na primer, https://api.example.com/v1/chat/completions
+pref-review-endpoint-error = Unesi punu HTTPS adresu koja se završava sa /chat/completions. Ukloni pristupne podatke, parametre upita i kosu crtu na kraju.
+pref-review-key = API ključ
+pref-review-key-hint = Čuva se posebno za svaki servis ili adresu u Zoterovom upravljaču lozinkama. Za uklanjanje ključa isprazni polje i pritisni Tab.
+pref-review-key-error = Zotero nije mogao da sačuva ovu izmenu. Proveri ključ i pokušaj ponovo.
+pref-review-hint = Provera šalje samo kodirane položaje, oblike reči i interpunkciju. PDF i tekst citata ostaju na tvom uređaju. Svako osvežavanje može da pošalje najviše dva zahteva koji troše kvotu ili se naplaćuju. Ako provera ne uspe, Refs zadržava lokalne rezultate.
+pref-review-help = Rešavanje problema i česta pitanja
+pref-review-start-question = Zašto se poruka o proveri nije pojavila?
+pref-review-start-answer = Automatsko osvežavanje, običan klik i Ctrl ili Cmd + klik preskaču AI proveru. Čak i kada se keš preskoči, jasno numerisanom spisku provera možda nije potrebna.
+pref-review-cli-question = Kako da pronađem izvršnu datoteku?
+pref-review-cli-answer = Na macOS-u ili Linux-u pokreni command -v codex ili command -v claude. Na Windows-u koristi where.exe codex ili where.exe claude i izaberi odgovarajuću .exe datoteku.
+pref-review-api-question = Šta ako se provera ne završi?
+pref-review-api-answer = Proveri prijavu na CLI. Za API proveri ID modela, ključ, preostalu kvotu i podršku za JSON Schema. Adresa usklađenog servisa mora da sadrži punu putanju, ne samo /v1.
+pref-review-stop-question = Kako da isključim proveru ili uklonim ključ?
+pref-review-stop-answer = Izbor „Isključeno“ zadržava sačuvane ključeve. Za uklanjanje ključa prvo izaberi njegov servis i adresu, isprazni polje za ključ i pritisni Tab, pa tek onda isključi proveru.
+
+pref-test-model = Testiraj vezu
+pref-test-key = Proveri ključ
+pref-test-cost = Testovi koriste jedan izmišljen primer i mogu da izazovu mali trošak. Sadržaj biblioteke se ne šalje.
