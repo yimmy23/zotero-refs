@@ -1,5 +1,11 @@
 # Refs
 
+## 1.5.1
+
+「全部导入」不会再被其他通知打断，结束时会列出没能导入的条目。列表为空时会说明原因，打开 PDF 后参考文献自动加载，切换条目后标题上的数量保持正确。界面更接近 Zotero 原生样式，窄侧栏里能看到更多题录，悬浮卡会显示你设置的标签颜色。
+
+Import All is no longer interrupted by other notifications and names the references it could not import. Empty lists say why, references load once the PDF is opened, and section counts stay correct when you switch items. The panels look more like Zotero, show more of each citation in a narrow pane, and hover cards show your tag colours.
+
 ## 1.5.0
 
 修复参考文献页上的表格被识别为文献条目的问题（#16）。条目会显示并保留作者、年份和刊名，打开后未修改也不再丢失信息。DOI 字段可以填写链接或带「doi:」前缀。导入的会议论文和图书章节会保留会议或图书名称。新增日语、韩语、西班牙语、俄语、法语、意大利语、德语、繁体中文和塞尔维亚语（拉丁字母）界面。
