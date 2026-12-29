@@ -4163,6 +4163,178 @@ await check(
   },
 );
 
+// ---- tables printed on bibliography pages (issue #16) ----
+const tableNames =
+  "Adams Baker Clark Davis Evans Foster Garcia Hughes Irwin Jones Keller Lopez Morgan Nolan Owens Parker Quinn Reyes Stone Turner".split(
+    " ",
+  );
+const authorYear = (from, to, x, top, spacing = 20, doi = true) =>
+  Array.from({ length: to - from }, (_, i) => {
+    const n = from + i;
+    const y = top - i * spacing;
+    return [
+      item(
+        `${tableNames[n]}, A. B., & Wright, C. (20${String(n).padStart(2, "0")}). Hospital access and travel in region ${n}. Applied`,
+        x,
+        y,
+        8,
+        240,
+      ),
+      item(
+        `Geography, ${30 + n}(2), ${100 + n}–${120 + n}.${doi ? ` https://doi.org/10.1000/neutral.${n}` : ""}`,
+        x + 12,
+        y - 10,
+        8,
+        228,
+      ),
+    ];
+  }).flat();
+const TABLE_ROWS = [
+  "Patient count",
+  "Hospital beds/10000 persons",
+  "Physicians/10000 persons",
+  "Urbanization",
+  "Road density",
+  "GDP per capita",
+  "Population",
+  "Distance to capital",
+];
+const wideTable = (y) => [
+  item("Table 3", 40, y, 8, 30),
+  item(
+    "Health care and economic development of county-level units (n = 146).",
+    40,
+    y - 10,
+    8,
+    330,
+  ),
+  item("Variables", 40, y - 26, 8, 40),
+  item("North (n = 39)", 200, y - 26, 8, 60),
+  item("Central (n = 57)", 330, y - 26, 8, 60),
+  item("West (n = 50)", 450, y - 26, 8, 60),
+  ...TABLE_ROWS.flatMap((name, i) => [
+    item(name, 40, y - 42 - i * 10, 8, 110),
+    item(`${720 - i}/${734 - i}`, 200, y - 42 - i * 10, 8, 40),
+    item(`49.${i}/33.8`, 330, y - 42 - i * 10, 8, 40),
+    item(`32.8/11.${i}`, 450, y - 42 - i * 10, 8, 40),
+  ]),
+  item("Note: medians are shown.", 40, y - 128, 8, 200),
+];
+const narrowTable = (x, y) => [
+  item("Table 4. Characteristics", x, y, 8, 100),
+  ...TABLE_ROWS.flatMap((name, i) => [
+    item(name, x, y - 14 - i * 10, 8, 110),
+    item(`${720 - i}/${734 - i}`, x + 170, y - 14 - i * 10, 8, 40),
+  ]),
+];
+const prose = (x, top, count) =>
+  Array.from({ length: count }, (_, i) =>
+    item(
+      `the analysis of patients in region ${i} shows that travel was longer`,
+      x,
+      top - i * 10,
+      8,
+      240,
+    ),
+  );
+const openingPage = [
+  ...prose(40, 720, 60),
+  ...prose(310, 720, 45),
+  item("References", 310, 250, 8, 40),
+  ...authorYear(0, 5, 310, 234),
+];
+for (const [name, pages, count] of [
+  [
+    "a full-width table above the continuation",
+    [
+      openingPage,
+      [
+        ...wideTable(720),
+        ...authorYear(5, 14, 40, 560),
+        ...authorYear(14, 20, 310, 560),
+      ],
+    ],
+    20,
+  ],
+  [
+    "a table above entries that print no DOI",
+    [
+      openingPage,
+      [
+        ...wideTable(720),
+        ...authorYear(5, 14, 40, 560, 20, false),
+        ...authorYear(14, 20, 310, 560, 20, false),
+      ],
+    ],
+    20,
+  ],
+  [
+    "a table above entries separated by blank space",
+    [
+      openingPage,
+      [
+        ...wideTable(720),
+        ...authorYear(5, 14, 40, 560, 32),
+        ...authorYear(14, 20, 310, 560, 32),
+      ],
+    ],
+    20,
+  ],
+  [
+    "a one-column table beside the continuation",
+    [
+      openingPage,
+      [
+        ...authorYear(5, 14, 40, 720),
+        ...narrowTable(310, 720),
+        ...authorYear(14, 20, 310, 590),
+      ],
+    ],
+    20,
+  ],
+  [
+    "a table on the page after the last entry",
+    [openingPage, wideTable(720)],
+    5,
+  ],
+  [
+    "a table above the bibliography heading",
+    [
+      prose(40, 720, 60),
+      [
+        ...wideTable(720),
+        item("References", 40, 560, 8, 40),
+        ...authorYear(0, 8, 40, 544),
+        ...authorYear(8, 17, 310, 560),
+      ],
+    ],
+    17,
+  ],
+]) {
+  await check(`table cells never become references: ${name}`, async () => {
+    const refs = await parse(pages);
+    expectRefs(refs, count);
+    refs.forEach((ref, i) => {
+      assert.ok(ref.text.startsWith(`${tableNames[i]}, A. B.`), ref.text);
+      assert.match(ref.text, new RegExp(`${100 + i}–${120 + i}\\.`));
+      assert.ok(!/\/33|\/11|\/7\d\d|Note:|Table/.test(ref.text), ref.text);
+    });
+  });
+}
+await check(
+  "a citation line that starts with a table number is kept",
+  async () => {
+    const page = authorYear(5, 14, 40, 720);
+    page.splice(
+      3,
+      1,
+      item("Table 2 Geography, 36(2), 106–126.", 52, 690, 8, 228),
+    );
+    const refs = await parse([openingPage, page]);
+    expectRefs(refs, 14);
+  },
+);
+
 console.log(
   `Parser regression: ${passed} checks passed (synthetic text only).`,
 );

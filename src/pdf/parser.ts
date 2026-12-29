@@ -2362,6 +2362,116 @@ function isGroupedStudyBibliography(lines: PDFLine[]): boolean {
  * Walk the PDF backwards page by page and return the lines belonging to the
  * bibliography. See the class comment for the heuristics involved.
  */
+const TABLE_CAPTION =
+  /^(?:(?:Supplementary|Supplemental|Extended Data)\s+)?(?:Table|TABLE)\s*(?:S?\d+|[IVX]+|[A-Z]\.?\d+)(?:\s*[.:|]|\s*$|\s+[A-Z(])|^表\s*\d+/;
+
+/** Does a block of lines read like bibliography entries rather than cells? */
+function isCitationBlock(lines: PDFLine[], laneWidth: number): boolean {
+  const text = lines.map((line) => line.text.trim()).join(" ");
+  if (hasCitationEvidence(text)) return true;
+  const YEAR = /\b(?:1[89]|20)\d{2}[a-z]?\b/;
+  if (!YEAR.test(text)) return false;
+  if (
+    getRefType(lines[0].text) !== -1 &&
+    (hasBookPublicationEvidence(text) ||
+      (ENTRY_END.test(text) && lines[0].width >= 0.6 * laneWidth))
+  )
+    return true;
+  // Journals without a DOI or a "year;volume:pages" tail: full-width lines
+  // with a year about once per entry and at least one page range.
+  return (
+    lines.length >= 3 &&
+    lines.filter((line) => line.width >= 0.6 * laneWidth).length >=
+      lines.length * 0.5 &&
+    lines.filter((line) => YEAR.test(line.text)).length >= lines.length / 7 &&
+    /\d\s*[-–‒]\s*\d/.test(text)
+  );
+}
+
+/**
+ * Remove tables printed on a bibliography page. A float at the top of the page
+ * joins the entries carried over from the previous page, and its numeric cells
+ * hide the real entries underneath it. Work from an explicit caption down to
+ * the first block, after a clear vertical gap, that is a citation or a
+ * bibliography heading. Without such a gap nothing is removed: losing an entry
+ * is worse than keeping a cell.
+ */
+function dropTableBlocks(
+  lines: PDFLine[],
+  isHeading: (text: string) => boolean,
+): PDFLine[] {
+  const captions = lines.filter((line) => TABLE_CAPTION.test(line.text.trim()));
+  if (!captions.length) return lines;
+  const left = Math.min(...lines.map((line) => line.x));
+  const right = Math.max(...lines.map((line) => line.x + line.width));
+  // Prose-length lines reveal the text columns; short table cells do not.
+  const prose = lines
+    .filter((line) => line.text.length >= 35)
+    .map((line) => line.width)
+    .sort((a, b) => a - b);
+  const share = prose.length
+    ? prose[Math.floor(prose.length / 2)] / (right - left)
+    : 1;
+  const laneCount = share <= 0.36 ? 3 : share <= 0.55 ? 2 : 1;
+  const laneWidth = (right - left) / laneCount;
+  const laneOf = (line: PDFLine) =>
+    Math.min(laneCount - 1, Math.floor((line.x - left + 1) / laneWidth));
+  const dropped = new Set<PDFLine>();
+  for (const caption of captions) {
+    if (dropped.has(caption)) continue;
+    const below = lines
+      .filter((line) => line !== caption && line.y <= caption.y)
+      .sort((a, b) => b.y - a.y);
+    const own = below.filter((line) => laneOf(line) === laneOf(caption));
+    const gaps = own
+      .slice(1)
+      .map((line, i) => own[i].y - line.y)
+      .filter((gap) => gap > 1)
+      .sort((a, b) => a - b);
+    const limit = 1.8 * (gaps[Math.floor(gaps.length / 2)] ?? Infinity);
+    const table: PDFLine[] = [];
+    for (let start = 0; start < own.length;) {
+      let end = start + 1;
+      while (end < own.length && own[end - 1].y - own[end].y <= limit) end++;
+      const block = own.slice(start, end);
+      if (
+        block.some((line) => isHeading(line.text)) ||
+        isCitationBlock(block, laneWidth)
+      )
+        break;
+      table.push(...block);
+      start = end;
+    }
+    if (!table.length) continue;
+    dropped.add(caption);
+    for (const line of table) dropped.add(line);
+    // A full-width table also fills the other columns: short cells on the same
+    // baselines. References beside a one-column table are long and are kept.
+    const tableEnd = table[table.length - 1].y - 1;
+    for (let lane = 0; lane < laneCount; lane++) {
+      if (lane === laneOf(caption)) continue;
+      const cells = below.filter(
+        (line) => laneOf(line) === lane && line.y >= tableEnd,
+      );
+      if (
+        cells.length &&
+        !cells.some((line) => isHeading(line.text)) &&
+        !isCitationBlock(cells, laneWidth) &&
+        cells.filter((line) => line.width < 0.5 * laneWidth).length >=
+          0.6 * cells.length &&
+        cells.filter((cell) =>
+          table.some((line) => Math.abs(line.y - cell.y) <= 1),
+        ).length >=
+          0.6 * cells.length
+      )
+        for (const line of cells) dropped.add(line);
+    }
+  }
+  if (dropped.size)
+    ztoolkit.log(`[pdfparser] ignored ${dropped.size} table lines`);
+  return lines.filter((line) => !dropped.has(line));
+}
+
 async function getRefLines(
   app: any,
   fromCurrentPage: boolean,
@@ -2671,6 +2781,15 @@ async function getRefLines(
       }
     });
     lines = lines.filter((e) => !e.same);
+    if (lines.length == 0) {
+      continue;
+    }
+
+    lines = dropTableBlocks(lines, (text) =>
+      /^(?:.{0,14})(?:参考文献|references?|referencelist|bibliography|literaturecited|workscited|references?(?:and|&)notes|notesandreferences|sourcesandcredits)[.:：．]?$/i.test(
+        headingTextOf(text),
+      ),
+    );
     if (lines.length == 0) {
       continue;
     }

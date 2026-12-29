@@ -4,6 +4,7 @@ import { getPref } from "../utils/prefs";
 import { refStorage, itemStateKey } from "../core/storage";
 import { runBatchImport } from "../ui/batchImport";
 import { getReferencesByAPI } from "../sources";
+import { citationOf } from "../core/text";
 import type { RefItem } from "../core/types";
 
 /**
@@ -128,7 +129,7 @@ async function copyAction(items: Zotero.Item[]) {
     return;
   }
   const text = list.refs
-    .map((r, i) => `[${r.number || i + 1}] ${r.text || r.title || ""}`)
+    .map((r, i) => `[${r.number || i + 1}] ${citationOf(r)}`)
     .join("\n");
   new ztoolkit.Clipboard().addText(text, "text/unicode").copy();
   new ztoolkit.ProgressWindow(getString("progress-refs"))

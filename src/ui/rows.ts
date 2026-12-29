@@ -9,6 +9,7 @@ import {
   clearTimeout,
 } from "../utils/window";
 import {
+  citationOf,
   collapseText,
   cleanText,
   htmlToText,
@@ -659,8 +660,8 @@ export function renderRefRow(
   let ref = refs[refIndex];
   const prefixed = ctx.numbered !== false;
   const refText = prefixed
-    ? `[${ref.number || refIndex + 1}] ${ref.text || ref.title || ""}`
-    : ref.text || ref.title || "";
+    ? `[${ref.number || refIndex + 1}] ${citationOf(ref)}`
+    : citationOf(ref);
   const idText = () => {
     const entry = Object.entries(ref.identifiers || {}).find(
       ([, value]) => !!value,
@@ -777,6 +778,9 @@ export function renderRefRow(
     textarea.className = "references-row-edit";
     textarea.rows = 4;
     textarea.value = prefixed ? refText.replace(/^\[\d+\]\s+/, "") : refText;
+    // Rows without a printed citation show a composed one. Leaving the editor
+    // untouched must not replace their structured metadata with a re-parse.
+    const initialText = textarea.value.trim();
     row.insertBefore(textarea, label);
     textarea.focus();
     const exitEdit = (commit = true) => {
@@ -785,7 +789,13 @@ export function renderRefRow(
       const inputText = textarea.value.trim();
       textarea.remove();
       label.style.display = "";
-      if (!commit || !inputText || inputText === ref.text) return;
+      if (
+        !commit ||
+        !inputText ||
+        inputText === initialText ||
+        inputText === ref.text
+      )
+        return;
       // An edit describes a new citation. Retain only its printed position,
       // never the previous paper's remote metadata, links or relation state.
       const parsed = refTextToInfo(inputText);
@@ -851,10 +861,7 @@ export function renderRefRow(
       );
       return;
     }
-    const clean = (ref.text || ref.title || "").replace(
-      /^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/,
-      "",
-    );
+    const clean = citationOf(ref).replace(/^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/, "");
     const ids = idText();
     copyText((ids ? ids + "\n" : "") + clean);
   });
@@ -882,7 +889,7 @@ export function renderRefRow(
       // copy the clean citation: no list numbering, whether ours ("[3] …")
       // or the PDF's own ("3. …" / "3) …" — never "10.1109/…", which has
       // no whitespace after the dot)
-      const clean = (ref.text || ref.title || "").replace(
+      const clean = citationOf(ref).replace(
         /^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/,
         "",
       );
@@ -988,7 +995,7 @@ export function referenceSearchText(ref: RefItem, index: number): string {
     ref.number || index + 1,
     ref.text,
     ref.title,
-    formatCitationText(cleanText(ref.text || ref.title || "")),
+    formatCitationText(cleanText(citationOf(ref))),
     ...(ref.authors || []),
     ref.year,
     ref.primaryVenue,

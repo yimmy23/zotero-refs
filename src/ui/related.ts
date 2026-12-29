@@ -60,7 +60,6 @@ function zoteroRelated(item: Zotero.Item): RefItem[] {
               [creator.firstName, creator.lastName].filter(Boolean).join(" "),
             ),
           title: related.getField("title") as string,
-          text: related.getField("title") as string,
           url: isHttpUrl(url) ? url : undefined,
           type: related.itemType,
           year: related.getField("year") as string,

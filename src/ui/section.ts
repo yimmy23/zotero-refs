@@ -8,6 +8,7 @@ import {
   isChinese,
   isHttpUrl,
   identifiersToURL,
+  citationOf,
   cleanText,
 } from "../core/text";
 import { fuseReferences } from "../core/fuse";
@@ -603,7 +604,7 @@ async function fetchReferences(
 
 function copyAll(state: PanelState) {
   const texts = state.refs.map(
-    (r, i) => `[${r.number || i + 1}] ${r.text || r.title || ""}`,
+    (r, i) => `[${r.number || i + 1}] ${citationOf(r)}`,
   );
   new ztoolkit.Clipboard().addText(texts.join("\n"), "text/unicode").copy();
   new ztoolkit.ProgressWindow(getString("progress-refs"))
@@ -618,12 +619,12 @@ export function formatReferences(
   let out: string;
   if (format === "text") {
     out = refs
-      .map((r, i) => `[${r.number || i + 1}] ${r.text || r.title || ""}`)
+      .map((r, i) => `[${r.number || i + 1}] ${citationOf(r)}`)
       .join("\n");
   } else if (format === "markdown") {
     out = refs
       .map((r, i) => {
-        const label = (r.text || r.title || "")
+        const label = citationOf(r)
           .replace(/[\\[\]]/g, "\\$&")
           .replace(/\r?\n/g, " ");
         const candidate = isHttpUrl(r.url)
@@ -654,7 +655,7 @@ export function formatReferences(
           esc(r.primaryVenue),
           esc(r.identifiers.DOI),
           esc(r.url),
-          esc(r.text),
+          esc(citationOf(r)),
         ].join(","),
       ),
     ].join("\n");
