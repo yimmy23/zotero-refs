@@ -321,7 +321,8 @@ export function registerStyles(win: Window) {
     .references-help button:hover { background: var(--fill-quarternary); }
     .references-ranks { display:flex; gap:5px; flex-wrap:wrap; }
     .references-ranks span { padding:1px 6px; font-size:.9em; line-height:1.5; border-radius:4px; overflow-wrap:anywhere; }
-    .references-menu-command { font: inherit; text-align: start; border: 0; background-color: transparent; color: inherit; padding: 8px 10px; border-radius: 5px; cursor: pointer; }
+    /* Zotero fixes the height of every button; a label may take two lines. */
+    .references-menu-command { height: auto; max-height: none; font: inherit; line-height: 1.35; text-align: start; white-space: normal; overflow-wrap: anywhere; border: 0; background-color: transparent; color: inherit; padding: 8px 10px; border-radius: 5px; cursor: pointer; }
     .references-menu-command:hover { background-color: var(--fill-quinary); }
     .references-search input { min-width: 0; margin: 0; padding: 0; }
     .references-search-clear { font: inherit; border: 0; border-radius: 4px; background-color: transparent; color: var(--fill-secondary); width: 24px; height: 24px; cursor: pointer; padding: 0; }

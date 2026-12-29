@@ -315,6 +315,16 @@ function host() {
   };
 }
 
+test("menu entries may take two lines despite Zotero's fixed button height", () => {
+  const env = environment(),
+    doc = document();
+  env.load("src/ui/styles.ts").registerStyles({ document: doc });
+  const css = doc.getElementById(`${pkg.config.addonRef}-styles`).textContent;
+  const rule = css.match(/\.references-menu-command \{([^}]*)\}/)[1];
+  assert.match(rule, /(?:^|;)\s*height: auto;/);
+  assert.match(rule, /max-height: none;/);
+});
+
 test("collapsed native panels are scoped to the direct body and retain expanded insets", () => {
   const env = environment(),
     doc = document(),
