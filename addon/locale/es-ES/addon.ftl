@@ -35,6 +35,7 @@ row-api-only-tip = Encontrada solo en línea: no coincide con ninguna entrada im
 
 citations-count-suffix = citas
 citations-load-more = Cargar más
+citations-load = Cargar artículos que lo citan
 
 related-count-suffix = artículos relacionados
 related-refresh = Actualizar
@@ -72,6 +73,9 @@ graph-legend-edge-tip = Nodos rellenos: en tu biblioteca. Flechas: trabajo que c
 import-confirm = ¿Importar { $count } referencias a tu biblioteca y relacionarlas con este elemento? Los adjuntos se descargan según tu configuración de Zotero. Haz clic en la ventana de progreso para detener la importación.
 import-cancel-hint = Haz clic aquí para detener
 import-cancelled = Detenido: { $ok } importadas, { $left } sin tocar
+import-finished = Importadas y relacionadas: { $ok }
+import-failed = No se pudieron importar: { $count }
+import-failed-more = … y { $count } más
 
 row-tip = Clic: copiar · Mantener: editar · Ctrl/⌘+clic: localizar en la biblioteca o abrir en línea · Pasar el ratón: detalles
 row-tip-readonly = Clic: copiar · Ctrl/⌘+clic: localizar en la biblioteca o abrir en línea · Pasar el ratón: detalles
@@ -152,7 +156,10 @@ panel-no-matches = Ningún artículo coincide con este filtro. Prueba con menos 
 panel-loading = Cargando referencias…
 panel-ready = Actualiza para cargar las referencias de este artículo.
 panel-empty = No se encontraron referencias. Abre el PDF o comprueba el DOI, PMID o identificador de arXiv del elemento y actualiza.
+panel-not-found = Ninguna fuente en línea incluye las referencias de este elemento. Comprueba sus identificadores o abre el PDF y actualiza.
+panel-not-found-pdf = No se encontró una lista de referencias ni en el PDF ni en línea.
 panel-load-failed = No se pudieron cargar los resultados. Inténtalo de nuevo.
+panel-retry = Reintentar
 panel-refresh = Actualizar
 panel-check-boundaries = Resultados parciales. Comprueba los límites de las referencias.
 panel-review-failed = La revisión no pudo terminar. Se conservan los resultados locales.
@@ -164,7 +171,7 @@ panel-export-text = Copiar lista como texto sin formato
 panel-export-markdown = Copiar lista como Markdown
 panel-export-csv = Copiar lista como CSV
 citations-empty = Esta fuente no devolvió artículos que citen este elemento.
-citations-ready = Usa «Cargar más» para obtener los artículos que citan este elemento.
+citations-ready = Usa el botón de abajo para obtener los artículos que citan este elemento.
 panel-partial = Resultados parciales
 panel-pdf-pending = Resultados disponibles · El PDF aún se está cargando
 related-empty = Aún no hay artículos relacionados. Actualiza para buscar recomendaciones.

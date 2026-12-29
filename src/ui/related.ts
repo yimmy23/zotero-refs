@@ -87,8 +87,10 @@ export function registerRelatedSection() {
     },
     onItemChange: guard(
       "related.onItemChange",
-      ({ body, item, setEnabled }) => {
+      ({ body, item, setEnabled, setSectionSummary }) => {
         views.get(body)?.dispose();
+        // The collapsed header would otherwise keep the last item's count.
+        setSectionSummary("");
         setEnabled(!!item?.isRegularItem?.());
         return true;
       },
@@ -270,7 +272,9 @@ export function registerRelatedSection() {
               result?.sources.filter(({ status }) => status === "unavailable")
                 .length || 0;
             const emptyMessage = !result
-              ? "related-empty"
+              ? ids
+                ? "related-empty"
+                : "related-no-identifier"
               : !result.complete
                 ? "panel-loading"
                 : unavailable === result.sources.length
@@ -279,7 +283,11 @@ export function registerRelatedSection() {
                     ? "related-partial-empty"
                     : "related-empty-result";
             setListMessage(list, getString(emptyMessage));
-            if (emptyMessage === "panel-load-failed") status.textContent = "";
+            if (
+              emptyMessage === "panel-load-failed" ||
+              emptyMessage === "related-no-identifier"
+            )
+              status.textContent = "";
           }
           update();
         };

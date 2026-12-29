@@ -359,6 +359,7 @@ function fixture(options = {}) {
         return node;
       },
       actionButton: (doc) => doc.createElement("button"),
+      iconButton: (doc) => doc.createElement("button"),
       setListMessage: (list, message) => {
         list.message = message;
       },
@@ -1358,12 +1359,12 @@ test("S2 rejects invalid page cursors and retries the same page without a cached
     await panel.click();
     await panel.click();
     assert.deepEqual(panel.rows(), [reference("First")]);
-    assert.match(panel.count.textContent, /⚠/);
+    assert.match(panel.count.textContent, /panel-load-failed/);
     assert.equal(panel.more.disabled, false);
     await panel.click();
     assert.deepEqual(calls[2], [5, "semanticscholar", "refresh"]);
     assert.deepEqual(panel.rows(), [reference("First"), reference("Last")]);
-    assert.doesNotMatch(panel.count.textContent, /⚠/);
+    assert.doesNotMatch(panel.count.textContent, /panel-load-failed/);
   }
 });
 
@@ -1570,6 +1571,7 @@ for (const change of [
       next.key = "OTHERKEY";
       next.fields.DOI = "10.5555/next";
       panel.pane.onItemChange({
+        setSectionSummary() {},
         body: panel.doc.body,
         item: next,
         setEnabled: () => {},
@@ -2395,7 +2397,12 @@ test("citations unsubscribe old bodies on item switch and destruction while reta
   env.prefs.set("loadingCitations", true);
   await render(other);
   assert.equal(env.timers.size, 1);
-  pane.onItemChange({ body: doc.body, item: null, setEnabled() {} });
+  pane.onItemChange({
+    body: doc.body,
+    item: null,
+    setEnabled() {},
+    setSectionSummary() {},
+  });
   assert.equal(env.timers.size, 0, "unsubscribing cancels the owned debounce");
 });
 
@@ -2451,7 +2458,12 @@ test("graph collapse, item change and destruction dispose views and cancel old b
   pane.onToggle(args);
   await tick();
   assert.equal(created, 2, "reopening uses data to create a fresh live view");
-  pane.onItemChange({ ...args, item: null, setEnabled() {} });
+  pane.onItemChange({
+    ...args,
+    item: null,
+    setEnabled() {},
+    setSectionSummary() {},
+  });
   assert.equal(destroyed, 2);
   await pane.onAsyncRender(args);
   pane.onDestroy(args);
@@ -2809,7 +2821,12 @@ test("a connected References body cannot auto-fetch after disposal or a rapid re
   const panel = referencesPanel(env, section);
   const pane = env.panes.get("references");
   await panel.render(item);
-  pane.onItemChange({ body: panel.doc.body, item: null, setEnabled() {} });
+  pane.onItemChange({
+    body: panel.doc.body,
+    item: null,
+    setEnabled() {},
+    setSectionSummary() {},
+  });
   await env.fire(350);
   assert.equal(calls, 0);
   await panel.render(item);
@@ -2843,6 +2860,7 @@ test("cancelled first fetch remains retryable on return", async () => {
   });
   await tick();
   pane.onItemChange({
+    setSectionSummary() {},
     body: doc.body,
     item: { ...host(99), key: "OTHERKEY" },
     setEnabled() {},
@@ -2993,6 +3011,7 @@ test("cancelled API preview is discarded and the first fetch remains retryable",
   await tick();
   assert.equal(state.provisional, true);
   pane.onItemChange({
+    setSectionSummary() {},
     body: doc.body,
     item: { ...host(99), key: "OTHERKEY" },
     setEnabled() {},
@@ -3114,7 +3133,7 @@ test("same-item DOM rebuild keeps a pending manual refresh alive", async () => {
     fromCurrentPage: false,
   });
   await tick();
-  pane.onItemChange({ ...args, setEnabled() {} });
+  pane.onItemChange({ ...args, setEnabled() {}, setSectionSummary() {} });
   await pane.onAsyncRender(args);
   api.resolve({
     refs: [reference("Updated")],
@@ -3144,4 +3163,93 @@ test("legacy fused snapshots remain recoverable after subsequent refreshes and e
     (await env.storage.refStorage.get(item, "FUSED_BEFORE_REFRESH"))[0].title,
     "Unmarked legacy correction",
   );
+});
+
+test("a section drops the previous item's header count as soon as the item changes", async () => {
+  const env = fixture();
+  env.section().registerReferencesSection();
+  env.related().registerRelatedSection();
+  env
+    .load("src/ui/citations.ts", { ...env.shared, "../sources": {} })
+    .registerCitationsSection();
+  for (const id of ["references", "related-papers", "citations"]) {
+    const summaries = [];
+    env.panes.get(id).onItemChange({
+      body: document().body,
+      item: host(),
+      setEnabled() {},
+      setSectionSummary: (value) => summaries.push(value),
+    });
+    assert.deepEqual(summaries, [""], id);
+  }
+});
+
+test("a list that loads by itself reports in the panel, never in a window", async () => {
+  for (const [name, answer, message] of [
+    ["not listed", null, "panel-not-found"],
+    ["no connection", { refs: [], status: "unavailable" }, "panel-load-failed"],
+    [
+      "found",
+      { refs: [reference("Found")], source: "crossref", status: "ok" },
+      undefined,
+    ],
+  ]) {
+    const env = fixture();
+    let windows = 0;
+    const Base = env.globals.ztoolkit.ProgressWindow;
+    env.globals.ztoolkit.ProgressWindow = class extends Base {
+      constructor() {
+        super();
+        windows++;
+      }
+    };
+    env.prefs.set("autoRefresh", true);
+    env.prefs.set("notAutoRefreshItemTypes", "");
+    env.prefs.set("rowHelpSeen", true);
+    const section = env.section({
+      "../sources": {
+        sources: { crossref: {} },
+        getReferencesByAPI: async () => answer,
+      },
+    });
+    const panel = referencesPanel(env, section),
+      item = host();
+    await panel.render(item);
+    await env.fire(350);
+    for (let i = 0; i < 5; i++) await tick();
+    assert.equal(windows, 0, name);
+    assert.equal(panel.rows().length, message ? 0 : 1, name);
+    if (message)
+      assert.equal(
+        panel.doc.body.querySelector(".references-list").message,
+        message,
+        name,
+      );
+    // The user's own refresh still shows its progress.
+    await section.fetchReferences(item, section.getState(item), {
+      useCache: false,
+      fromCurrentPage: false,
+    });
+    assert.equal(windows, 1, name);
+  }
+});
+
+test("Cited By shows no count before it knows one and names each button by what it does", async () => {
+  let page = null;
+  const panel = await citationPanel(fixture(), async () => page);
+  assert.equal(panel.count.textContent, "");
+  assert.equal(panel.more.textContent, "citations-load");
+  await panel.click();
+  assert.equal(panel.count.textContent, "", "a failure is not zero citations");
+  assert.equal(panel.summaries.at(-1), "");
+  assert.equal(panel.list.message, "panel-load-failed");
+  assert.equal(panel.more.textContent, "panel-retry");
+  page = {
+    items: [reference("First")],
+    nextOffset: 1,
+    source: "semanticscholar",
+  };
+  await panel.click();
+  assert.match(panel.count.textContent, /^1 /);
+  assert.equal(panel.more.textContent, "citations-load-more");
 });

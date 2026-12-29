@@ -35,6 +35,7 @@ row-api-only-tip = Found online only — not matched to an entry printed in the 
 
 citations-count-suffix = citations
 citations-load-more = Load more
+citations-load = Load citing papers
 
 related-count-suffix = related papers
 related-refresh = Update
@@ -72,6 +73,9 @@ graph-legend-edge-tip = Solid nodes: in your library. Arrows: citing work → ci
 import-confirm = Import { $count } references into your library and relate them to this item? Attachments are downloaded per your Zotero settings. Click the progress window to stop midway.
 import-cancel-hint = Click here to stop
 import-cancelled = Stopped — { $ok } imported, { $left } left untouched
+import-finished = Imported and related: { $ok }
+import-failed = Could not import: { $count }
+import-failed-more = … and { $count } more
 
 row-tip = Click: copy · Hold: edit · Ctrl/⌘+click: locate in library or open online · Hover: details
 row-tip-readonly = Click: copy · Ctrl/⌘+click: locate in library or open online · Hover: details
@@ -152,7 +156,10 @@ panel-no-matches = No papers match this filter. Try fewer keywords.
 panel-loading = Loading references…
 panel-ready = Refresh to load references for this paper.
 panel-empty = No references found. Open the PDF or check the item’s DOI, PMID or arXiv ID, then refresh.
+panel-not-found = No online source lists this item’s references. Check its identifiers, or open the PDF and refresh.
+panel-not-found-pdf = No reference list was found in the PDF or online.
 panel-load-failed = Could not load results. Try again.
+panel-retry = Try again
 panel-refresh = Refresh
 panel-check-boundaries = Partial results. Check reference boundaries.
 panel-review-failed = Review couldn’t finish. Kept the local results.
@@ -164,7 +171,7 @@ panel-export-text = Copy list as plain text
 panel-export-markdown = Copy list as Markdown
 panel-export-csv = Copy list as CSV
 citations-empty = No citing papers returned by this source.
-citations-ready = Use Load more to fetch papers citing this item.
+citations-ready = Use the button below to fetch papers citing this item.
 panel-partial = Partial results
 panel-pdf-pending = Available results · PDF still loading
 related-empty = No related papers yet. Use refresh to find recommendations.

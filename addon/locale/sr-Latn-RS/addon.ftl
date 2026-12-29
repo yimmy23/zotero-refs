@@ -35,6 +35,7 @@ row-api-only-tip = Pronađeno samo na mreži — ne odgovara zapisu odštampanom
 
 citations-count-suffix = radova koji citiraju
 citations-load-more = Učitaj još
+citations-load = Učitaj radove koji citiraju
 
 related-count-suffix = srodnih radova
 related-refresh = Ažuriraj
@@ -72,6 +73,9 @@ graph-legend-edge-tip = Puni čvorovi: u tvojoj biblioteci. Strelice: rad koji c
 import-confirm = Uvesti { $count } referenci u tvoju biblioteku i povezati ih sa ovom stavkom? Prilozi se preuzimaju prema podešavanjima Zotera. Klikni na prozor napretka da prekineš uvoz.
 import-cancel-hint = Klikni ovde za prekid
 import-cancelled = Prekinuto — uvezeno: { $ok }; nedirnuto: { $left }
+import-finished = Uvezeno i povezano: { $ok }
+import-failed = Nije uvezeno: { $count }
+import-failed-more = … i još { $count }
 
 row-tip = Klik: kopiraj · Drži: uredi · Ctrl/⌘ + klik: pronađi u biblioteci ili otvori na mreži · Prelazak mišem: detalji
 row-tip-readonly = Klik: kopiraj · Ctrl/⌘ + klik: pronađi u biblioteci ili otvori na mreži · Prelazak mišem: detalji
@@ -152,7 +156,10 @@ panel-no-matches = Nijedan rad ne odgovara ovom filteru. Pokušaj sa manje klju�
 panel-loading = Učitavanje referenci…
 panel-ready = Osveži prikaz da učitaš reference za ovaj rad.
 panel-empty = Reference nisu pronađene. Otvori PDF ili proveri DOI, PMID ili arXiv ID stavke, pa osveži prikaz.
+panel-not-found = Nijedan izvor na mreži nema reference ove stavke. Proveri identifikatore ili otvori PDF, pa osveži prikaz.
+panel-not-found-pdf = Spisak referenci nije pronađen ni u PDF-u ni na mreži.
 panel-load-failed = Rezultati nisu mogli da se učitaju. Pokušaj ponovo.
+panel-retry = Pokušaj ponovo
 panel-refresh = Osveži
 panel-check-boundaries = Delimični rezultati. Proveri granice referenci.
 panel-review-failed = Provera nije dovršena. Zadržani su lokalni rezultati.
@@ -164,7 +171,7 @@ panel-export-text = Kopiraj spisak kao običan tekst
 panel-export-markdown = Kopiraj spisak kao Markdown
 panel-export-csv = Kopiraj spisak kao CSV
 citations-empty = Ovaj izvor nije vratio radove koji citiraju.
-citations-ready = Izaberi „Učitaj još“ za radove koji citiraju ovu stavku.
+citations-ready = Dugme ispod učitava radove koji citiraju ovu stavku.
 panel-partial = Delimični rezultati
 panel-pdf-pending = Dostupni rezultati · PDF se još učitava
 related-empty = Još nema srodnih radova. Osveži prikaz za preporuke.

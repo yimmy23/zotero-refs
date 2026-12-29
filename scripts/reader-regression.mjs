@@ -1012,7 +1012,7 @@ function addonLifecycleFixture() {
         events.push(name);
         f.register(id, f.fresh);
       },
-      removeGraphMenus: noop,
+      removeMenus: noop,
     };
   const hooks = compile("src/hooks.ts", imports, {
     Zotero: f.Zotero,

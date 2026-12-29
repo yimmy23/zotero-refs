@@ -156,14 +156,10 @@ export class PopupCard {
     return { background: custom, color };
   }
 
-  /** the light-mode default title blue is unreadable on the dark card */
+  /** Only a customised colour: the stylesheet's default follows the theme. */
   private resolveTitleColor(): string {
     const pref = String(getPref("popupTitleColor") || "").trim();
-    const dark =
-      this.doc.defaultView?.matchMedia("(prefers-color-scheme: dark)")
-        ?.matches ?? false;
-    if (dark && (!pref || pref.toLowerCase() === "#2270d9")) return "#7fb0ff";
-    return pref;
+    return pref.toLowerCase() === "#2270d9" ? "" : pref;
   }
 
   private buildContainer() {

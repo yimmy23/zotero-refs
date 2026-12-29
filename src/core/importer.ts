@@ -485,21 +485,32 @@ function changeRelation(
   });
 }
 
-/** import a batch of references sequentially with progress feedback */
+/**
+ * Import a batch of references sequentially with progress feedback.
+ * `shouldStop` ends the batch between entries: the entry in progress is
+ * finished and counted, so it never stays in the library unlinked and
+ * unreported. `canFinish` turning false abandons that entry as well.
+ */
 export async function importAll(
   hostItem: Zotero.Item,
   refs: RefItem[],
   collections: number[] | undefined,
-  onProgress: (done: number, total: number, msg: string) => void,
+  onProgress: (
+    done: number,
+    total: number,
+    msg: string,
+    failed?: string,
+  ) => void,
   shouldStop?: () => boolean,
+  canFinish: () => boolean = () => true,
 ): Promise<{ ok: number; fail: number; stopped: number }> {
   let ok = 0;
   let fail = 0;
   const identity = itemStateKey(hostItem);
-  const stopped = () =>
-    shouldStop?.() || hostItem.deleted || itemStateKey(hostItem) !== identity;
+  const abandoned = () =>
+    !canFinish() || hostItem.deleted || itemStateKey(hostItem) !== identity;
   for (let i = 0; i < refs.length; i++) {
-    if (stopped()) {
+    if (shouldStop?.() || abandoned()) {
       return { ok, fail, stopped: refs.length - i };
     }
     const ref = refs[i];
@@ -510,12 +521,12 @@ export async function importAll(
         ref,
         collections,
         undefined,
-        () => !stopped(),
+        () => !abandoned(),
       );
-      // A translator may finish after cancellation or after the host record
-      // was edited into another paper. Keep its newly created library item,
+      // A translator may finish after the host record was edited into
+      // another paper. Keep its newly created library item,
       // but never attach the old bibliography to the changed host.
-      if (stopped()) {
+      if (abandoned()) {
         return { ok, fail, stopped: refs.length - i };
       }
       if (refItem) {
@@ -527,12 +538,12 @@ export async function importAll(
         onProgress(i + 1, refs.length, `✓ ${label}`);
       } else {
         fail++;
-        onProgress(i + 1, refs.length, `✗ ${label}`);
+        onProgress(i + 1, refs.length, `✗ ${label}`, label);
       }
     } catch (e) {
       ztoolkit.log("[importer] importAll failed on", label, e);
       fail++;
-      onProgress(i + 1, refs.length, `✗ ${label}`);
+      onProgress(i + 1, refs.length, `✗ ${label}`, label);
     }
   }
   return { ok, fail, stopped: 0 };

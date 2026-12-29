@@ -649,15 +649,32 @@ async function batchFixture(options = {}) {
   const release = deferred();
   const created = [];
   const windows = [];
+  // As in Zotero: a click calls close(), and so does closeAll(), which any
+  // plugin can use. The dialog can be reached through a line once loaded.
   class ProgressWindow {
     constructor() {
       this.lines = [];
-      this.win = { close() {}, addDescription() {} };
+      const listeners = [];
+      const dialog = {
+        addEventListener: (_name, fn) => listeners.push(fn),
+      };
+      this.dialogLine = { ownerDocument: { defaultView: dialog } };
+      this.win = {
+        close: () => (this.closed = true),
+        addDescription() {},
+      };
+      this.click = () => {
+        for (const fn of listeners) fn();
+        this.win.close();
+      };
       windows.push(this);
     }
     createLine(line) {
-      this.lines.push(line);
+      this.lines.push({ ...line, _hbox: this.dialogLine });
       return this;
+    }
+    close() {
+      this.win.close();
     }
     show() {
       return this;
@@ -679,7 +696,7 @@ async function batchFixture(options = {}) {
         getAll: async () => [],
         get: (id) => created.find((item) => item.id === id),
       },
-      getMainWindow: () => ({}),
+      getMainWindow: () => ({ setTimeout, clearTimeout }),
       Translate: {
         Search: class {
           setIdentifier(ids) {
@@ -802,20 +819,60 @@ test("a host edit preserves completed batch relations but stops the current and 
   assert.equal(f.targets[1].libItemID, undefined);
 });
 
-test("closing the batch progress window cancels an in-flight relation and subsequent imports", async () => {
+test("a click on the progress window finishes and counts the current reference, then stops", async () => {
+  const f = await batchFixture();
+  const pending = f.runBatchImport(f.host, f.targets, "Batch");
+  await f.entered.promise;
+  f.windows[0].click();
+  f.release.resolve();
+  const result = await pending;
+  assert.equal(result.ok, 1);
+  assert.equal(result.stopped, 1);
+  assert.equal(f.created.length, 1);
+  // Never an item in the library that is neither related nor reported.
+  assert.deepEqual(f.host.relatedItems, ["ITEM2"]);
+  assert.deepEqual(f.created[0].relatedItems, ["ITEM1"]);
+  assert.equal(f.windows.length, 2, "a stopped batch does not reopen");
+  assert.match(f.windows[1].lines[0].text, /import-cancelled/);
+});
+
+test("a progress window closed by something else reopens and the batch completes", async () => {
   const f = await batchFixture();
   const pending = f.runBatchImport(f.host, f.targets, "Batch");
   await f.entered.promise;
   f.windows[0].win.close();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(f.windows.length, 2, "the way to stop comes back");
   f.release.resolve();
   const result = await pending;
-  assert.equal(result.ok, 0);
-  assert.equal(result.stopped, 2);
-  assert.equal(f.created.length, 1);
-  assert.deepEqual(f.host.relatedItems, []);
-  assert.deepEqual(f.created[0].relatedItems, []);
-  assert.equal(f.windows[0].headline, undefined);
-  assert.match(f.windows[1].lines[0].text, /import-cancelled/);
+  assert.deepEqual([result.ok, result.stopped], [2, 0]);
+  assert.deepEqual(f.host.relatedItems, ["ITEM2", "ITEM3"]);
+  assert.equal(f.windows[1].closed, true);
+  assert.match(f.windows[2].lines[0].text, /import-finished/);
+});
+
+test("a finished batch names the references it could not import", async () => {
+  const f = await batchFixture();
+  f.release.resolve();
+  for (let i = 1; i <= 7; i++)
+    f.targets.push({
+      identifiers: {},
+      text: `Unknown citation ${i}`,
+      authors: [],
+    });
+  const result = await f.runBatchImport(f.host, f.targets, "Batch");
+  assert.deepEqual([result.ok, result.fail], [2, 7]);
+  const lines = f.windows.at(-1).lines.map((line) => line.text);
+  assert.match(lines[0], /import-finished/);
+  assert.match(lines[1], /import-failed/);
+  assert.deepEqual(lines.slice(2, 7), [
+    "Unknown citation 1",
+    "Unknown citation 2",
+    "Unknown citation 3",
+    "Unknown citation 4",
+    "Unknown citation 5",
+  ]);
+  assert.match(lines[7], /import-failed-more/);
 });
 
 test("plugin shutdown stops in-flight batches without recreating progress UI", async () => {

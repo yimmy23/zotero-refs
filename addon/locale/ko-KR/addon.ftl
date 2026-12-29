@@ -35,6 +35,7 @@ row-api-only-tip = 온라인에서만 찾음 — PDF에 인쇄된 항목과 일�
 
 citations-count-suffix = 회 인용됨
 citations-load-more = 더 불러오기
+citations-load = 인용한 논문 불러오기
 
 related-count-suffix = 개의 관련 논문
 related-refresh = 새로 고침
@@ -72,6 +73,9 @@ graph-legend-edge-tip = 채워진 노드: 라이브러리에 있음. 화살표: 
 import-confirm = 참고문헌 { $count }개를 라이브러리로 가져와 이 항목과 연결할까요? 첨부 파일은 Zotero 설정에 따라 다운로드됩니다. 중단하려면 진행 창을 클릭하세요.
 import-cancel-hint = 여기를 클릭하여 중단
 import-cancelled = 중단됨 — { $ok }개 가져옴, { $left }개 처리 안 함
+import-finished = { $ok }개를 가져와 연결했습니다
+import-failed = { $count }개를 가져오지 못했습니다:
+import-failed-more = … 외 { $count }개
 
 row-tip = 클릭: 복사 · 길게 누르기: 편집 · Ctrl/⌘+클릭: 라이브러리에서 보기 또는 온라인으로 열기 · 마우스 올리기: 세부 정보
 row-tip-readonly = 클릭: 복사 · Ctrl/⌘+클릭: 라이브러리에서 보기 또는 온라인으로 열기 · 마우스 올리기: 세부 정보
@@ -152,7 +156,10 @@ panel-no-matches = 필터와 일치하는 논문이 없습니다. 검색어를 �
 panel-loading = 참고문헌 불러오는 중…
 panel-ready = 새로 고쳐 이 논문의 참고문헌을 불러오세요.
 panel-empty = 참고문헌이 없습니다. PDF를 열거나 항목의 DOI, PMID, arXiv ID를 확인한 뒤 새로 고치세요.
+panel-not-found = 온라인 출처에 이 항목의 참고문헌이 없습니다. 식별자를 확인하거나 PDF를 연 뒤 새로 고치세요.
+panel-not-found-pdf = PDF와 온라인 출처에서 참고문헌 목록을 찾지 못했습니다.
 panel-load-failed = 결과를 불러오지 못했습니다. 다시 시도하세요.
+panel-retry = 다시 시도
 panel-refresh = 새로 고침
 panel-check-boundaries = 일부 결과입니다. 참고문헌 구분을 확인하세요.
 panel-review-failed = 확인을 완료하지 못했습니다. 로컬 결과를 유지했습니다.
@@ -164,7 +171,7 @@ panel-export-text = 목록을 일반 텍스트로 복사
 panel-export-markdown = 목록을 Markdown으로 복사
 panel-export-csv = 목록을 CSV로 복사
 citations-empty = 이 출처에서 반환한 인용 문헌이 없습니다.
-citations-ready = “더 불러오기”를 사용해 이 항목을 인용한 논문을 찾으세요.
+citations-ready = 아래 버튼을 눌러 이 항목을 인용한 논문을 가져오세요.
 panel-partial = 일부 결과
 panel-pdf-pending = 이전에 저장한 결과 · PDF 불러오는 중
 related-empty = 아직 관련 논문이 없습니다. 새로 고쳐 추천을 찾아보세요.

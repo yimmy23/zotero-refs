@@ -38,7 +38,6 @@ export function registerStyles(win: Window) {
       flex-direction: column;
       width: 100%;
       --refs-font-secondary: calc(var(--zotero-font-size, 13px) * .923);
-      --refs-row-button-size: max(26px, calc(var(--zotero-font-size, 13px) * 1.8));
     }
     .references-panel { box-sizing: border-box; min-width: 0; padding: 8px 10px 12px 12px; gap: 8px; }
     /* Native collapsible sections keep their body in the layout while closed.
@@ -52,7 +51,7 @@ export function registerStyles(win: Window) {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 4px;
+      gap: 6px;
       padding: 0;
       min-height: 24px;
     }
@@ -67,13 +66,13 @@ export function registerStyles(win: Window) {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .references-spacer { flex: 0 0 0; }
+    .references-count:empty { display: none; }
 
     .references-button {
       box-sizing: border-box;
       font-size: var(--refs-font-secondary);
-      padding: 5px 9px;
-      border-radius: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
       border: 1px solid var(--fill-quinary);
       background-color: transparent;
       color: inherit;
@@ -84,12 +83,17 @@ export function registerStyles(win: Window) {
     .references-button:disabled { opacity: .5; cursor: default; }
 
     .references-icon-button {
+      appearance: none;
+      box-sizing: border-box;
       flex: 0 0 20px;
       width: 20px;
+      min-width: 20px;
       height: 20px;
+      margin: 0;
       padding: 0;
       border: none;
       border-radius: 4px;
+      background-color: transparent;
       background-position: center;
       background-repeat: no-repeat;
       background-size: 16px 16px;
@@ -97,12 +101,13 @@ export function registerStyles(win: Window) {
       fill: var(--fill-secondary);
       stroke: var(--fill-secondary);
     }
-    .references-icon-button:hover { fill: var(--fill-primary); stroke: var(--fill-primary); }
+    button.references-icon-button:hover { background-color: var(--fill-quinary); }
+    button.references-icon-button:active { background-color: var(--fill-quarternary); }
     .references-icon-refresh { background-image: url("${icons}/refresh.svg"); }
     .references-icon-import  { background-image: url("${icons}/import.svg"); }
-    .references-icon-copy    { background-image: url("${icons}/copy.svg"); }
+    .references-icon-more    { background-image: url("${icons}/more.svg"); }
 
-    /* PDF | API segmented switch: selected segment = source of the next fetch */
+    /* entries only the online list has */
     .references-apitag {
       display: inline-block;
       padding: 0 4px;
@@ -118,14 +123,15 @@ export function registerStyles(win: Window) {
       display: flex;
       align-items: center;
       border: 1px solid var(--fill-quinary);
-      border-radius: 8px;
-      padding: 5px 9px;
+      border-radius: 5px;
+      padding: 2px 7px;
       margin: 0;
-      min-height: 28px;
+      min-height: 26px;
       background-color: var(--material-background);
     }
     .references-search:focus-within {
-      box-shadow: 0 0 0 1px var(--fill-secondary);
+      border-color: transparent;
+      box-shadow: 0 0 0 2px var(--color-focus-border, var(--fill-secondary));
     }
     .references-search input {
       border: none;
@@ -142,14 +148,14 @@ export function registerStyles(win: Window) {
       flex-direction: column;
       overflow-y: auto;
       max-height: 600px;
+      container-type: inline-size;
     }
     .references-row {
       display: flex;
       align-items: flex-start;
-      gap: 7px;
-      padding: 9px 6px;
-      border-radius: 6px;
-      border-bottom: 1px solid var(--fill-quinary);
+      gap: 6px;
+      padding: 5px 4px;
+      border-radius: 5px;
       cursor: default;
     }
     .references-row:hover, .references-row.active {
@@ -164,24 +170,24 @@ export function registerStyles(win: Window) {
     .references-row-label {
       flex: 1;
       font-size: inherit;
-      line-height: 1.55;
+      line-height: 1.4;
       word-break: break-word;
       user-select: none;
-    }
-    .references-row.compact .references-row-label {
+      /* The hover card and the details button show the whole citation. */
       display: -webkit-box;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    .references-row.compact .references-row-label { -webkit-line-clamp: 2; }
     .references-related-row {
       display: grid;
       grid-template-columns: 16px minmax(0, 1fr) auto;
-      column-gap: 7px;
-      row-gap: 3px;
+      column-gap: 6px;
+      row-gap: 2px;
     }
     .references-related-reason {
-      grid-column: 2 / -1;
+      grid-column: 2;
       font-size: .85em;
       color: var(--fill-secondary);
       line-height: 1.45;
@@ -210,47 +216,26 @@ export function registerStyles(win: Window) {
       color: #fff;
       background-color: #c8102e;
     }
-    /* One action group keeps the related row's icon, title and controls in
-       the same three columns as its source note. */
+    /* One narrow column, so the citation keeps the width of the pane. The
+       details button appears with the row, like Zotero's own row buttons. */
     .references-row-actions {
       display: flex;
-      flex: 0 0 auto;
-      align-items: center;
-      gap: 4px;
+      flex: 0 0 20px;
+      flex-direction: column;
+      gap: 1px;
     }
-    .references-row-actions > button {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      min-inline-size: var(--refs-row-button-size);
-      min-block-size: var(--refs-row-button-size);
-      margin: 0;
-      line-height: 1.2;
-      color: var(--fill-secondary);
+    /* A wide pane has short rows: side by side, the buttons add no height. */
+    @container (min-width: 440px) {
+      .references-row-actions { flex: 0 0 41px; flex-direction: row-reverse; justify-content: flex-start; }
     }
-    .references-row-details {
-      font-size: var(--refs-font-secondary);
-      padding: 0 6px;
-      white-space: nowrap;
-    }
-    .references-row-action {
-      inline-size: var(--refs-row-button-size);
-      border: 1px solid var(--fill-quinary);
-      background-color: transparent;
-      padding: 0;
-      font-family: inherit;
-      font-weight: 600;
-      font-size: 1.05em;
-      cursor: pointer;
-      user-select: none;
-      border-radius: 6px;
-    }
-    .references-row:hover .references-row-action.is-plus { color: var(--refs-accent-strong); }
-    .references-row:hover .references-row-action.is-minus { color: var(--fill-secondary); }
-    .references-row-action.is-minus:hover { color: var(--accent-red); }
-    .references-row-action:hover { background-color: var(--fill-quarternary); }
+    .references-related-row > .references-row-actions { grid-row: 1 / span 2; grid-column: 3; }
+    .references-row-details { opacity: 0; background-image: url("${icons}/info.svg"); }
+    .references-row:is(:hover, :focus-within, .active) .references-row-details { opacity: 1; }
+    .references-row-action[data-state="import"] { background-image: url("${icons}/plus.svg"); }
+    .references-row-action[data-state="relate"] { background-image: url("${icons}/link.svg"); }
+    .references-row-action[data-state="unlink"] { background-image: url("${icons}/minus.svg"); }
+    .references-row-action[data-state="busy"] { background-image: url("${icons}/refresh.svg"); opacity: .4; }
+    .references-row-action[data-state="unlink"]:hover { fill: var(--accent-red); stroke: var(--accent-red); }
     .references-row-edit {
       flex: 1;
       font-size: inherit;
@@ -258,10 +243,6 @@ export function registerStyles(win: Window) {
       color: inherit;
       border: 1px solid var(--fill-quinary);
       border-radius: 4px;
-    }
-    .references-load-more {
-      margin: 4px auto;
-      display: block;
     }
 
     /* ---------- graph ---------- */
@@ -306,41 +287,33 @@ export function registerStyles(win: Window) {
       padding: 3px 1px;
       min-height: 1.2em;
     }
-    .references-toolbar > .references-count { flex-basis: 100%; padding-bottom: 2px; font-variant-numeric: tabular-nums; }
-    .references-actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; width: 100%; }
-    .references-labeled-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; font: inherit; font-size: var(--refs-font-secondary); white-space: nowrap; margin: 0; }
+    .references-toolbar > .references-count { flex-basis: 100%; font-variant-numeric: tabular-nums; }
+    .references-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+    .references-labeled-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 26px; max-height: none; font: inherit; font-size: var(--refs-font-secondary); white-space: nowrap; margin: 0; }
     .references-labeled-button > .references-icon-button { flex: 0 0 16px; width: 16px; height: 16px; }
-    .references-refresh { color: var(--fill-primary); background-color: var(--fill-quinary); border-color: var(--fill-quinary); }
-    .references-refresh .references-icon-button { fill: var(--fill-secondary); stroke: var(--fill-secondary); }
-    .references-menu { position: relative; margin-inline-start: auto; }
-    .references-menu > summary { cursor: pointer; list-style-position: inside; }
-    .references-menu > summary::marker { font-size: .7em; }
-    .references-menu-content { position: absolute; inset-inline-end: 0; top: calc(100% + 5px); z-index: 20; display: flex; flex-direction: column; min-width: 200px; padding: 5px; background-color: var(--material-background); border: 1px solid var(--fill-quarternary); border-radius: 9px; box-shadow: 0 5px 18px color-mix(in srgb, var(--fill-primary) 15%, transparent); }
-    .references-help { background: var(--fill-quinary); padding: 8px 10px; border-radius: 7px; line-height: 1.6; margin: 5px 0; font-size: .92em; white-space: pre-line; }
+    .references-more { margin-inline-start: auto; }
+    .references-help { background: var(--fill-quinary); padding: 6px 8px; border-radius: 5px; line-height: 1.5; margin: 0; font-size: .92em; white-space: pre-line; }
     .references-help button { float: right; cursor: pointer; color: inherit; border: none; background: transparent; font: inherit; padding: 0 5px; }
     .references-help button:hover { background: var(--fill-quarternary); }
     .references-ranks { display:flex; gap:5px; flex-wrap:wrap; }
     .references-ranks span { padding:1px 6px; font-size:.9em; line-height:1.5; border-radius:4px; overflow-wrap:anywhere; }
-    /* Zotero fixes the height of every button; a label may take two lines. */
-    .references-menu-command { height: auto; max-height: none; font: inherit; line-height: 1.35; text-align: start; white-space: normal; overflow-wrap: anywhere; border: 0; background-color: transparent; color: inherit; padding: 8px 10px; border-radius: 5px; cursor: pointer; }
-    .references-menu-command:hover { background-color: var(--fill-quinary); }
     .references-search input { min-width: 0; margin: 0; padding: 0; }
     .references-search-clear { font: inherit; border: 0; border-radius: 4px; background-color: transparent; color: var(--fill-secondary); width: 24px; height: 24px; cursor: pointer; padding: 0; }
-    .references-search-clear[hidden], .references-row[hidden] { display: none; }
+    .references-search[hidden], .references-search-clear[hidden], .references-row[hidden] { display: none; }
     .references-filter-count { font-size: var(--refs-font-secondary); color: var(--fill-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .references-empty { padding: 20px 12px; line-height: 1.6; color: var(--fill-secondary); text-align: center; border: 1px dashed var(--fill-quarternary); border-radius: 8px; }
+    .references-empty { padding: 4px 0; line-height: 1.5; color: var(--fill-secondary); }
     .references-row-label, .references-row > .cell-icon { opacity: var(--refs-row-opacity, 1); }
     .references-row:focus-within .references-row-label, .references-row:hover .references-row-label { opacity: 1; }
     .references-row:focus-within { background-color: var(--fill-quinary); }
     .references-row-label { min-width: 0; }
-    .references-row-edit { box-sizing: border-box; min-width: 0; padding: 8px; line-height: 1.5; }
-    .references-load-more { width: 100%; min-height: 32px; margin: 2px 0; border-style: dashed; }
+    .references-row-edit { box-sizing: border-box; min-width: 0; padding: 4px 6px; line-height: 1.4; }
+    .references-load-more { align-self: flex-start; min-height: 26px; max-height: none; margin: 0; }
     .references-panel :is(button, summary, select, textarea, [role="button"]):focus-visible,
-    .references-popup-container :is(button, [tabindex]):focus-visible { outline: 2px solid var(--fill-secondary); outline-offset: 2px; }
-    .references-popup-container { box-sizing: border-box; padding: 5px; border: 1px solid var(--fill-quarternary); border-radius: 12px; box-shadow: 0 8px 28px color-mix(in srgb, var(--fill-primary) 16%, transparent); max-width: calc(100vw - 24px); max-height: min(720px, calc(100vh - 24px)); overflow: hidden; }
-    .references-popup-container #content-container { min-height: 0; min-width: 0; width: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 8px; }
+    .references-popup-container :is(button, [tabindex]):focus-visible { outline: 2px solid var(--color-focus-border, var(--fill-secondary)); outline-offset: 1px; }
+    .references-popup-container { box-sizing: border-box; padding: 5px; border: 1px solid var(--fill-quarternary); border-radius: 8px; box-shadow: 0 6px 24px color-mix(in srgb, var(--fill-primary) 16%, transparent); max-width: calc(100vw - 24px); max-height: min(720px, calc(100vh - 24px)); overflow: hidden; }
+    .references-popup-container #content-container { min-height: 0; min-width: 0; width: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 5px; }
     .references-popup-tip { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 12px 13px; }
-    .references-popup-container .title { display: block; margin: 0; font-size: 1.16em; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+    .references-popup-container .title { display: block; color: #2270d9; margin: 0; font-size: 1.16em; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
     .references-popup-container .descriptions { display: flex; flex-direction: column; gap: 6px; }
     .references-popup-detail { display: grid; grid-template-columns: minmax(0, 6em) minmax(0, 1fr); align-items: baseline; gap: 4px 9px; min-width: 0; }
     .references-popup-caption { font-size: .78em; line-height: 1.4; font-weight: 600; color: color-mix(in srgb, currentColor 62%, transparent); }
@@ -365,6 +338,7 @@ export function registerStyles(win: Window) {
     .references-popup-source-link { appearance: none; font: inherit; font-size: .78em; line-height: 1.6; border: 0; padding: 0; margin: 0; background-color: transparent; color: color-mix(in srgb, currentColor 72%, transparent); overflow-wrap: anywhere; }
     button.references-popup-source-link { cursor: pointer; text-decoration: underline; text-decoration-color: var(--fill-quarternary); text-underline-offset: 3px; }
     button.references-popup-source-link:hover { color: inherit; text-decoration-color: currentColor; }
+    @media (prefers-color-scheme: dark) { .references-popup-container .title { color: #7fb0ff; } }
     @media (max-width: 420px) { .references-popup-tip { padding: 9px; gap: 12px; } }
     @media (prefers-reduced-motion: reduce) { .references-popup-container, .references-popup-container * { transition: none !important; } }
   `;

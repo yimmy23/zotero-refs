@@ -55,6 +55,7 @@ async function fetchAction(items: Zotero.Item[]) {
     {
       closeTime: -1,
       closeOtherProgressWindows: true,
+      ongoing: true,
     },
   )
     .createLine({ text: `0/${targets.length}`, type: "default", progress: 0 })

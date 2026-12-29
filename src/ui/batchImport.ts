@@ -1,13 +1,18 @@
 import { getString } from "../utils/locale";
+import { setTimeout } from "../utils/window";
 import { importAll } from "../core/importer";
+import { collapseText } from "../core/text";
 import type { RefItem } from "../core/types";
 import { itemStateKey } from "../core/storage";
+
+/** Failed entries named in the result; the rest are only counted. */
+const MAX_FAILURES = 5;
 
 /**
  * Batch import with the two safeguards a mis-click needs: an explicit
  * confirmation (count + "attachments per your settings"), and a way to
- * stop midway — clicking the progress window cancels; the remaining
- * references are left untouched.
+ * stop midway — clicking the progress window ends the batch after the
+ * entry in progress; the remaining references are left untouched.
  */
 export async function runBatchImport(
   hostItem: Zotero.Item,
@@ -19,72 +24,138 @@ export async function runBatchImport(
   // Capture before the confirmation dialog, which can dispatch application
   // events while open. An edited host must not start an obsolete batch.
   const identity = itemStateKey(hostItem);
-  const win = Zotero.getMainWindow();
   const confirmed = Services.prompt.confirm(
-    win as any,
+    Zotero.getMainWindow() as any,
     title,
     getString("import-confirm", { args: { count: targets.length } }),
   );
   if (!confirmed) return null;
 
   let cancelled = false;
-  const popupWin = new ztoolkit.ProgressWindow(title, {
-    closeTime: -1,
-    closeOnClick: true,
-    closeOtherProgressWindows: true,
-  })
-    .createLine({ text: `0/${targets.length}`, type: "default", progress: 0 })
-    .show();
-  // any close of the progress window (click, or Zotero closing it) = stop.
-  // Zotero.ProgressWindow's mouseup handler calls this instance's close().
-  const inner = popupWin.win as any;
-  const origClose = inner.close;
-  inner.close = () => {
+  const progress = showProgress(title, `0/${targets.length}`, () => {
     cancelled = true;
-    origClose.call(inner);
-  };
+  });
+  const failures: string[] = [];
+  let result;
   try {
-    inner.addDescription?.(getString("import-cancel-hint"));
-  } catch {
-    // description is cosmetic
+    result = await importAll(
+      hostItem,
+      targets,
+      collections,
+      (done, total, msg, failed) => {
+        if (failed) failures.push(failed);
+        progress.update(`${done}/${total} ${msg}`, (done / total) * 100);
+      },
+      () => cancelled || !addon.data.alive,
+      () => addon.data.alive && itemStateKey(hostItem) === identity,
+    );
+  } finally {
+    progress.close();
   }
+  if (addon.data.alive) showResult(title, result, failures);
+  return result;
+}
 
-  const result = await importAll(
-    hostItem,
-    targets,
-    collections,
-    (done, total, msg) =>
-      popupWin.changeLine({
-        text: `${done}/${total} ${msg}`,
-        progress: (done / total) * 100,
-      }),
-    () =>
-      cancelled ||
-      !addon.data.alive ||
-      hostItem.deleted ||
-      itemStateKey(hostItem) !== identity,
-  );
-  if (!addon.data.alive) return result;
-  if (hostItem.deleted || itemStateKey(hostItem) !== identity) cancelled = true;
-  if (!cancelled) {
-    popupWin.changeHeadline(`${title} ✓`);
-    popupWin.changeLine({
-      text: `✓ ${result.ok}  ✗ ${result.fail}${
-        result.stopped ? `  ⏹ ${result.stopped}` : ""
-      }`,
-      type: result.fail ? "fail" : "success",
-      progress: 100,
+/**
+ * The batch's progress window. Only a click on it stops the import: any
+ * plugin can close every progress window at once, so a window that closes
+ * without a click is simply opened again.
+ */
+function showProgress(title: string, text: string, onStop: () => void) {
+  let percent = 0;
+  let ended = false;
+  let popup: any;
+  const open = (first: boolean) => {
+    const opened = new ztoolkit.ProgressWindow(title, {
+      closeTime: -1,
+      closeOnClick: true,
+      closeOtherProgressWindows: first,
+      ongoing: true,
+    })
+      .createLine({ text, type: "default", progress: percent })
+      .show() as any;
+    popup = opened;
+    const inner = opened.win;
+    const close = inner.close;
+    let watched = true;
+    const stop = () => {
+      if (ended) return;
+      ended = true;
+      onStop();
+    };
+    inner.close = () => {
+      close.call(inner);
+      if (ended || popup !== opened) return;
+      // Without access to the window its close is the only stop signal.
+      if (!watched) return stop();
+      setTimeout(() => {
+        if (ended || popup !== opened || !addon.data.alive) return;
+        const main = Zotero.getMainWindow();
+        if (!main || main.closed) stop();
+        else open(false);
+      }, 0);
+    };
+    // The window's document exists only once it has loaded.
+    const watch = (attempts: number) => {
+      if (ended || popup !== opened) return;
+      const dialog = opened.lines?.[0]?._hbox?.ownerDocument?.defaultView;
+      // Capture runs before Zotero's own click handler closes the window.
+      if (dialog) dialog.addEventListener("mouseup", stop, true);
+      else if (attempts) setTimeout(() => watch(attempts - 1), 50);
+      else watched = false;
+    };
+    watch(100);
+    try {
+      inner.addDescription?.(getString("import-cancel-hint"));
+    } catch {
+      // description is cosmetic
+    }
+  };
+  open(true);
+  return {
+    update(line: string, value: number) {
+      text = line;
+      percent = value;
+      if (!ended) popup.changeLine({ text, progress: percent });
+    },
+    close() {
+      if (ended) return;
+      ended = true;
+      popup.close();
+    },
+  };
+}
+
+function showResult(
+  title: string,
+  result: { ok: number; fail: number; stopped: number },
+  failures: string[],
+) {
+  const { ok, fail, stopped } = result;
+  // A list of failures is worth reading: it stays until it is clicked.
+  const popup = new ztoolkit.ProgressWindow(title, {
+    closeTime: fail ? -1 : 5000,
+    ongoing: !!fail,
+  }).createLine({
+    text: stopped
+      ? getString("import-cancelled", { args: { ok, left: stopped } })
+      : getString("import-finished", { args: { ok } }),
+    type: ok && !stopped ? "success" : "default",
+  });
+  if (fail) {
+    popup.createLine({
+      text: getString("import-failed", { args: { count: fail } }),
+      type: "fail",
     });
-    popupWin.startCloseTimer(5000);
-  } else {
-    new ztoolkit.ProgressWindow(title, { closeOtherProgressWindows: true })
-      .createLine({
-        text: getString("import-cancelled", {
-          args: { ok: result.ok, left: result.stopped },
+    for (const label of failures.slice(0, MAX_FAILURES))
+      popup.createLine({ text: collapseText(label, 60), type: "default" });
+    if (fail > MAX_FAILURES)
+      popup.createLine({
+        text: getString("import-failed-more", {
+          args: { count: fail - MAX_FAILURES },
         }),
         type: "default",
-      })
-      .show();
+      });
   }
-  return result;
+  popup.show();
 }

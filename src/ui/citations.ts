@@ -101,6 +101,37 @@ interface PanelDOM {
   setSummary: (s: string) => void;
 }
 
+/** Count, header summary and button. An unknown count is never shown as 0. */
+function paintStatus(dom: PanelDOM, state: CitationsState) {
+  const shown = state.refs.length;
+  const known = shown > 0 || state.exhausted || state.total !== undefined;
+  dom.count.textContent = known
+    ? `${shown}${state.total ? ` / ${state.total}` : ""} ${getString(
+        "citations-count-suffix",
+      )}${state.retry && shown ? ` · ${getString("panel-load-failed")}` : ""}`
+    : "";
+  dom.count.title = dom.count.textContent;
+  // "+" means "there are more than this" — only true while the total is
+  // unknown AND the list has not been exhausted (a source that answered "0"
+  // must not read as "0+")
+  dom.setSummary(
+    known
+      ? `${state.total ?? shown}${
+          state.total === undefined && !state.exhausted ? "+" : ""
+        }`
+      : "",
+  );
+  dom.more.textContent = getString(
+    state.retry
+      ? "panel-retry"
+      : shown
+        ? "citations-load-more"
+        : "citations-load",
+  );
+  dom.more.disabled = state.loading;
+  dom.more.style.display = state.exhausted ? "none" : "";
+}
+
 async function loadMore(item: Zotero.Item, state: CitationsState) {
   const current = () =>
     state.doms.size > 0 &&
@@ -204,19 +235,7 @@ async function loadMore(item: Zotero.Item, state: CitationsState) {
                 : "citations-ready",
           ),
         );
-      live.more.disabled = false;
-      live.more.style.display = state.exhausted ? "none" : "";
-      live.count.textContent = `${state.refs.length}${
-        state.total ? ` / ${state.total}` : ""
-      } ${getString("citations-count-suffix")}${failed ? " ⚠" : ""}`;
-      // "+" means "there are more than this" — only true while the
-      // total is unknown AND the list has not been exhausted (a source
-      // that answered "0" must not read as "0+")
-      live.setSummary(
-        `${state.total ?? state.refs.length}${
-          state.total === undefined && !state.exhausted ? "+" : ""
-        }`,
-      );
+      paintStatus(live, state);
     }
   }
 }
@@ -235,8 +254,10 @@ export function registerCitationsSection() {
     },
     onItemChange: guard(
       "citations.onItemChange",
-      ({ body, item, setEnabled }) => {
+      ({ body, item, setEnabled, setSectionSummary }) => {
         disposePanel(body);
+        // The collapsed header would otherwise keep the last item's count.
+        setSectionSummary("");
         setEnabled(!!item?.isRegularItem?.() && !!idsOf(item));
         return true;
       },
@@ -258,7 +279,6 @@ export function registerCitationsSection() {
         toolbar.className = "references-toolbar";
         const count = doc.createElement("span");
         count.className = "references-count";
-        count.textContent = `0 ${getString("citations-count-suffix")}`;
         toolbar.append(count);
         body.append(toolbar);
 
@@ -276,7 +296,6 @@ export function registerCitationsSection() {
 
         const more = doc.createElement("button");
         more.className = "references-button references-load-more";
-        more.textContent = getString("citations-load-more");
         body.append(more);
 
         const dom: PanelDOM = {
@@ -316,8 +335,6 @@ export function registerCitationsSection() {
           clearTimeout(autoFetchTimer);
           subscribedState.doms.delete(dom);
         });
-        more.disabled = state.loading;
-        more.hidden = state.exhausted;
         if (!state.refs.length)
           setListMessage(
             list,
@@ -329,6 +346,7 @@ export function registerCitationsSection() {
                   : "citations-ready",
             ),
           );
+        paintStatus(dom, state);
         if (state.refs.length) {
           // re-render existing page(s)
           const ctx: RowContext = {
@@ -340,15 +358,6 @@ export function registerCitationsSection() {
           for (let i = 0; i < state.refs.length; i++) {
             renderRefRow(ctx, state.refs, i);
           }
-          count.textContent = `${state.refs.length}${
-            state.total ? ` / ${state.total}` : ""
-          } ${getString("citations-count-suffix")}`;
-          setSectionSummary(
-            `${state.total ?? state.refs.length}${
-              state.total === undefined && !state.exhausted ? "+" : ""
-            }`,
-          );
-          more.style.display = state.exhausted ? "none" : "";
           return;
         }
         if (getPref("loadingCitations")) {

@@ -978,7 +978,7 @@ function importFixture() {
     }),
   );
   const { addReference } = env.rows("\nexport { addReference };\n");
-  const action = { style: {}, setAttribute() {}, classList: { toggle() {} } };
+  const action = { dataset: {}, setAttribute() {} };
   const row = { isConnected: true, style: { setProperty() {} } };
   const ref = makeRef();
   return {

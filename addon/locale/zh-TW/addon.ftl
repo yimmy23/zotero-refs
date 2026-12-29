@@ -35,6 +35,7 @@ row-api-only-tip = 僅線上來源——未能與 PDF 中印出的項目對齊
 
 citations-count-suffix = 篇引證文獻
 citations-load-more = 載入更多
+citations-load = 載入引證文獻
 
 related-count-suffix = 篇相關文獻
 related-refresh = 更新推薦
@@ -72,6 +73,9 @@ graph-legend-edge-tip = 實心節點：已在文獻庫。箭頭：引用文獻 �
 import-confirm = 將 { $count } 條參考文獻匯入文獻庫並與本項目關聯？附件按 Zotero 設定自動下載。匯入過程中點選進度視窗可隨時停止。
 import-cancel-hint = 點選此處停止
 import-cancelled = 已停止——已匯入 { $ok } 條，其餘 { $left } 條未處理
+import-finished = 已匯入並關聯 { $ok } 條
+import-failed = { $count } 條未能匯入：
+import-failed-more = ……另有 { $count } 條
 
 row-tip = 按一下：複製 · 長按：編輯 · Ctrl/⌘+按一下：在文獻庫中定位或線上開啟 · 停留：詳情
 row-tip-readonly = 按一下：複製 · Ctrl/⌘+按一下：在文獻庫中定位或線上開啟 · 停留：詳情
@@ -152,7 +156,10 @@ panel-no-matches = 沒有符合的文獻，請嘗試減少關鍵詞。
 panel-loading = 正在載入文獻…
 panel-ready = 點選重新整理，載入本文的參考文獻。
 panel-empty = 尚未找到參考文獻。請開啟 PDF，或檢查項目的 DOI、PMID、arXiv 標識後重新整理。
+panel-not-found = 線上來源沒有收錄本文的參考文獻。請核對識別碼，或開啟 PDF 後重新整理。
+panel-not-found-pdf = PDF 和線上來源裡都沒有找到參考文獻列表。
 panel-load-failed = 暫時無法載入結果，請重試。
+panel-retry = 重試
 panel-refresh = 重新整理
 panel-check-boundaries = 部分結果，請核對文獻分段
 panel-review-failed = 複核未完成，保留本地識別結果。
@@ -164,7 +171,7 @@ panel-export-text = 複製清單 · 純文字
 panel-export-markdown = 複製清單 · Markdown
 panel-export-csv = 複製清單 · CSV
 citations-empty = 該資料來源暫未返回被引文獻。
-citations-ready = 點選「載入更多」取得引用本文的文獻。
+citations-ready = 點選下方按鈕，取得引用本文的文獻。
 panel-partial = 部分結果
 panel-pdf-pending = 已有結果 · PDF 仍在載入
 related-empty = 暫無相關文獻，點選重新整理取得推薦。

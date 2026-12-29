@@ -13,11 +13,11 @@ import { registerRelatedSection, invalidateRelated } from "./ui/related";
 import {
   registerGraphSection,
   invalidateGraph,
-  removeGraphMenus,
+  removeMenus,
 } from "./ui/graphSection";
 import { destroyAllGraphViews } from "./graph/view";
 import { registerStyles, unregisterStyles } from "./ui/styles";
-import { closePopup } from "./ui/rows";
+import { closePopup, refreshRowStates } from "./ui/rows";
 import { clearPopupTranslations } from "./core/popupTranslation";
 import {
   registerItemMenus,
@@ -132,7 +132,7 @@ async function onShutdown(): Promise<void> {
   clearPopupTranslations();
   destroyAllGraphViews();
   unregisterItemPaneSections();
-  removeGraphMenus();
+  removeMenus();
   unregisterItemMenus();
   detachAllReaders();
   libraryIndex.unregister();
@@ -167,6 +167,9 @@ async function onNotify(
   if (type === "tab" && event === "close") {
     sweepReaders();
   }
+  // Items can enter, leave or become related from anywhere in Zotero.
+  if (type === "item" && /^(?:add|modify|trash|delete)$/.test(event))
+    refreshRowStates();
   if (type === "item" && (event === "delete" || event === "trash")) {
     // Preserve live subscriptions in other tabs. Deleted items need not be
     // retrievable via Items.get() when their notification arrives.

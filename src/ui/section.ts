@@ -27,7 +27,13 @@ import {
 } from "./rows";
 import { guard, guardAsync } from "../utils/guard";
 import type { RowContext } from "./rows";
-import { actionButton, createSearch, setListMessage } from "./controls";
+import {
+  actionButton,
+  createSearch,
+  iconButton,
+  openMenu,
+  setListMessage,
+} from "./controls";
 
 /**
  * The "References" item pane section (library + reader), the heart of the
@@ -54,6 +60,21 @@ import { actionButton, createSearch, setListMessage } from "./controls";
  * fetch for item A must never paint into item B's panel.
  */
 
+type EmptyMessage =
+  | "panel-empty"
+  | "panel-load-failed"
+  | "panel-no-source"
+  | "panel-not-found"
+  | "panel-not-found-pdf";
+
+/** Stands in for the progress window while a list loads by itself. */
+const SILENT = {
+  changeLine() {},
+  changeHeadline() {},
+  startCloseTimer() {},
+  close() {},
+};
+
 interface PanelState {
   stateKey: string;
   item: Zotero.Item;
@@ -63,6 +84,8 @@ interface PanelState {
   loading: boolean;
   importing: boolean;
   loadedOnce: boolean;
+  /** why the last attempt left the list empty */
+  emptyMessage?: EmptyMessage;
   needsPDFRefresh: boolean;
   pdfRepairAttempted: boolean;
   /** Never save a provisional/partial list as a complete fused snapshot. */
@@ -100,6 +123,7 @@ function scheduleAutoFetch(body: HTMLElement, state: PanelState) {
         void refresh(body, state.item, state, summary, {
           useCache: true,
           fromCurrentPage: false,
+          quiet: true,
         });
     }),
     350,
@@ -286,6 +310,8 @@ async function fetchReferences(
   options: {
     useCache: boolean;
     fromCurrentPage: boolean;
+    /** Nobody asked for this load: report in the panel only. */
+    quiet?: boolean;
     shouldCancel?: () => boolean;
     onAvailable?: (refs: RefItem[], source: string) => void;
   },
@@ -309,39 +335,40 @@ async function fetchReferences(
     const fused = await refStorage.get(item, "FUSED", state.stateKey);
     if (!current() || !unedited()) return [];
     if (fused?.length) {
-      new ztoolkit.ProgressWindow(getString("progress-refs-local"), {
-        closeOtherProgressWindows: true,
-      })
-        .createLine({
-          text: `${fused.length} ${getString("panel-count-suffix")} (${getString("panel-cached")})`,
-          type: "success",
+      if (!options.quiet)
+        new ztoolkit.ProgressWindow(getString("progress-refs-local"), {
+          closeOtherProgressWindows: true,
         })
-        .show();
+          .createLine({
+            text: `${fused.length} ${getString("panel-count-suffix")} (${getString("panel-cached")})`,
+            type: "success",
+          })
+          .show();
       state.sourceUsed = getString("panel-cached");
       state.partial = false;
       return fused;
     }
   }
   const reader = findReaderForItem(item);
-  const popupWin = new ztoolkit.ProgressWindow(
-    getString("progress-refs-pending"),
-    {
-      closeTime: -1,
-      closeOtherProgressWindows: true,
-    },
-  );
-  popupWin.createLine({
-    text: `PDF: ${reader ? getString("panel-parsing") : "—"}`,
-    type: "default",
-    progress: reader ? 1 : 100,
-  });
-  popupWin.createLine({
-    text: `API: ${getString("panel-requesting")}`,
-    type: "default",
-  });
-  popupWin.show();
+  const popupWin = options.quiet
+    ? SILENT
+    : new ztoolkit.ProgressWindow(getString("progress-refs-pending"), {
+        closeTime: -1,
+        closeOtherProgressWindows: true,
+      })
+        .createLine({
+          text: `PDF: ${reader ? getString("panel-parsing") : "—"}`,
+          type: "default",
+          progress: reader ? 1 : 100,
+        })
+        .createLine({
+          text: `API: ${getString("panel-requesting")}`,
+          type: "default",
+        })
+        .show();
 
   let pdfIncomplete = false;
+  let onlineDown = false;
   let reviewFailed = false;
   let inferred = false;
   const pdfPromise = (async (): Promise<RefItem[]> => {
@@ -455,6 +482,7 @@ async function fetchReferences(
       (!result.refs.length &&
         (result.status === "unavailable" || result.status === "rate_limited"))
     ) {
+      onlineDown = !!result;
       popupWin.changeLine({
         idx: 1,
         text: `API: ${getString("panel-api-fail")}`,
@@ -518,14 +546,13 @@ async function fetchReferences(
   }
   if (!pdfRefs.length && !api?.refs.length) {
     popupWin.changeHeadline(getString("progress-refs-fail"));
-    if (!reader) {
-      popupWin.changeLine({
-        idx: 0,
-        text: getString("panel-no-source"),
-        type: "fail",
-        progress: 100,
-      });
-    }
+    state.emptyMessage = onlineDown
+      ? "panel-load-failed"
+      : reader
+        ? "panel-not-found-pdf"
+        : Object.values(hostIdentifiers(item)).some(Boolean)
+          ? "panel-not-found"
+          : "panel-no-source";
     popupWin.startCloseTimer(3000);
     return [];
   }
@@ -704,7 +731,7 @@ function showHelp(body: HTMLElement, manual = false) {
     stopWatchingHelp(body);
     setPref("rowHelpSeen", true);
     box.remove();
-    body.querySelector<HTMLElement>(".references-menu summary")?.focus();
+    body.querySelector<HTMLElement>(".references-more")?.focus();
   });
   const title = doc.createElement("strong");
   title.textContent = getString("panel-help");
@@ -752,6 +779,10 @@ function renderList(
   if (!list || !count) return;
   const win = body.ownerDocument?.defaultView;
   if (win) closePopup(win);
+  const importButton =
+    body.querySelector<HTMLButtonElement>(".references-import");
+  if (importButton)
+    importButton.disabled = state.importing || !state.refs.length;
   const scrollTop = scrollPositions.get(body) ?? list.scrollTop;
   list.textContent = "";
   count.textContent = `${state.refs.length} ${getString("panel-count-suffix")}${
@@ -807,7 +838,7 @@ async function refresh(
   item: Zotero.Item,
   state: PanelState,
   setSectionSummary: (s: string) => void,
-  options: { useCache: boolean; fromCurrentPage: boolean },
+  options: { useCache: boolean; fromCurrentPage: boolean; quiet?: boolean },
 ) {
   if (state.loading) return;
   state.loading = true;
@@ -872,11 +903,13 @@ async function refresh(
     if (cancelled || itemStateKey(item) !== state.stateKey || !addon.data.alive)
       return;
     ztoolkit.log("[section] refresh failed", e);
-    new ztoolkit.ProgressWindow(getString("progress-refs-fail"), {
-      closeOtherProgressWindows: true,
-    })
-      .createLine({ text: String(e), type: "fail" })
-      .show();
+    state.emptyMessage = "panel-load-failed";
+    if (!options.quiet)
+      new ztoolkit.ProgressWindow(getString("progress-refs-fail"), {
+        closeOtherProgressWindows: true,
+      })
+        .createLine({ text: getString("panel-load-failed"), type: "fail" })
+        .show();
   } finally {
     state.loading = false;
     state.cancelFetch = undefined;
@@ -905,7 +938,7 @@ async function refresh(
       if (button) button.disabled = false;
       const list = live.querySelector<HTMLElement>(".references-list");
       if (list && !state.refs.length)
-        setListMessage(list, getString("panel-empty"));
+        setListMessage(list, getString(state.emptyMessage ?? "panel-empty"));
     }
     // A user can return before the cancelled transport settles. Retry outside
     // Zotero's awaited render hook once its old refresh has released the state.
@@ -928,7 +961,6 @@ function buildToolbar(
 
   const count = doc.createElement("span");
   count.className = "references-count";
-  count.textContent = `0 ${getString("panel-count-suffix")}`;
   count.title = getString("panel-copy-all-tip");
   count.addEventListener("dblclick", () => copyAll(state));
   toolbar.append(count);
@@ -985,6 +1017,8 @@ function buildToolbar(
     getString("panel-import-all"),
     getString("panel-import-all-tip"),
   );
+  importButton.classList.add("references-import");
+  importButton.disabled = state.importing || !state.refs.length;
   importButton.addEventListener("click", async () => {
     if (!state.refs.length || state.importing) return;
     const keyword =
@@ -1009,61 +1043,53 @@ function buildToolbar(
     } finally {
       state.importing = false;
       importButton.disabled = false;
+      // The panel may have been rebuilt, or show another item, by now.
+      for (const live of state.renders.keys()) {
+        const button =
+          live.querySelector<HTMLButtonElement>(".references-import");
+        if (button && isCurrent(live, state))
+          button.disabled = !state.refs.length;
+      }
     }
     renderList(body, item, state, setSectionSummary);
   });
 
-  const menu = doc.createElement("details");
-  menu.className = "references-menu";
-  const summary = doc.createElement("summary");
-  summary.className = "references-button references-labeled-button";
-  const copyIcon = doc.createElement("span");
-  copyIcon.className = "references-icon-button references-icon-copy";
-  copyIcon.setAttribute("aria-hidden", "true");
-  summary.append(copyIcon, getString("panel-actions"));
-  const commands = doc.createElement("div");
-  commands.className = "references-menu-content";
-  const command = (label: string, run: () => void) => {
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.className = "references-menu-command";
-    button.textContent = label;
-    button.addEventListener("click", () => {
-      menu.open = false;
-      summary.focus();
-      run();
-    });
-    commands.append(button);
-  };
-  command(getString("panel-fetch-fresh"), () => {
-    void refresh(body, item, state, setSectionSummary, {
-      useCache: false,
-      fromCurrentPage: false,
-    });
+  const more = iconButton(
+    doc,
+    "references-icon-more",
+    getString("panel-actions"),
+  );
+  more.classList.add("references-more");
+  more.setAttribute("aria-haspopup", "menu");
+  more.addEventListener("click", () => {
+    const run = (action: () => void) =>
+      guard("references.menu", () => {
+        if (isCurrent(body, state)) action();
+      });
+    const fetchFresh = (fromCurrentPage: boolean) =>
+      run(() => {
+        void refresh(body, item, state, setSectionSummary, {
+          useCache: false,
+          fromCurrentPage,
+        });
+      });
+    openMenu(more, [
+      { label: getString("panel-fetch-fresh"), run: fetchFresh(false) },
+      { label: getString("panel-from-page"), run: fetchFresh(true) },
+      null,
+      ...(["text", "markdown", "csv"] as const).map((format) => ({
+        label: getString(`panel-export-${format}`),
+        run: run(() => exportRefs(state, format)),
+        disabled: !state.refs.length,
+      })),
+      null,
+      {
+        label: getString("panel-help"),
+        run: run(() => showHelp(body, true)),
+      },
+    ]);
   });
-  command(getString("panel-from-page"), () => {
-    void refresh(body, item, state, setSectionSummary, {
-      useCache: false,
-      fromCurrentPage: true,
-    });
-  });
-  for (const format of ["text", "markdown", "csv"] as const) {
-    command(getString(`panel-export-${format}`), () =>
-      exportRefs(state, format),
-    );
-  }
-  command(getString("panel-help"), () => showHelp(body, true));
-  menu.append(summary, commands);
-  menu.addEventListener("keydown", (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      menu.open = false;
-      summary.focus();
-    }
-  });
-  menu.addEventListener("focusout", (event: FocusEvent) => {
-    if (!menu.contains(event.relatedTarget as Node | null)) menu.open = false;
-  });
-  actions.append(menu);
+  actions.append(more);
   toolbar.append(actions);
   body.append(toolbar);
   const input = createSearch(body, getString("panel-search-placeholder"));
@@ -1087,12 +1113,15 @@ export function registerReferencesSection() {
     },
     onItemChange: guard(
       "references.onItemChange",
-      ({ body, item, setEnabled }) => {
+      ({ body, item, setEnabled, setSectionSummary }) => {
         if (
           !item?.isRegularItem?.() ||
           panels.get(body)?.stateKey !== itemStateKey(item)
-        )
+        ) {
           disposePanel(body);
+          // The collapsed header would otherwise keep the last item's count.
+          setSectionSummary("");
+        }
         setEnabled(!!item?.isRegularItem?.());
         return true;
       },
@@ -1134,7 +1163,7 @@ export function registerReferencesSection() {
             state.loading
               ? "panel-loading"
               : state.loadedOnce
-                ? "panel-empty"
+                ? (state.emptyMessage ?? "panel-empty")
                 : "panel-ready",
           ),
         );
