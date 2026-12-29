@@ -1,0 +1,123 @@
+pref-title = Налаштування Refs
+
+pref-group-refresh = Список літератури
+pref-autoRefresh =
+    .label = Отримувати посилання автоматично під час перегляду документа
+pref-notAutoRefreshItemTypes = Виключені типи документів
+pref-preLoadingPageNum = Скільки останніх сторінок PDF завантажувати заздалегідь
+pref-savePDFReferences =
+    .label = Кешувати посилання, розібрані з PDF
+pref-saveAPIReferences =
+    .label = Кешувати посилання, отримані з веб-API
+pref-notInLibraryOpacity = Непрозорість статей, яких немає в бібліотеці
+
+pref-group-popup = Спливні картки
+pref-showPopup =
+    .label = Показувати картку при наведенні на посилання
+pref-popupDelay = Затримка показу (мс)
+pref-graphPopupDelay = Затримка показу для вузлів графа (мс)
+pref-popupRemoveDelay = Затримка приховування (мс)
+pref-ctrlClickTranslate =
+    .label = Ctrl / Cmd + клацання на назві/анотації — переклад (потрібен плагін Translate for Zotero)
+
+pref-group-reader = Посилання в переглядачі PDF
+pref-clickLink =
+    .label = Alt / Option + клацання на цитаті чи внутрішньому посиланні відкриває його в розділеному вікні
+pref-clickLinkCmd = Напрямок розділення
+pref-split-horizontally =
+    .label = Горизонтально
+pref-split-vertically =
+    .label = Вертикально
+
+pref-group-sections = Пошук літератури
+pref-loadingRelated =
+    .label = Завантажувати рекомендації пов'язаних статей
+pref-loadingCitations =
+    .label = Автоматично завантажувати список «Цитується в»
+pref-citationsPageSize = Цитувань на сторінці
+pref-graphEnable =
+    .label = Увімкнути розділ графа цитувань
+pref-graphMaxNodes = Найбільша кількість вузлів графа
+
+pref-group-network = Мережа
+pref-email = Контактна електронна адреса
+pref-s2ApiKey = Ключ API Semantic Scholar (необов'язково)
+pref-cacheTTLHours = Термін зберігання мережевого кешу (години)
+
+pref-group-cnki = CNKI 知网研学 (лише для списків літератури CNKI)
+pref-cnki-username = Ім'я користувача
+pref-cnki-password = Пароль
+
+pref-help = { $name } Build { $version } { $time }
+
+pref-intro = Налаштуйте пошук, попередній перегляд і збирання статей.
+pref-navigation =
+    .aria-label = Розділи налаштувань
+pref-nav-list = Список літератури
+pref-nav-review = Перевірка зі ШІ
+pref-nav-popup = Спливні картки
+pref-nav-reader = Читання PDF
+pref-nav-discovery = Пошук літератури
+pref-nav-cache = Кеш
+pref-nav-accounts = Облікові записи
+pref-list-intro = Налаштуйте автоматичне завантаження та вигляд списку літератури.
+pref-types-hint = Використовуйте назви типів Zotero, наприклад book, letter, note, thesis.
+pref-opacity-hint = Що менше значення, то блідіші статті, яких немає в бібліотеці; 1 — повна яскравість.
+pref-popup-intro = Попередній перегляд метаданих із рядка списку або вузла графа. Час указано в мілісекундах.
+pref-reader-intro = Звичайне клацання переходить у межах PDF. Клацніть, утримуючи Alt / Option, щоб зберегти місце читання й відкрити ціль у розділеному вікні. Перегляд цитат при наведенні залишається за Zotero.
+pref-discovery-intro = Виберіть, які розділи пошуку завантажувати й скільки результатів показувати.
+pref-group-cache = Локальний кеш
+pref-cache-intro = Повторно використовує збережені результати, щоб пришвидшити завантаження й зменшити кількість запитів.
+pref-cache-hint = Діє для мережевих відповідей цього сеансу; 0 вимикає кеш. Збереженими списками літератури керують окремо.
+pref-network-intro = Налаштуйте контактні дані та необов'язкові облікові дані для джерел метаданих.
+pref-email-hint = Надсилається до Crossref та Unpaywall під час запиту до них.
+pref-key-hint = Необов'язково. З ключем Semantic Scholar межа запитів вища.
+pref-cnki-hint = Використовується лише для списків літератури CNKI. Пароль зберігається у сховищі паролів Zotero, а не у файлі налаштувань. Зміна будь-якого поля завершує збережений сеанс.
+pref-autosave = Зміни зберігаються автоматично.
+
+pref-openAlexApiKey = Ключ API OpenAlex (необов'язково)
+pref-openalex-hint = Базове використання можливе без ключа. Із ключем доступна більша квота для графів і масових запитів.
+
+pref-review-title = Перевірка меж посилань PDF за допомогою ШІ
+pref-review-intro = Якщо одне посилання розбито на два або два злито в одне, мережева модель допоможе визначити, де починається кожне. Типово Refs розділяє посилання локально.
+pref-review-provider = Служба перевірки
+pref-review-off = Вимк. · лише локальний розбір
+pref-review-codex = Codex CLI
+pref-review-claude = Claude Code CLI
+pref-review-openai = OpenAI API
+pref-review-anthropic = Anthropic API
+pref-review-compatible = API, сумісний з OpenAI
+pref-review-guide = Як користуватися перевіркою зі ШІ
+pref-review-setup-off = Якщо записи правильні, залиште перевірку вимкненою. Щоб спробувати, виберіть CLI, у якому ви вже ввійшли, або вкажіть власний ключ API.
+pref-review-setup-codex = Виконайте codex login у терміналі. Спершу залиште модель і шлях порожніми. Ключ API тут не потрібен.
+pref-review-setup-claude = Виконайте claude auth login у терміналі. Спершу залиште модель і шлях порожніми. Ключ API тут не потрібен.
+pref-review-setup-openai = Введіть ідентифікатор моделі OpenAI та ключ API. Виберіть модель із підтримкою Responses API і структурованого виводу.
+pref-review-setup-anthropic = Введіть ідентифікатор моделі Anthropic та ключ API. Виберіть модель із підтримкою Messages API і структурованого виводу.
+pref-review-setup-compatible = Введіть ідентифікатор моделі та повну адресу API, щоб стало доступним поле ключа. Служба має підтримувати Chat Completions із JSON Schema.
+pref-review-trigger = Вибравши службу, відкрийте PDF. У розділі «Список літератури» утримуйте «Оновити» одну секунду або виберіть «Інші дії → Завантажити знову · без кешу».
+pref-review-outcome = «Перевірка меж посилань…» з'являється, лише коли Refs просить допомогти з неясними межами. Порівняйте результат із PDF.
+pref-review-model = Ідентифікатор моделі
+pref-review-model-cli = Необов'язково. Залиште порожнім, щоб використовувати типову модель CLI.
+pref-review-model-api = Обов'язково. Використовуйте ідентифікатор, указаний постачальником, і перевіряйте його в разі зміни служби.
+pref-review-path = Виконуваний файл CLI
+pref-review-path-hint = Залиште порожнім для автоматичного пошуку. Якщо файл не знайдено, введіть повний шлях до нього.
+pref-review-endpoint = Адреса API
+pref-review-endpoint-hint = Приклад: https://api.example.com/v1/chat/completions
+pref-review-endpoint-error = Введіть повну HTTPS-адресу, що закінчується на /chat/completions. Приберіть облікові дані, параметри запиту та скісну риску в кінці.
+pref-review-key = Ключ API
+pref-review-key-hint = Зберігається в менеджері паролів Zotero окремо для кожної служби чи адреси. Щоб видалити ключ, очистьте поле й натисніть Tab.
+pref-review-key-error = Zotero не вдалося зберегти цю зміну. Перевірте ключ і спробуйте ще раз.
+pref-review-hint = Для перевірки надсилаються лише закодовані позиції, форми слів і розділові знаки. PDF і текст посилань залишаються на вашому пристрої. Кожне оновлення може виконати до двох запитів, які витрачають квоту або оплачуються. Якщо перевірка не вдалася, Refs зберігає локальні результати.
+pref-review-help = Розв'язання проблем і поширені запитання
+pref-review-start-question = Чому не з'являється повідомлення про перевірку?
+pref-review-start-answer = Автоматичні оновлення, звичайні клацання та Ctrl / Cmd + клацання не використовують перевірку зі ШІ. Навіть без кешу спискам із чіткою нумерацією вона може не знадобитися.
+pref-review-cli-question = Як знайти виконуваний файл?
+pref-review-cli-answer = У macOS або Linux виконайте command -v codex або command -v claude. У Windows скористайтеся where.exe codex або where.exe claude, потім виберіть відповідний файл .exe.
+pref-review-api-question = Що робити, якщо перевірка не завершується?
+pref-review-api-answer = Перевірте вхід у CLI. Для API перевірте ідентифікатор моделі, ключ, квоту та підтримку JSON Schema. Сумісним службам потрібен повний шлях, разом із частиною після /v1.
+pref-review-stop-question = Як вимкнути перевірку або видалити ключ?
+pref-review-stop-answer = Якщо вибрати «Вимк.», збережений ключ залишається. Щоб видалити його, виберіть службу й адресу, очистьте поле ключа й натисніть Tab, потім виберіть «Вимк.».
+
+pref-test-model = Перевірити з'єднання
+pref-test-key = Перевірити ключ
+pref-test-cost = Для перевірки використовується вигаданий приклад; вона може коштувати невелику суму. Вміст бібліотеки не надсилається.
