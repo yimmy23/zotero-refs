@@ -725,7 +725,7 @@ for (const [name, raw, expected] of [
   });
 }
 
-test("title-only unnumbered rows use the same display cleanup as cached titles", () => {
+test("rows without a printed citation show the author with the cleaned title", () => {
   const env = environment(),
     doc = document(),
     list = append(doc.root, "div", "references-list"),
@@ -743,7 +743,7 @@ test("title-only unnumbered rows use the same display cleanup as cached titles",
     list
       .querySelectorAll(".references-row-label")
       .map((label) => label.textContent),
-    ["Alpha & Beta", "Alpha & Beta"],
+    ["Author, Alpha & Beta", "Author, Alpha & Beta"],
   );
 });
 
@@ -962,6 +962,36 @@ test("editing replaces old identity and relation state while retaining printed p
   assert.ok(env.copied.at(-1).includes("10.1234/new"));
   assert.ok(!env.copied.at(-1).includes("10.1234/old"));
   assert.equal(env.errors.length, 0);
+});
+
+test("leaving an untouched editor keeps structured metadata without a printed citation", async () => {
+  const env = environment(),
+    doc = document(),
+    list = append(doc.root, "div", "references-list"),
+    rows = rowsModule(env);
+  const original = ref("Structured record", {
+      text: undefined,
+      authors: ["Ada Smith", "Bo Li"],
+      year: "2021",
+      primaryVenue: "Neutral Journal",
+      identifiers: { DOI: "10.1234/kept", s2: "abc" },
+    }),
+    refs = [original];
+  let edits = 0;
+  rows.renderRefRow(
+    { hostItem: host(), list, editable: true, onEdited: () => edits++ },
+    refs,
+    0,
+  );
+  const label = list.querySelector(".references-row-label");
+  assert.equal(
+    label.textContent,
+    "[1] Ada Smith et al., 2021, Structured record, Neutral Journal",
+  );
+  await label.emit("keydown", { key: "F2" });
+  await list.querySelector("textarea").emit("blur");
+  assert.equal(refs[0], original);
+  assert.equal(edits, 0);
 });
 
 test("Escape cancels editing without changing reference data", async () => {

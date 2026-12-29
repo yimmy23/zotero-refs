@@ -155,9 +155,13 @@ export async function createItemFromInfo(
       return false;
     }
   };
-  if (info.primaryVenue && validField("publicationTitle")) {
-    item.setField("publicationTitle", info.primaryVenue);
-  }
+  // Chapters and conference papers keep the venue in their own field
+  // (bookTitle, proceedingsTitle), which Zotero maps from this base field.
+  const venueField =
+    Zotero.ItemFields.getFieldIDFromTypeAndBase(typeID, "publicationTitle") ||
+    (validField("publicationTitle") && "publicationTitle");
+  if (info.primaryVenue && venueField)
+    item.setField(venueField as any, info.primaryVenue);
   if (info.abstract) item.setField("abstractNote", info.abstract);
   if (isHttpUrl(info.url)) item.setField("url", info.url);
   const extraLines: string[] = [];

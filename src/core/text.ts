@@ -102,6 +102,8 @@ export function extractIdentifiers(text: string): Identifiers {
   return identifiers;
 }
 
+const DOI_PREFIX = /^(?:doi:\s*)?(?:https?:\/\/(?:dx\.)?doi\.org\/)?/i;
+
 /**
  * Identifiers of a library item as the sources need them: DOI from the
  * field or Extra, PMID / arXiv from Extra or URL. Shared by every section
@@ -113,9 +115,16 @@ export function hostIdentifiers(item: Zotero.Item): Identifiers {
   const extra = (item.getField("extra") as string) || "";
   const url = (item.getField("url") as string) || "";
   let doi = ((item.getField("DOI") as string) || "").trim();
+  // The field may hold a resolver link or a "doi:" prefix. Not every
+  // provider accepts those, and they never match the DOI a provider returns.
+  doi = doi.replace(DOI_PREFIX, "");
   // Extra can also contain prose about other papers (e.g. "Correction of
   // DOI: ..."). Only a field at the beginning of a line identifies this one.
-  if (!doi) doi = extra.match(/^[ \t]*DOI:[ \t]*(10\.\S+)/im)?.[1] || "";
+  if (!doi)
+    doi =
+      extra.match(
+        /^[ \t]*DOI:[ \t]*(?:https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\S+)/im,
+      )?.[1] || "";
   if (doi) ids.DOI = doi;
   const arxiv =
     url.match(
@@ -697,6 +706,27 @@ export function parseCNKIURL(cnkiURL?: string) {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The citation to show, copy or export. Several sources return structured
+ * records without a printed citation; build one so that the authors and year
+ * are not lost behind a bare title. `ref.text` itself is never filled in: it
+ * means "as printed" to the matching and caching code.
+ */
+export function citationOf(ref: RefItem): string {
+  if (ref.text) return ref.text;
+  if (!ref.title) return "";
+  const first = ref.authors?.[0];
+  const more = (ref.authors?.length ?? 0) > 1 || ref.authorsTruncated;
+  return [
+    first && (more && !/\bet al\.?$/i.test(first) ? `${first} et al.` : first),
+    ref.year,
+    ref.title,
+    ref.primaryVenue,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** shorten long strings for progress windows */

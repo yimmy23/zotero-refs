@@ -394,11 +394,12 @@ test("Only not-found failures receive negative caching, and refresh can bypass t
 });
 
 test("Long numeric and date Retry-After return promptly without early retries, including refresh", async () => {
+  // The date header drops milliseconds, so measure from before it is built.
+  const before = Date.now();
   for (const header of [
     "86400",
     new Date(Date.now() + 86400000).toUTCString(),
   ]) {
-    const before = Date.now();
     const f = await fixture(() => failure(429, header));
     const result = await f.http.getJSONResult("https://example.test/limited", {
       totalTimeout: 100,
@@ -558,10 +559,12 @@ test("A late follower can continue after an active XHR exhausts the old owner's 
   const f = await fixture(({ options }, call) => {
     if (call > 1) return ok({ recovered: true });
     // Emulate Zotero honoring the timeout fixed when this XHR was started.
+    // Reject clearly after the owner's own timer: timers can fire a millisecond
+    // early and re-arm, and the retry would then answer the owner as well.
     return new Promise((_resolve, reject) =>
       setTimeout(
         () => reject(new Error("transport timeout")),
-        options.timeout + 1,
+        options.timeout + 30,
       ),
     );
   });

@@ -426,7 +426,14 @@ test("metadata imports never save initials or et al as surnames or fabricated cr
       addToCollection() {}
       async saveTx() {}
     },
-    ItemFields: { getID: (value) => value, isValidForType: () => true },
+    ItemFields: {
+      getID: (value) => value,
+      isValidForType: () => true,
+      getFieldIDFromTypeAndBase: (type, base) =>
+        type === "bookSection" && base === "publicationTitle"
+          ? "bookTitle"
+          : false,
+    },
   });
   await createItemFromInfo(
     ref({

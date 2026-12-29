@@ -76,11 +76,11 @@ function fixture(options = {}) {
   let nextID = 10;
   let failSave = options.failSave;
   class Item {
-    constructor() {
+    constructor(type) {
       this.id = nextID++;
       this.key = `KEY${this.id}`;
       this.libraryID = 1;
-      this.itemTypeID = 1;
+      this.itemTypeID = type;
       this.fields = {};
       this.creators = [];
       this.collections = [];
@@ -196,7 +196,14 @@ function fixture(options = {}) {
         },
         get: (id) => items.get(id),
       },
-      ItemFields: { getID: (value) => value, isValidForType: () => true },
+      ItemFields: {
+        getID: (value) => value,
+        isValidForType: () => true,
+        getFieldIDFromTypeAndBase: (type, base) =>
+          type === "bookSection" && base === "publicationTitle"
+            ? "bookTitle"
+            : false,
+      },
       Promise: { delay: async () => {} },
       HTTP: {
         request: async (_method, url) => {
@@ -479,6 +486,32 @@ test("identifier-only lookups use the same fields and versions as the importer",
       item,
     );
   }
+});
+
+test("metadata-only imports keep the venue in the field of the item type", async () => {
+  const f = fixture();
+  const create = (type) =>
+    f.createItemFromInfo(ref({ type, primaryVenue: "Neutral venue" }), []);
+  const chapter = await create("bookSection");
+  assert.equal(chapter.fields.bookTitle, "Neutral venue");
+  assert.equal(chapter.fields.publicationTitle, undefined);
+  const article = await create("journalArticle");
+  assert.equal(article.fields.publicationTitle, "Neutral venue");
+});
+
+test("a DOI saved as a link or with a prefix is sent as a plain DOI", () => {
+  const f = fixture();
+  for (const fields of [
+    { DOI: "https://doi.org/10.5555/abc" },
+    { DOI: "http://dx.doi.org/10.5555/abc" },
+    { DOI: "doi: 10.5555/abc" },
+    { DOI: " 10.5555/abc " },
+    { extra: "DOI: https://doi.org/10.5555/abc" },
+  ])
+    assert.deepEqual(
+      { ...f.hostIdentifiers(f.create(fields)) },
+      { DOI: "10.5555/abc" },
+    );
 });
 
 for (const existing of [true, false]) {

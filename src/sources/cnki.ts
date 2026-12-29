@@ -583,7 +583,9 @@ async function fetchFileInfo(
           identifiers: { CNKI: cnkiURL },
           text,
           title: matched.title,
-          authors: [],
+          authors: parsed.authors,
+          year: parsed.year,
+          primaryVenue: parsed.primaryVenue,
           type: TYPE_MAP[matched.type] || "journalArticle",
           url: cnkiURL,
           source: "cnki",
@@ -612,7 +614,20 @@ async function fetchFileInfo(
         identifiers: { CNKI: cnkiURL },
         authors: (ref.author || "").split(";").filter((s: string) => s.length),
         type: TYPE_MAP[ref.type] || "journalArticle",
-        text: `${ref.author}. ${title}[${ref.type?.[0] || ""}]. ${ref.source}, ${ref.year}, ${ref.volumn}:${ref.pageNumber}.`,
+        // Any of these fields can be missing; never print "undefined".
+        text: `${[
+          ref.author,
+          `${title}${ref.type ? `[${ref.type[0]}]` : ""}`,
+          [
+            ref.source,
+            ref.year,
+            [ref.volumn, ref.pageNumber].filter(Boolean).join(":"),
+          ]
+            .filter(Boolean)
+            .join(", "),
+        ]
+          .filter(Boolean)
+          .join(". ")}.`,
         title: ref.title,
         year: ref.year,
         url: cnkiURL,
