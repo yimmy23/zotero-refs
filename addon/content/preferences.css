@@ -121,6 +121,16 @@
   width: 42%;
   margin: 0;
 }
+/* Grow with the selected text, which is longer in some languages, and keep
+   it clear of the arrow. */
+#refs-preferences .refs-pref-row select {
+  flex: none;
+  width: auto;
+  min-width: 42%;
+  max-width: 62%;
+  padding-inline-end: 24px;
+  text-overflow: ellipsis;
+}
 #refs-preferences .refs-pref-row input[type="number"] {
   flex: 0 0 100px;
   width: 100px;
@@ -210,6 +220,9 @@
   }
   #refs-preferences .refs-pref-row :is(input:not([type="number"]), select) {
     width: 100%;
+  }
+  #refs-preferences .refs-pref-row select {
+    max-width: none;
   }
 }
 #refs-preferences .refs-check {
