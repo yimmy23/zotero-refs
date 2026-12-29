@@ -115,8 +115,8 @@ export function hostIdentifiers(item: Zotero.Item): Identifiers {
   const extra = (item.getField("extra") as string) || "";
   const url = (item.getField("url") as string) || "";
   let doi = ((item.getField("DOI") as string) || "").trim();
-  // The field may hold a resolver link or a "doi:" prefix. No provider accepts
-  // those as an identifier, so the item would look like it has no references.
+  // The field may hold a resolver link or a "doi:" prefix. Not every
+  // provider accepts those, and they never match the DOI a provider returns.
   doi = doi.replace(DOI_PREFIX, "");
   // Extra can also contain prose about other papers (e.g. "Correction of
   // DOI: ..."). Only a field at the beginning of a line identifies this one.

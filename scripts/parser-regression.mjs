@@ -4199,8 +4199,8 @@ const TABLE_ROWS = [
   "Population",
   "Distance to capital",
 ];
-const wideTable = (y) => [
-  item("Table 3", 40, y, 8, 30),
+const wideTable = (y, label = "Table 3") => [
+  item(label, 40, y, 8, 30),
   item(
     "Health care and economic development of county-level units (n = 146).",
     40,
@@ -4292,6 +4292,46 @@ for (const [name, pages, count] of [
     ],
     20,
   ],
+  // Digits are ignored when looking for running heads, so "Table 6" repeats
+  // the "Table 5" printed at the same position of the page before.
+  [
+    "captions at the same position of neighbouring pages",
+    [
+      [
+        ...wideTable(720, "Table 5"),
+        ...prose(40, 560, 45),
+        ...prose(310, 560, 28),
+        item("References", 310, 250, 8, 40),
+        ...authorYear(0, 5, 310, 234),
+      ],
+      [
+        ...wideTable(720, "Table 6"),
+        ...authorYear(5, 14, 40, 560),
+        ...authorYear(14, 20, 310, 560),
+      ],
+    ],
+    20,
+  ],
+  [
+    "repeated captions and two tables above the continuation",
+    [
+      [...wideTable(720, "Table 4"), ...prose(40, 560, 45)],
+      [
+        ...wideTable(720, "Table 5"),
+        ...prose(40, 560, 45),
+        ...prose(310, 560, 28),
+        item("References", 310, 250, 8, 40),
+        ...authorYear(0, 5, 310, 234),
+      ],
+      [
+        ...wideTable(720, "Table 6"),
+        ...wideTable(560, "Table 7"),
+        ...authorYear(5, 13, 40, 400),
+        ...authorYear(13, 20, 310, 400),
+      ],
+    ],
+    20,
+  ],
   [
     "a table on the page after the last entry",
     [openingPage, wideTable(720)],
@@ -4321,6 +4361,52 @@ for (const [name, pages, count] of [
     });
   });
 }
+await check("tables close to the entries below them are removed", async () => {
+  for (const pitch of [8.5, 10, 12])
+    for (const gap of [12, 14, 16, 20, 30])
+      for (const note of [false, true]) {
+        const y = (row) => 694 - row * pitch;
+        const top = y(note ? 24 : 23) - gap;
+        const refs = await parse([
+          openingPage,
+          [
+            item("Table 6", 40, 720, 8, 30),
+            item(
+              "Development of county-level units (n = 146).",
+              40,
+              710,
+              8,
+              230,
+            ),
+            ...Array.from({ length: 24 }, (_, i) => [
+              item(TABLE_ROWS[i % 8], 40, y(i), 8, 90),
+              item(`${720 - i}/${734 - i}`, 170, y(i), 8, 30),
+              item(`49.${i}/33.8`, 330, y(i), 8, 40),
+              item(`32.8/11.${i}`, 450, y(i), 8, 40),
+            ]).flat(),
+            ...(note
+              ? [
+                  item(
+                    "Note: medians are shown for all of the county-level units.",
+                    40,
+                    y(24),
+                    8,
+                    200,
+                  ),
+                ]
+              : []),
+            ...authorYear(5, 14, 40, top),
+            ...authorYear(14, 20, 310, top),
+          ],
+        ]);
+        const label = `pitch ${pitch}, gap ${gap}, note ${note}`;
+        assert.equal(refs.length, 20, label);
+        refs.forEach((ref, i) => {
+          assert.ok(ref.text.startsWith(`${tableNames[i]}, A. B.`), label);
+          assert.ok(!/Note:|\/33|\/11/.test(ref.text), label);
+        });
+      }
+});
 await check(
   "a citation line that starts with a table number is kept",
   async () => {

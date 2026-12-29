@@ -2389,12 +2389,50 @@ function isCitationBlock(lines: PDFLine[], laneWidth: number): boolean {
 }
 
 /**
+ * The table rows at the top of a block that also holds citations, for a table
+ * set so close to the text below it that no gap separates them. Only a run of
+ * mostly short cells counts, and it ends at the widest space before a
+ * full-width line that starts a citation or a heading.
+ */
+function cellsAbove(
+  block: PDFLine[],
+  laneWidth: number,
+  isHeading: (text: string) => boolean,
+): PDFLine[] {
+  let cut = 0;
+  let widest = 0;
+  for (let i = 4; i < block.length; i++) {
+    const above = block.slice(0, i);
+    if (
+      above.some((line) => isHeading(line.text)) ||
+      isCitationBlock(above, laneWidth)
+    )
+      break;
+    const line = block[i];
+    const gap = block[i - 1].y - line.y;
+    if (
+      gap > widest + 0.5 &&
+      !/^(?:Notes?|Sources?)\s*[:.]/i.test(line.text.trim()) &&
+      above.filter((cell) => cell.width < 0.5 * laneWidth).length >=
+        0.6 * above.length &&
+      (isHeading(line.text) ||
+        (line.width >= 0.6 * laneWidth &&
+          isCitationBlock(block.slice(i, i + 6), laneWidth)))
+    ) {
+      cut = i;
+      widest = gap;
+    }
+  }
+  return block.slice(0, cut);
+}
+
+/**
  * Remove tables printed on a bibliography page. A float at the top of the page
  * joins the entries carried over from the previous page, and its numeric cells
  * hide the real entries underneath it. Work from an explicit caption down to
- * the first block, after a clear vertical gap, that is a citation or a
- * bibliography heading. Without such a gap nothing is removed: losing an entry
- * is worse than keeping a cell.
+ * the first block that is a citation or a bibliography heading. When the two
+ * cannot be told apart nothing is removed: losing an entry is worse than
+ * keeping a cell.
  */
 function dropTableBlocks(
   lines: PDFLine[],
@@ -2437,8 +2475,10 @@ function dropTableBlocks(
       if (
         block.some((line) => isHeading(line.text)) ||
         isCitationBlock(block, laneWidth)
-      )
+      ) {
+        table.push(...cellsAbove(block, laneWidth, isHeading));
         break;
+      }
       table.push(...block);
       start = end;
     }
@@ -2759,6 +2799,9 @@ async function getRefLines(
       if (!atPageEdge(line, pageNum) || wrappedRanges.has(line) || line.same) {
         return;
       }
+      // Without its digits, "Table 6" repeats a "Table 5" printed at the same
+      // position of another page. dropTableBlocks needs the caption.
+      if (TABLE_CAPTION.test(line.text.trim())) return;
       for (const _pageIndex in pageLines) {
         // one match is enough — stop scanning the remaining pages
         if (line.same) break;
