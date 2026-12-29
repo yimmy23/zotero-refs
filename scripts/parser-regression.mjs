@@ -4361,6 +4361,58 @@ for (const [name, pages, count] of [
     });
   });
 }
+// The layout of the PDF in issue #16: a full-width table over two columns of
+// running text, with the heading and the first entries low in the right one. The
+// file stores the table after the text.
+for (const [name, gap, caption] of [
+  ["set apart from the text", 27, 1],
+  ["close to the text", 12, 1],
+  ["with a caption of several lines", 27, 4],
+]) {
+  await check(
+    `a full-width table ends at the running text: ${name}`,
+    async () => {
+      const top = 720 - caption * 10;
+      const cells = Array.from({ length: 15 }, (_, i) =>
+        [40, 140, 185, 250, 345, 410, 465, 510].map((x, column) =>
+          item(
+            column ? `${40 + i}.${column}/1${column}` : TABLE_ROWS[i % 8],
+            x,
+            top - 13 - i * 8.6,
+            6.4,
+            column ? 28 : 60,
+          ),
+        ),
+      ).flat();
+      const body = top - 13 - 14 * 8.6 - gap;
+      const refs = await parse([
+        [
+          ...prose(40, body, 40),
+          ...prose(310, body, 30),
+          item("References", 310, 180, 8, 40),
+          ...authorYear(0, 5, 310, 160),
+          item("Table 6", 40, 720, 7, 25),
+          ...Array.from({ length: caption }, (_, i) =>
+            item(
+              "Development of the county-level units in the study area",
+              40,
+              710 - i * 10,
+              7,
+              240,
+            ),
+          ),
+          ...cells,
+        ],
+        [...authorYear(5, 14, 40, 720), ...authorYear(14, 20, 310, 720)],
+      ]);
+      expectRefs(refs, 20);
+      refs.forEach((ref, i) => {
+        assert.ok(ref.text.startsWith(`${tableNames[i]}, A. B.`), ref.text);
+        assert.ok(!/\d\/1\d/.test(ref.text), ref.text);
+      });
+    },
+  );
+}
 await check("tables close to the entries below them are removed", async () => {
   for (const pitch of [8.5, 10, 12])
     for (const gap of [12, 14, 16, 20, 30])

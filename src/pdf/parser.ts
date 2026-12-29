@@ -2388,11 +2388,22 @@ function isCitationBlock(lines: PDFLine[], laneWidth: number): boolean {
   );
 }
 
+/** Does a block of lines read like running text rather than cells? */
+function isProseBlock(lines: PDFLine[], laneWidth: number): boolean {
+  const text = lines.map((line) => line.text).join("");
+  return (
+    lines.length >= 3 &&
+    lines.filter((line) => line.width >= 0.6 * laneWidth).length >=
+      0.6 * lines.length &&
+    (text.match(/\d/g)?.length ?? 0) < 0.15 * text.length
+  );
+}
+
 /**
- * The table rows at the top of a block that also holds citations, for a table
+ * The table rows at the top of a block that also holds text, for a table
  * set so close to the text below it that no gap separates them. Only a run of
  * mostly short cells counts, and it ends at the widest space before a
- * full-width line that starts a citation or a heading.
+ * full-width line that starts a citation, running text or a heading.
  */
 function cellsAbove(
   block: PDFLine[],
@@ -2417,7 +2428,8 @@ function cellsAbove(
         0.6 * above.length &&
       (isHeading(line.text) ||
         (line.width >= 0.6 * laneWidth &&
-          isCitationBlock(block.slice(i, i + 6), laneWidth)))
+          (isCitationBlock(block.slice(i, i + 6), laneWidth) ||
+            isProseBlock(block.slice(i, i + 6), laneWidth))))
     ) {
       cut = i;
       widest = gap;
@@ -2430,9 +2442,9 @@ function cellsAbove(
  * Remove tables printed on a bibliography page. A float at the top of the page
  * joins the entries carried over from the previous page, and its numeric cells
  * hide the real entries underneath it. Work from an explicit caption down to
- * the first block that is a citation or a bibliography heading. When the two
- * cannot be told apart nothing is removed: losing an entry is worse than
- * keeping a cell.
+ * the first block that is a citation, a bibliography heading or, once cells
+ * have been seen, running text. When table and entries cannot be told apart
+ * nothing is removed: losing an entry is worse than keeping a cell.
  */
 function dropTableBlocks(
   lines: PDFLine[],
@@ -2477,6 +2489,16 @@ function dropTableBlocks(
         isCitationBlock(block, laneWidth)
       ) {
         table.push(...cellsAbove(block, laneWidth, isHeading));
+        break;
+      }
+      // A long caption is running text too, so look for the cells first. The
+      // table must end here: the other columns are searched down to its end.
+      const isCell = (line: PDFLine) => line.width < 0.5 * laneWidth;
+      if (table.filter(isCell).length >= 4 && isProseBlock(block, laneWidth))
+        break;
+      const above = cellsAbove(block, laneWidth, isHeading);
+      if (above.length) {
+        table.push(...above);
         break;
       }
       table.push(...block);
