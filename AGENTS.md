@@ -9,6 +9,8 @@ npm run build     # production xpi -> .scaffold/build/refs.xpi (also runs tsc)
 npm start         # dev build + hot reload in an ISOLATED Zotero profile
 ```
 
+`tsc` is TypeScript 7 (`@typescript/native`). typescript-eslint still needs the TypeScript 6 API, so the name `typescript` points to `@typescript/typescript6`; drop that alias once it supports 7.
+
 `.env` (copy from `.env.example`) points at the Zotero binary and pins profile/data dirs under `.scaffold/`; the kill command is scoped to the dev profile path so a running production Zotero is never touched.
 
 **Closed-loop debugging**: dev builds register a localhost eval endpoint (`POST http://127.0.0.1:23124/refs-dev/eval`, JSON `{token, code}`, random session token in `<isolated dataDir>/dev-eval-token.txt`). `code` runs as an async function body with `Zotero` and `addon` in scope inside the dev instance — use it to select items, inspect DOM, read `Zotero.getErrors(true)` and `Zotero.Debug.get()`. Registration returns immediately in production builds via the `__env__` check. FTL (localization) changes are NOT hot-reloaded — restart the dev Zotero. After several hot reloads the item pane can hold zombie section instances from previous plugin versions; restart before trusting DOM-level verification.
