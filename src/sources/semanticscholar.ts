@@ -4,15 +4,12 @@ import type {
   MetaSource,
   PagedRefs,
   RefItem,
-  RefTag,
   SourceRequestOptions,
   ReferenceResult,
   RequestFailure,
 } from "../core/types";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
 
 /**
@@ -71,16 +68,6 @@ function mapPaper(data: any): RefItem {
     arXiv: data.externalIds?.ArXiv,
     PMID: data.externalIds?.PubMed,
   };
-  const tags: (RefTag | string)[] = [];
-  if (data.citationCount && data.citationCount > 0) {
-    tags.push({
-      text: data.citationCount,
-      color: CITED_CHIP_COLOR,
-      tip: getString("tag-cited-tip", {
-        args: { source: "Semantic Scholar" },
-      }),
-    });
-  }
   return {
     identifiers,
     title: cleanText(data.title),
@@ -99,7 +86,6 @@ function mapPaper(data: any): RefItem {
         : undefined),
     source: "semanticscholar",
     type: mapType(data, identifiers),
-    tags,
   };
 }
 

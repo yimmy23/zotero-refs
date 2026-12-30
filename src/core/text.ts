@@ -239,6 +239,8 @@ export function isChinese(text: string): boolean {
 /** The plain text of a snippet of HTML, on one line. */
 export function htmlToText(html?: string): string {
   if (!html) return "";
+  // Most titles have no markup, and a parser is slow for a long list of them.
+  if (!/[<&]/.test(html)) return html.replace(/[\r\n]+/g, " ").trim();
   let text = html;
   try {
     const page = ztoolkit
@@ -276,14 +278,6 @@ export function cleanText<T extends string | undefined>(s: T): T {
       .replace(/\(\s+/g, "(")
       .trim() as T
   );
-}
-
-/** Loose retrieval key only. Never use this to establish a paper's identity. */
-export function normalizeSearchTitle(s?: string): string {
-  return cleanText(s || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**
@@ -761,6 +755,11 @@ export function citationOf(ref: RefItem): string {
     .filter(Boolean)
     .join(", ");
 }
+
+/** A citation without the number that the PDF prints in front of it. */
+export const unnumbered = (text: string) =>
+  // Never "10.1109/…", which has no space after the dot.
+  text.replace(/^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/, "");
 
 /** shorten long strings for progress windows */
 export function collapseText(text: string, n?: number): string {

@@ -662,15 +662,12 @@ function devFixture(environment = "development") {
       [
         "../core/libmatch",
         "../core/storage",
-        "../graph/build",
-        "../graph/view",
         "../pdf/parser",
         "../pdf/sequenceReader",
         "../sources/openalex",
         "../sources/semanticscholar",
         "../sources/crossref",
         "../pdf/readerHook",
-        "../ui/rows",
         "../sources/abstract",
       ].map((name) => [name, {}]),
     ),
@@ -763,6 +760,7 @@ function itemPaneLifecycleFixture() {
     addonInstance: "Refs",
     addonName: "Refs",
   };
+  // The four sections of 1.5.1. Later versions only have the first one.
   const ids = [
     "references",
     "citations",
@@ -984,11 +982,17 @@ function addonLifecycleFixture() {
         },
       },
     },
+    "./model/holdings": { libraryChanged: noop },
     "./model/papers": { forgetPapers: noop },
-    "./ui/styles": { registerStyles: noop, unregisterStyles: noop },
-    "./ui/rows": { closePopup: noop },
-    "./core/popupTranslation": { clearPopupTranslations: noop },
-    "./graph/view": { destroyAllGraphViews: record("graphs destroyed") },
+    "./ui/start": {
+      startUI: () => {
+        events.push("interface");
+        f.register(f.ids[0], f.fresh);
+      },
+      openWindow: noop,
+      closeWindow: record("window closed"),
+      stopUI: record("screen cleared"),
+    },
     "./modules/menus": {
       registerItemMenus: noop,
       registerWindowMenus: noop,
@@ -1002,19 +1006,6 @@ function addonLifecycleFixture() {
       sweepReaders: noop,
     },
   };
-  for (const [file, name, id] of [
-    ["section", "registerReferencesSection", f.ids[0]],
-    ["citations", "registerCitationsSection", f.ids[1]],
-    ["related", "registerRelatedSection", f.ids[2]],
-    ["graphSection", "registerGraphSection", f.ids[3]],
-  ])
-    imports[`./ui/${file}`] = {
-      [name]: () => {
-        events.push(name);
-        f.register(id, f.fresh);
-      },
-      removeMenus: noop,
-    };
   const hooks = compile("src/hooks.ts", imports, {
     Zotero: f.Zotero,
     ztoolkit: f.ztoolkit,
@@ -1032,27 +1023,32 @@ await check(
     const f = addonLifecycleFixture();
     f.initialized.resolve();
     await f.hooks.onStartup();
-    assert.ok(
-      f.events.indexOf("startup pane cleanup") <
-        f.events.indexOf("registerReferencesSection"),
-    );
+    const order = (...names) => {
+      const places = names.map((name) => f.events.indexOf(name));
+      assert.ok(!places.includes(-1), `${names} in ${f.events}`);
+      assert.deepEqual(
+        places,
+        [...places].sort((a, b) => a - b),
+      );
+    };
+    order("startup pane cleanup", "interface");
     assert.equal(
       f.reader.panes.size,
       1,
       "old reader callbacks must be gone before new native notifications",
     );
     f.reader.renderCustomSections();
-    assert.equal(f.reader.panes.get(f.ids[3])._hooks.render(), "ready");
+    assert.deepEqual(
+      [...f.reader.panes.keys()],
+      ["other-plugin-pane", f.ids[0]],
+      "nothing is left of the four sections that 1.5.1 had",
+    );
+    assert.equal(f.reader.panes.get(f.ids[0])._hooks.render(), "ready");
     const stopping = f.hooks.onShutdown();
     assert.equal(f.addon.data.alive, false);
     assert.equal(f.reader.panes.size, 1);
-    assert.ok(
-      f.events.indexOf("graphs destroyed") <
-        f.events.indexOf("shutdown pane cleanup"),
-    );
-    assert.ok(
-      f.events.indexOf("shutdown pane cleanup") < f.events.indexOf("flush"),
-    );
+    order("screen cleared", "shutdown pane cleanup");
+    order("shutdown pane cleanup", "flush");
     assert.equal(
       f.registry.size,
       1,
@@ -1060,6 +1056,7 @@ await check(
     );
     f.flush.resolve();
     await stopping;
+    order("flush", "window closed", "toolkit removed");
     assert.equal(f.errors.length, 0);
   },
 );

@@ -66,7 +66,7 @@ async function stage(refs, { host = {}, ...options } = {}) {
   app.document.body.append(notices.element, box.element);
   list.views.add({
     live: () => box.element.isConnected,
-    update: () => box.update(),
+    update: () => box.show([...refs]),
   });
   box.show(refs);
   place = {
@@ -296,7 +296,7 @@ const tests = [
         {
           kind: "confirm",
           title: "已撤稿",
-          text: "该文献已被标记为撤稿，仍要导入吗？",
+          text: "这篇文献已撤稿，仍要加入文库吗？",
           yes: undefined,
         },
       ]);

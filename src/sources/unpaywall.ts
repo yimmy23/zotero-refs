@@ -1,8 +1,7 @@
 import type { SourceRequestOptions } from "../core/types";
 import { cleanText } from "../core/text";
 import { http, politeEmail } from "../core/http";
-import { getString } from "../utils/locale";
-import type { Identifiers, MetaSource, RefItem, RefTag } from "../core/types";
+import type { Identifiers, MetaSource, RefItem } from "../core/types";
 
 /**
  * Unpaywall (api.unpaywall.org) — open-access status and OA location
@@ -45,21 +44,6 @@ export const unpaywall: MetaSource & {
           .filter(Boolean)
       : [];
 
-    const oaUrl: string | undefined =
-      data.best_oa_location?.url_for_pdf || data.best_oa_location?.url;
-    const tags: RefTag[] = data.is_oa
-      ? [
-          {
-            text: "OA",
-            color: "#00b8a9",
-            tip: getString("tag-oa-tip", {
-              args: { status: data.oa_status || "OA" },
-            }),
-            url: oaUrl,
-          },
-        ]
-      : [];
-
     return {
       identifiers,
       authors,
@@ -69,8 +53,7 @@ export const unpaywall: MetaSource & {
       primaryVenue: cleanText(data.journal_name),
       source: "unpaywall",
       publishDate: data.published_date,
-      oaUrl,
-      tags: tags.length ? tags : undefined,
+      oaUrl: data.best_oa_location?.url_for_pdf || data.best_oa_location?.url,
     };
   },
 };

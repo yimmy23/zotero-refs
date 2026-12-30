@@ -1,10 +1,19 @@
 import { authorFamilyName } from "../core/authorNames";
-import { citationOf, cleanText, collapseText, htmlToText } from "../core/text";
+import {
+  citationOf,
+  cleanText,
+  collapseText,
+  htmlToText,
+  unnumbered,
+} from "../core/text";
+import { SOURCE_NAME } from "../core/types";
 import type { RefItem } from "../core/types";
 import { getString } from "../utils/locale";
 import { formatCitationText } from "./citationText";
 
 /** How a paper is called in rows, notices, searches and on the clipboard. */
+
+export const sourceName = (source: string) => SOURCE_NAME[source] || source;
 
 /** Undefined where only the printed citation is known. */
 export function titleOf(ref: RefItem): string | undefined {
@@ -13,13 +22,10 @@ export function titleOf(ref: RefItem): string | undefined {
     : undefined;
 }
 
-/** A citation without the number that the PDF prints in front of it. */
-const unnumbered = (text: string) =>
-  // Never "10.1109/…", which has no space after the dot.
-  text.replace(/^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/, "");
+/** The citation as it was read, to be corrected. */
+export const rawOf = (ref: RefItem) => unnumbered(cleanText(citationOf(ref)));
 
-export const printedOf = (ref: RefItem) =>
-  formatCitationText(unnumbered(cleanText(citationOf(ref))));
+export const printedOf = (ref: RefItem) => formatCitationText(rawOf(ref));
 
 /** "Reck 2016", as far as that is known. */
 export const authorYear = ({ authors, year }: RefItem) =>
@@ -41,14 +47,7 @@ export function numberOf(ref: RefItem, index: number): string {
   const printed =
     ref.page !== undefined ||
     !/^(?:openalex|semanticscholar)$/.test(ref.source ?? "");
-  return printed && !isOnlineOnly(ref) ? String(ref.number || index + 1) : "";
-}
-
-/** In the online list, but not among the entries read from the PDF. */
-export function isOnlineOnly(ref: RefItem): boolean {
-  return !!ref.tags?.some(
-    (tag) => typeof tag === "object" && tag.text === "API",
-  );
+  return printed && !ref.onlineOnly ? String(ref.number || index + 1) : "";
 }
 
 /** Everything a search in a list may find a paper by. */

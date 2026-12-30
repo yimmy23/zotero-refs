@@ -74,6 +74,17 @@ export function subjectTitle({ item, ref }: Subject): string {
   return (item ? String(item.getField("title") || "") : ref?.title) || "";
 }
 
+/** Its authors, without editors, translators and others. */
+export function itemAuthors(item: Zotero.Item): string[] {
+  return item
+    .getCreatorsJSON()
+    .filter(({ creatorType }) => creatorType === "author")
+    .map(
+      ({ name, firstName, lastName }) =>
+        name || [firstName, lastName].filter(Boolean).join(" "),
+    );
+}
+
 export function itemQuery(item: Zotero.Item): PaperQuery {
   const field = (name: string) => String(item.getField(name as any) || "");
   const identifiers = hostIdentifiers(item);
@@ -83,15 +94,7 @@ export function itemQuery(item: Zotero.Item): PaperQuery {
     identifiers,
     title: field("title"),
     year: field("date").match(/\b\d{4}\b/)?.[0],
-    authors: () =>
-      item
-        .getCreatorsJSON()
-        .filter((creator) => creator.creatorType === "author")
-        .map(
-          (creator) =>
-            creator.name ||
-            [creator.firstName, creator.lastName].filter(Boolean).join(" "),
-        ),
+    authors: () => itemAuthors(item),
   };
 }
 

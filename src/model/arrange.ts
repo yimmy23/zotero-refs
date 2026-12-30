@@ -53,10 +53,12 @@ export function arrange(
   { order, only, words }: Arrangement,
   { held, mentions, text }: Knowledge,
 ): RefItem[] {
-  const matches = matcher(words);
+  // To gather the words of every paper takes time: only when it matters.
+  const matches = words.trim() ? matcher(words) : undefined;
   const shown = refs.filter(
     (ref) =>
-      (only === "all" || held(ref) === (only === "held")) && matches(text(ref)),
+      (only === "all" || held(ref) === (only === "held")) &&
+      (!matches || matches(text(ref))),
   );
   if (order === "printed") return shown;
   const value = {

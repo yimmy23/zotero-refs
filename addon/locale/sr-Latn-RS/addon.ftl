@@ -1,58 +1,10 @@
-item-section-references-head-text =
-    .label = Reference
-item-section-references-sidenav-tooltip =
-    .tooltiptext = Reference
-item-section-citations-head-text =
-    .label = Citiraju ovaj rad
-item-section-citations-sidenav-tooltip =
-    .tooltiptext = Radovi koji navode ovu stavku
-item-section-related-head-text =
-    .label = Preporučeni radovi
-item-section-related-sidenav-tooltip =
-    .tooltiptext = Preporučeni radovi
-item-section-graph-head-text =
-    .label = Mreža citata
-item-section-graph-sidenav-tooltip =
-    .tooltiptext = Mreža citata za ovu stavku
-
-panel-count-suffix = referenci
-panel-no-source = Nema odakle da se učitaju reference. Otvorite PDF u čitaču ili upišite DOI, arXiv ili PMID u stavku
 panel-api-fail = Mrežni servisi nisu vratili nijednu referencu
 panel-copy-all-done = Ceo spisak referenci je kopiran
-panel-copy-all-tip = Dvaput kliknite da kopirate ceo spisak
-panel-refresh-tip = Klik: osveži · Dug pritisak: učitaj ponovo bez keša · Ctrl+klik: čitaj od trenutne strane (za disertacije)
 panel-parsing = Čitanje PDF-a…
 panel-requesting = Traženje referenci…
-panel-copied = Kopirano
-popup-source-local = Lokalno (izdvojeno iz teksta navoda)
-panel-import-all = Uvezi sve
-panel-import-all-tip = Uvozi sve reference, ili samo filtrirane, u biblioteku i povezuje ih s ovom stavkom
-panel-export-tip = Kopiraj spisak. Klik: običan tekst · Ctrl+klik: Markdown · Shift+klik: CSV
-panel-export-done = Spisak referenci je kopiran
-panel-search-placeholder = Pretraži reference…
-panel-cached = iz keša
-row-api-only-tip = Postoji samo na mreži; u PDF-u nema odgovarajuće stavke spiska
 
-citations-count-suffix = citata
-citations-load-more = Učitaj još
-citations-load = Učitaj radove koji citiraju
-
-related-count-suffix = srodnih radova
-related-refresh = Osveži
-related-search-placeholder = Pretraži srodne radove…
-related-refresh-tip = Preuzmi nove preporuke
 related-manual = Povezano u Zoteru
-related-manual-tip = Vezu ste napravili vi u Zoteru; nije je predložio algoritam.
 related-source-rank = { $source }, { $rank }. mesto
-related-ranking = Objedinjene preporuke · { $sources }
-related-ranking-tip = Redosled nastaje spajanjem mesta na spiskovima pojedinih izvora (reciprocal rank fusion). Ni ta mesta ni konačni redosled ne govore o verovatnoći sličnosti ni o kvalitetu dokaza. Broj citata se ne uzima u obzir.
-related-loading-more = Čekaju se ostali izvori · { $sources }
-related-partial = Nepotpune preporuke · { $sources }
-related-no-identifier = Za preporuke s mreže upišite DOI, PMID ili arXiv oznaku.
-
-graph-loading = Izrada mreže citata…
-graph-unavailable = Mreža citata nije dostupna. Proverite DOI ili PMID, pa pokušajte ponovo.
-graph-rebuild = Izradi ponovo
 
 menu-references =
     .label = Reference
@@ -63,13 +15,6 @@ menu-import-refs =
 menu-copy-refs =
     .label = Kopiraj reference
 
-graph-legend-origin = ovaj rad
-graph-legend-reference = reference
-graph-legend-citation = radovi koji ga citiraju
-graph-legend-related = preporuke OpenAlex-a
-graph-legend-hint = Pun krug: u biblioteci · Strelica: citira
-graph-legend-edge-tip = Pun krug označava rad iz vaše biblioteke. Strelica ide od rada koji citira ka citiranom radu. Isprekidane linije su preporuke OpenAlex-a, a ne potvrđeni citati. Tanke linije povezuju radove sa zajedničkim referencama (bibliografsko sparivanje).
-
 import-confirm = Uvesti { $count } referenci u biblioteku i povezati ih s ovom stavkom? Prilozi se preuzimaju prema podešavanjima Zotera. Uvoz možete prekinuti klikom na prozor s napretkom.
 import-cancel-hint = Kliknite ovde za prekid
 import-stopping = Prekidanje čim se završi tekuća referenca…
@@ -78,64 +23,17 @@ import-finished = Uvezeno i povezano: { $ok }
 import-failed = Nije uvezeno: { $count }
 import-failed-more = … i još { $count }
 
-row-tip = Klik: kopiraj · Dug pritisak: izmeni · Ctrl/⌘+klik: prikaži u biblioteci ili otvori na mreži · Zadržite pokazivač: detalji
-row-tip-readonly = Klik: kopiraj · Ctrl/⌘+klik: prikaži u biblioteci ili otvori na mreži · Zadržite pokazivač: detalji
-row-import-tip = Uvezi u biblioteku i poveži s ovom stavkom · Ctrl/⌘+klik: izaberi kolekciju
-row-relate-tip = Poveži sa stavkom koja već postoji u biblioteci · Ctrl/⌘+klik: izaberi kolekciju
-row-unlink-tip = Ukloni vezu (stavka ostaje u biblioteci)
-row-details = Detalji
-row-details-tip = Otvori detalje · Alt+Enter dok je navod izabran · Escape za povratak
 retracted-badge = POVUČEN RAD
 retracted-tip = OpenAlex ili PubMed navodi da je rad povučen
 retracted-import-confirm = Ovaj rad je označen kao POVUČEN. Želite li ipak da ga uvezete?
-citations-filter-placeholder = Pretraži radove koji citiraju…
-graph-menu-import = Uvezi u biblioteku i poveži
-graph-menu-locate = Prikaži u biblioteci
-graph-menu-open-doi = Otvori DOI
-graph-menu-pubmed = Otvori na PubMed-u
-graph-menu-scholar = Potraži na Google Scholar-u
-graph-menu-copy = Kopiraj navod
-graph-menu-recenter = Postavi ovaj rad u središte mreže
-graph-back-home = nazad na ovu stavku
-graph-centered-on = U središtu mreže:
-popup-import = + Uvezi
 
 # chip tooltips — one unified label per concept, never a raw API field name
 tag-cited-tip = Koliko puta je citiran ({ $source })
 tag-refcount-tip = Koliko referenci navodi ({ $source })
-tag-download-tip = Broj preuzimanja na CNKI-ju
-tag-oa-tip = Otvoren pristup ({ $status })
-tag-oa-pdf-tip = Ceo tekst u PDF-u, u otvorenom pristupu
-tag-scholar-tip = Potraži ovaj naslov na Google Scholar-u
-tag-pubmed-search-tip = Potraži ovaj naslov na PubMed-u
-popup-untitled = Referenca
-
-# source-badge tooltips
-source-tip-pdf = Pročitano iz tekstualnog sloja PDF-a
-source-tip-crossref = Crossref — podaci zvanične agencije za registraciju DOI oznaka
-source-tip-semanticscholar = Semantic Scholar — pretraga naučnih radova uz pomoć veštačke inteligencije, Allen Institute for AI
-source-tip-openalex = OpenAlex — potpuno otvoren katalog naučnih radova
-source-tip-pubmed = PubMed — biomedicinska literatura, NLM
-source-tip-unpaywall = Unpaywall — podaci o otvorenom pristupu
-source-tip-readpaper = ReadPaper — platforma za čitanje radova
-source-tip-connectedpapers = Connected Papers — vizuelno istraživanje naučnih radova
-source-tip-cnki = CNKI — kineska nacionalna infrastruktura znanja
-source-tip-arxiv = arXiv — arhiva preprinta u otvorenom pristupu
-source-tip-zotero = Ovu referencu već imate u Zotero biblioteci
 
 # progress-window headlines / lines
 progress-refs = Reference
-progress-refs-local = [Lokalno] Reference
-progress-refs-pending = [Na čekanju] Reference
 progress-refs-done = [Gotovo] Reference
-progress-refs-fail = [Neuspešno] Reference
-progress-searching-url = Traženje adrese
-progress-no-url = Adresa nije pronađena
-progress-importing = Uvoz reference
-progress-import-done = [Gotovo] Uvoz
-progress-import-fail = [Neuspešno] Uvoz
-progress-unlinking = Uklanjanje veze
-progress-unlinked = Uklonjeno
 panel-requesting-source = Traženje referenci: { $source }…
 importer-search-doi = Traženje DOI oznake
 importer-importing = Uvoz
@@ -144,75 +42,24 @@ parser-read-text = Čitanje teksta
 parser-analyze = Analiza rasporeda strane
 parser-review = Provera granica između referenci…
 parser-done = Gotovo
-graph-status-lookup = Traženje rada u OpenAlex-u…
-graph-status-refs = Učitavanje referenci: { $count }…
-graph-status-citing = Učitavanje radova koji citiraju…
-graph-status-related = Učitavanje srodnih radova…
-graph-status-match = Poređenje s vašom bibliotekom…
-graph-status-edges = Povezivanje čvorova…
-graph-status-ready = Mreža je gotova. Čvorova: { $nodes }, veza: { $edges }
 
-panel-clear-search = Obriši filter
-panel-no-matches = Nijedan rad ne odgovara filteru. Pokušajte s manje reči.
-panel-loading = Učitavanje referenci…
-panel-ready = Osvežite da biste učitali reference ovog rada.
-panel-empty = Nema pronađenih referenci. Otvorite PDF ili proverite DOI, PMID odnosno arXiv oznaku stavke, pa osvežite.
-panel-not-found = Nijedan mrežni izvor nema spisak referenci za ovu stavku. Proverite njene oznake ili otvorite PDF, pa osvežite.
-panel-not-found-pdf = Spisak referenci nije pronađen ni u PDF-u ni na mreži.
-panel-load-failed = Učitavanje nije uspelo. Pokušajte ponovo.
-panel-retry = Pokušaj ponovo
-panel-refresh = Osveži
-panel-check-boundaries = Rezultat je nepotpun. Proverite gde počinje svaka referenca.
-panel-review-failed = Provera nije završena. Zadržan je lokalni rezultat.
-panel-edits-preserved = Zadržan je spisak s vašim izmenama: neki navodi nisu mogli da se upare posle osvežavanja
-panel-actions = Još
-panel-fetch-fresh = Preuzmi ponovo · bez keša
-panel-from-page = Čitaj od trenutne strane PDF-a
-panel-export-text = Kopiraj spisak kao običan tekst
-panel-export-markdown = Kopiraj spisak kao Markdown
-panel-export-csv = Kopiraj spisak kao CSV
-citations-empty = Ovaj izvor nije vratio nijedan rad koji citira stavku.
-citations-ready = Dugmetom ispod preuzimate radove koji citiraju ovu stavku.
 panel-partial = Nepotpun rezultat
-panel-pdf-pending = Prikazano je ono što je dostupno · PDF se još učitava
-related-empty = Još nema srodnih radova. Osvežite da biste potražili preporuke.
-related-empty-result = Ovi izvori nemaju preporuka.
-related-partial-empty = Izvor koji je odgovorio nema preporuka, a ostali nisu dostupni.
 popup-detail-label = Detalji reference
 popup-translate-failed = Prevođenje nije uspelo
-popup-publication-label = Publikacija
-popup-notes-label = Napomene
 popup-abstract-label = Sažetak
 popup-citation-label = Navod u izvornom obliku
 popup-copy = Kopiraj
-popup-copy-tip = Kopiraj ceo tekst
 popup-translate = Prevedi
 popup-translating = Prevođenje…
 popup-original = Original
-popup-sources-label = Izvori
-graph-nodes = čvorova
-popup-first-authors-label = Prvi autor
 popup-corresponding-authors-label = Autor za korespondenciju
 popup-link-pdf = Ceo tekst
-popup-fulltext-tip = Otvori dostupan ceo tekst
 popup-link-doi = Stranica rada
 popup-link-pubmed = PubMed
 popup-link-scholar = Google Scholar
-popup-link-zotero = Prikaži u Zoteru
-popup-open-reader = Otvori u Zotero čitaču
-popup-cited-count = Citata: { $count }
-popup-reference-count = Referenci: { $count }
-popup-first-listed-author-label = Prvi na spisku
 popup-last-listed-author-label = Poslednji na spisku
 popup-cofirst-authors-label = Ravnopravni prvi autori
-popup-cocorresponding-authors-label = Autori za korespondenciju
-popup-abstract-source = Izvor sažetka: { $source }
 
-popup-rank = Pokazatelji časopisa
-panel-help = Kratka uputstva
-panel-help-close = Zatvori uputstva
-panel-help-body = Kliknite za kopiranje · Držite za izmenu · Zadržite pokazivač za detalje
-    { $key } + klik prikazuje rad u biblioteci ili ga otvara na mreži
 api-pending = Čeka čuvanje
 api-saved = Sačuvano
 api-unsaved = Nije sačuvano
@@ -269,11 +116,11 @@ do-copy =
         [1] Copy citation
        *[other] Copy { $count } citations
     }
+do-copy-words = Copy selected text
 do-correct = Correct this citation…
 
 # notices
 search-clear = Clear search
-notice-close = Dismiss
 notice-elsewhere = “{ $paper }”: { $text }
 busy-adding = Adding to library { $done } / { $total }
 busy-stopping = Stopping after this paper
@@ -331,3 +178,142 @@ confirm-add-linked =
     }
 confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
 confirm-add-retracted = Retracted among them: { $count }.
+
+# the section “Citation Trail” in the side pane
+item-section-trail-head-text =
+    .label = Citation Trail
+item-section-trail-sidenav-tooltip =
+    .tooltiptext = Citation trail
+section-refresh =
+    .tooltiptext = Read again
+section-more =
+    .tooltiptext = More
+trail = Citation trail
+tab-references = References
+tab-citations = Cited by
+tab-related = Related
+search = Search
+sort = Sort and filter
+close = Close
+settings = Settings…
+how-to = How to use
+how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
+
+# sort and filter
+order-printed = As printed
+order-usual = Usual order
+order-mentioned = Most mentioned here first
+order-cited = Most cited first
+order-newest = Newest first
+only-absent = Only papers not in the library
+only-held = Only papers in the library
+only-reviews = Only reviews
+clear-filter = Clear filter
+search-list = Search these { $count }
+search-citations = Search all { $count }
+search-papers = Search titles and abstracts
+
+# what can be done with a whole list
+do-add-all =
+    { $count ->
+        [0] Add all to library
+       *[other] Add all to library ({ $count })…
+    }
+do-copy-list = Copy the whole list
+do-copy-shown = Copy the { $count } shown
+copy-text = Plain text
+copy-markdown = Markdown
+copy-csv = CSV
+done-copied =
+    { $count ->
+        [one] 1 citation copied
+       *[other] { $count } citations copied
+    }
+do-reread-references = Read PDF and web again
+do-reread-citations = Look up citing papers again
+do-reread-related = Get recommendations again
+do-read-page = Read backwards from the current PDF page
+
+# the line below a list
+foot-shown = Showing { $shown } of { $total }
+show-all = Show all
+foot-seen = Showing { $seen }
+foot-seen-of = Showing { $seen } of { $total }
+foot-all = { $seen } in all
+foot-seen-some =
+    { $total ->
+        [0] { $shown } of the { $seen } seen so far
+       *[other] { $shown } of the first { $seen }, { $total } in all
+    }
+show-more = Show { $count } more
+show-more-unknown = Show more
+busy-more = Loading…
+foot-no-id = Add a DOI to get recommendations, too
+foot-silent = No answer from { $source }
+related-own = Related in Zotero
+related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
+
+# what is going on and what went wrong
+busy-pdf = Reading the PDF; this is what the web has
+busy-references = Reading references
+busy-citations = Looking up who cites this paper
+busy-related = Getting recommendations
+failed-references = Some online sources did not answer. This is what is known so far.
+failed-citations = No connection. The rest is still missing.
+failed-related = The sources of recommendations did not answer
+note-partial = This list is not complete yet
+note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
+note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
+note-kept = Your corrections do not match the new result, so the list was kept as it was
+
+# when there is nothing to show
+read-now = Read now
+fill-in-doi = Fill in the DOI
+blank-unmatched = No matching papers
+blank-unmatched-words = None of these { $count } matches “{ $words }”.
+blank-unmatched-citations = No paper that cites this one matches “{ $words }”.
+blank-only-held = None of these { $count } is in your library yet.
+blank-only-absent = All of these { $count } are in your library.
+blank-only-reviews = No review was found among the papers that cite this one.
+blank-references = References not read yet
+blank-references-hint = The PDF is read first if it is open, then the online sources.
+blank-offline = Online sources cannot be reached
+blank-offline-hint = Check your connection and try again.
+blank-offline-pdf = It works offline, too: open the PDF, and they are read from the paper.
+blank-nowhere = No references found
+blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
+blank-not-online = No online source has its references
+blank-open-pdf = Open the PDF, and they are read from the paper.
+blank-add-pdf = Add the PDF and open it, and they are read from the paper.
+blank-no-id-references = Its references cannot be looked up yet
+blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
+blank-no-id = Add a DOI, PMID or arXiv ID to look it up.
+blank-no-id-citations = Without a DOI, citing papers cannot be found
+blank-no-id-related = Without a DOI, nothing can be recommended
+blank-citations = Citing papers not looked up yet
+blank-citations-hint = OpenAlex is asked first, then Semantic Scholar if it has no answer.
+blank-offline-citations = No connection, so citing papers are unknown
+blank-uncited = No citing papers found
+blank-uncited-hint = As far as { $source } knows.
+blank-related = No recommendations yet
+blank-related-hint = They come from OpenAlex and Semantic Scholar.
+blank-offline-related = No connection, so no recommendations
+blank-unrelated = Nothing recommended
+
+# details of a paper
+card-authors = { $names } et al.
+card-translate-tip = { $key } + click to translate the title
+card-cited =
+    { $count ->
+        [one] citation
+       *[other] citations
+    }
+card-references =
+    { $count ->
+        [one] reference
+       *[other] references
+    }
+card-asking = Looking for the abstract…
+card-from = From { $source }
+card-link = Relate
+card-page = Page { $page }

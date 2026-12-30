@@ -172,7 +172,7 @@ export class NoticeStack {
       element.append(
         button(doc, {
           icon: "close",
-          name: getString("notice-close"),
+          name: getString("close"),
           run: () => this.hide(key),
         }),
       );

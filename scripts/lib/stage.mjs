@@ -15,6 +15,7 @@ export function stage(window, options = {}) {
     questions: [],
     windows: [],
     requests: [],
+    settings: [],
     logged: [],
   };
 
@@ -162,6 +163,101 @@ export function stage(window, options = {}) {
     unregisterObserver: (id) => prefObservers.delete(id),
   };
 
+  // ---------- the side pane ----------
+  const sections = new Map();
+  const ItemPaneManager = {
+    registerSection: (section) => {
+      sections.set(section.paneID, section);
+      return section.paneID;
+    },
+    unregisterSection: (id) => sections.delete(id),
+  };
+  /**
+   * The side pane of a tab with the sections that are registered by now. As
+   * in Zotero, a section keeps its body while items come and go, and draws
+   * nothing for as long as it is closed.
+   */
+  const sidePane = () => {
+    const make = (tag, name = "", ...children) => {
+      const element = document.createElement(tag);
+      element.className = name;
+      element.append(...children);
+      return element;
+    };
+    const field = make("input");
+    field.setAttribute("fieldname", "DOI");
+    const view = make("div", "zotero-view-item", make("info-box", "", field));
+    const element = make("item-details", "", view);
+    element.scrollToPane = (id) => (element.scrolledTo = id);
+    const shown = [...sections.values()].map((section) => {
+      const body = make("div", "body");
+      const summary = make("span", "summary");
+      const head = make("div", "head", make("span", "title"), summary);
+      const box = make("collapsible-section", "", head, body);
+      box.open = true;
+      view.append(box);
+      const status = {};
+      let item;
+      let drawn;
+      const props = () => ({
+        paneID: section.paneID,
+        doc: document,
+        body,
+        item,
+        editable: true,
+        tabType: "library",
+        setEnabled: (enabled) => (box.hidden = !enabled),
+        setL10nArgs() {},
+        setSectionSummary: (text) => (summary.textContent = text),
+        setSectionButtonStatus: (type, change) =>
+          (status[type] = { ...status[type], ...change }),
+      });
+      const draw = async () => {
+        if (box.hidden || !box.open || drawn === item) return;
+        drawn = item;
+        section.onRender(props());
+        await section.onAsyncRender?.(props());
+      };
+      for (const { type, onClick } of section.sectionButtons ?? []) {
+        const press = make("toolbarbutton", type);
+        press.addEventListener("click", (event) =>
+          onClick({ ...props(), event }),
+        );
+        head.append(press);
+      }
+      return {
+        box,
+        body,
+        summary,
+        status,
+        press: (type) => head.querySelector(`.${type}`).click(),
+        async show(next) {
+          item = next;
+          section.onItemChange?.(props());
+          await draw();
+        },
+        async toggle(open = !box.open) {
+          box.open = open;
+          section.onToggle?.({ ...props(), event: {} });
+          await draw();
+        },
+        destroy: () => section.onDestroy?.(props()),
+      };
+    });
+    return {
+      element,
+      field,
+      sections: shown,
+      async show(item) {
+        for (const section of shown) await section.show(item);
+      },
+      destroy() {
+        for (const section of shown) section.destroy();
+        element.remove();
+      },
+    };
+  };
+
   // ---------- what comes from outside ----------
   const answer = options.http ?? (async () => ({ status: 404 }));
   const online = {
@@ -219,6 +315,15 @@ export function stage(window, options = {}) {
     DB: { executeTransaction: (run) => run() },
     Notifier,
     Prefs,
+    ItemPaneManager,
+    PreferencePanes: {
+      pluginPanes: [{ id: "refs-settings", pluginID: "refs@zotero-refs.app" }],
+    },
+    Utilities: {
+      Internal: {
+        openPreferences: (id) => void asked.settings.push(id),
+      },
+    },
     Promise: { delay: (ms) => new Promise((done) => setTimeout(done, ms)) },
     HTTP: {
       request: async (method, url, settings) => {
@@ -361,5 +466,6 @@ export function stage(window, options = {}) {
     Notifier,
     addon,
     online,
+    sidePane,
   };
 }

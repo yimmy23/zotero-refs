@@ -1,14 +1,7 @@
-import type {
-  MetaSource,
-  RefItem,
-  RefTag,
-  SourceRequestOptions,
-} from "../core/types";
-import { CITED_CHIP_COLOR, REFCOUNT_CHIP_COLOR } from "../core/types";
+import type { MetaSource, RefItem, SourceRequestOptions } from "../core/types";
 import { cleanText, isDOI } from "../core/text";
 import { normalizeAbstractText } from "../core/abstractText";
 import { http } from "../core/http";
-import { getString } from "../utils/locale";
 
 /**
  * Connected Papers. The site has no public API; these are the addresses its
@@ -52,23 +45,6 @@ interface Hit {
   citationStats?: { numCitations: number; numReferences: number };
 }
 
-function countsOf({ citationStats: stats }: Hit): RefTag[] {
-  if (!stats) return [];
-  const args = { source: "Connected Papers" };
-  return [
-    {
-      text: stats.numCitations,
-      color: CITED_CHIP_COLOR,
-      tip: getString("tag-cited-tip", { args }),
-    },
-    {
-      text: stats.numReferences,
-      color: REFCOUNT_CHIP_COLOR,
-      tip: getString("tag-refcount-tip", { args }),
-    },
-  ];
-}
-
 function toRef(hit: Hit): RefItem {
   const title = cleanText(hit.title?.text);
   const summary = hit.paperAbstract?.text;
@@ -87,7 +63,8 @@ function toRef(hit: Hit): RefItem {
       typeof summary === "string"
         ? normalizeAbstractText(summary) || undefined
         : undefined,
-    tags: countsOf(hit),
+    citationCount: hit.citationStats?.numCitations,
+    referenceCount: hit.citationStats?.numReferences,
   };
 }
 

@@ -13,7 +13,11 @@ const prefixed = (name: string) => `${config.addonRef}-${name}`;
 /** Zotero looks some messages up itself; this is the ID to hand it. */
 export const getLocaleID = (id: FluentMessageId) => prefixed(id);
 
+/** Messages without values, which a long list asks for in every row. */
+const known = new Map<string, string>();
+
 export function initLocale() {
+  known.clear();
   const current = new Localization([prefixed("addon.ftl")], true);
   addon.data.locale = { current };
 }
@@ -30,6 +34,9 @@ export function getString(
   const { branch, args }: Reading =
     typeof reading === "string" ? { branch: reading } : reading;
   const fullID = prefixed(id);
+  const key = args ? undefined : `${id}.${branch ?? ""}`;
+  const last = key && known.get(key);
+  if (last) return last;
   const message = addon.data.locale?.current.formatMessagesSync([
     { id: fullID, args },
   ])[0];
@@ -38,5 +45,6 @@ export function getString(
   const text = attributes
     ? attributes.find(({ name }) => name === branch)?.value
     : message?.value;
+  if (key && text) known.set(key, text);
   return text || fullID;
 }

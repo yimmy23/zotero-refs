@@ -55,6 +55,8 @@ export interface Place {
   follow?(ref: RefItem): void;
   /** Correct a printed citation, where the list allows it. */
   correct?(ref: RefItem): void;
+  /** Why the list has this paper, where that isn't obvious. */
+  reason?(ref: RefItem): string;
   /**
    * The library item from which the user came to a paper that is not in the
    * library. What is found there is filed where that item is.
@@ -204,6 +206,12 @@ export async function openPaper(place: Place, ref: RefItem) {
   else await openPage(place, ref);
 }
 
+/** The PDF of the paper in view itself. */
+export async function openOwnPDF(place: Place) {
+  const file = await place.list.subject.item?.getBestAttachment();
+  if (file) await (windowOf(place).ZoteroPane as any).viewAttachment(file.id);
+}
+
 export async function revealPaper(place: Place, ref: RefItem) {
   const select = captureLibrarySelection(
     place.element.ownerDocument,
@@ -229,9 +237,15 @@ export async function findEntry(place: Place, ref: RefItem) {
 export function copyPapers(place: Place, refs: RefItem[]) {
   if (!refs.length) return;
   const text =
-    refs.length === 1 ? copyText(refs[0]) : formatReferences(refs, "text");
-  new ztoolkit.Clipboard().addText(text, "text/unicode").copy();
+    refs.length === 1
+      ? copyText(refs[0])
+      : formatReferences(refs, "text", place.number);
+  copyWords(text);
   place.copied(refs);
+}
+
+export function copyWords(text: string) {
+  new ztoolkit.Clipboard().addText(text, "text/unicode").copy();
 }
 
 // ---------- the library ----------
@@ -511,7 +525,7 @@ function collectionLines(
     });
 }
 
-const hasPDF = (item: Zotero.Item) =>
+export const hasPDF = (item: Zotero.Item) =>
   item
     .getAttachments()
     .some((id) => (Zotero.Items.get(id) || undefined)?.isPDFAttachment());

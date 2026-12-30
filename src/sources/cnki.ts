@@ -2,10 +2,8 @@ import type {
   Identifiers,
   MetaSource,
   RefItem,
-  RefTag,
   SourceRequestOptions,
 } from "../core/types";
-import { CITED_CHIP_COLOR } from "../core/types";
 import {
   isChinese,
   isHttpUrl,
@@ -14,7 +12,6 @@ import {
   titlesMatch,
 } from "../core/text";
 import { http } from "../core/http";
-import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
 import { getCNKIPassword } from "../utils/credentials";
 import { searchForms } from "./cnkiForms";
@@ -129,12 +126,6 @@ export async function searchCNKI(
   return null;
 }
 
-/** The page of the first hit. */
-export async function getCNKIURL(keywords: string): Promise<string | null> {
-  const [first] = (await searchCNKI(keywords)) ?? [];
-  return first?.url ?? null;
-}
-
 /* ---------------------------------------------------------------- import */
 
 const newItemOptions = (libraryID: number, collections: number[]) => ({
@@ -244,22 +235,9 @@ export async function importCNKIItem(
 /* -------------------------------------------------------------- metadata */
 
 /** Adds what only the paper's own page says. Often it is a captcha instead. */
-function addDetails(info: RefItem, tags: (RefTag | string)[], page: Document) {
+function addDetails(info: RefItem, page: Document) {
   info.title = textOf(page, ".brief h1, .wx-tit h1") || info.title;
   info.abstract = textOf(page, "#ChDivSummary") || undefined;
-  for (const link of Array.from(page.querySelectorAll(".keywords a"))) {
-    const keyword = (link as Element).textContent?.replace(/[;\s]/g, "");
-    if (keyword) tags.push(keyword);
-  }
-  // "下载：1234", among the numbers of pages and the like
-  const [, downloads] =
-    textOf(page, ".total-inform").match(/下载\D*(\d+)/) ?? [];
-  if (downloads)
-    tags.push({
-      text: downloads,
-      color: "#cc7c08",
-      tip: getString("tag-download-tip"),
-    });
 }
 
 async function getInfoByTitle(
@@ -273,13 +251,7 @@ async function getInfoByTitle(
   const hit = hits?.find((row) => titlesMatch(row.title, title));
   if (!hit) return null;
 
-  const tags: (RefTag | string)[] = [];
-  if (/\d/.test(hit.citation ?? ""))
-    tags.push({
-      text: hit.citation!,
-      color: CITED_CHIP_COLOR,
-      tip: getString("tag-cited-tip", { args: { source: "CNKI" } }),
-    });
+  const cited = hit.citation?.trim() ?? "";
   const info: RefItem = {
     source: "cnki",
     type: "journalArticle",
@@ -289,7 +261,7 @@ async function getInfoByTitle(
     authors: hit.authors,
     primaryVenue: hit.venue,
     year: hit.date?.match(/\d{4}/)?.[0],
-    tags,
+    citationCount: /^\d+$/.test(cited) ? Number(cited) : undefined,
   };
   const page = await http.getText(hit.url, {
     ...options,
@@ -298,7 +270,7 @@ async function getInfoByTitle(
   });
   if (page)
     try {
-      addDetails(info, tags, parseHTML(page));
+      addDetails(info, parseHTML(page));
     } catch (e) {
       ztoolkit.log("[cnki] unreadable paper page", e);
     }

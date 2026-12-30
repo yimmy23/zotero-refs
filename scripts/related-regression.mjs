@@ -272,7 +272,6 @@ test("conflicting records and ambiguous identifier bridges are preserved", () =>
 
 test("snapshot and fused refs deeply isolate input metadata", () => {
   const original = ref({ DOI: "10.1234/a" }, "Original", {
-    tags: [{ text: "tag" }],
     firstAuthors: ["First"],
     correspondingAuthors: ["Last"],
     references: [ref({ PMID: "3" })],
@@ -283,7 +282,6 @@ test("snapshot and fused refs deeply isolate input metadata", () => {
   const changed = result.items[0].ref;
   changed.authors[0] = "Changed";
   changed.identifiers.PMID = "2";
-  changed.tags[0].text = "changed";
   changed.firstAuthors[0] = "changed";
   changed.correspondingAuthors[0] = "changed";
   changed.references[0].authors[0] = "changed";

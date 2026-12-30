@@ -10,7 +10,10 @@ export interface ButtonOptions {
   name?: string;
   tip?: string;
   /** "main" is the one step that is most likely next. */
-  kind?: "plain" | "soft" | "main";
+  kind?: "plain" | "soft" | "main" | "link";
+  disabled?: boolean;
+  /** Finds the button again when what is around it was drawn anew. */
+  key?: string;
   /** A mouse shortcut for something the keyboard reaches in another way. */
   pointer?: boolean;
   run(event: MouseEvent): void;
@@ -24,11 +27,15 @@ export function button(
   const element = el(
     doc,
     "button",
-    `refs-button is-${kind}${label ? "" : " is-icon"}`,
+    kind === "link"
+      ? "refs-link"
+      : `refs-button is-${kind}${label ? "" : " is-icon"}`,
     options.icon && icon(doc, options.icon),
     label && el(doc, "span", "", label),
   );
   element.type = "button";
+  element.disabled = !!options.disabled;
+  if (options.key) element.dataset.key = options.key;
   if (options.pointer) element.tabIndex = -1;
   if (!label) name(element, options.name ?? "", options.tip);
   else if (options.tip) element.title = options.tip;
@@ -214,31 +221,38 @@ export const buttonsCSS = `
   border-radius: 6px;
   background-color: var(--fill-quinary);
 }
+/*
+ * A count that has no room next to its name wraps out of sight. The one of
+ * the open tab stays the longest.
+ */
 .refs-tabs > button {
   appearance: none;
   display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
+  flex: 0 10000 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
   gap: 4px;
-  min-width: 0;
+  min-width: min-content;
   height: 20px;
   min-height: 0;
   max-height: none;
   margin: 0;
-  padding: 0 9px;
+  padding: 0 clamp(6px, 2.6cqi, 9px);
   border: 0;
   border-radius: 4px;
+  overflow: hidden;
   background: none;
   color: var(--refs-note);
   font: inherit;
   font-size: var(--refs-font-small);
-  line-height: 1;
+  line-height: 20px;
   white-space: nowrap;
   cursor: default;
 }
-.refs-tabs > button > span:first-child { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
 .refs-tabs > button:hover { color: var(--fill-primary); }
 .refs-tabs > button[aria-selected="true"] {
+  flex-shrink: 1;
   background-color: var(--refs-raised);
   color: var(--fill-primary);
   box-shadow: 0 0 0 .5px var(--fill-quarternary), 0 1px 1px rgb(0 0 0 / 6%);

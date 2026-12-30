@@ -3,6 +3,7 @@ import { holdingOf, isWorking } from "../model/holdings";
 import { getString } from "../utils/locale";
 import { clearTimeout, setTimeout } from "../utils/window";
 import { el, name } from "./dom";
+import type { Child } from "./dom";
 import { icon } from "./icons";
 import type { IconName } from "./icons";
 import type { RowView } from "./listbox";
@@ -60,10 +61,11 @@ export function slotOf(
   };
 }
 
-const SLOT_ICON = { add: "plus", link: "link", held: "check" } as const;
+const SLOT_ICON = { link: "link", held: "check" } as const;
 
 function slotMark(doc: Document, slot: Slot): Element | undefined {
-  if (slot.kind === "unknown") return undefined;
+  // The plus is on most of the rows, so it is only a background.
+  if (slot.kind === "unknown" || slot.kind === "add") return undefined;
   if (slot.kind === "working") return el(doc, "span", "refs-spinner");
   return slot.reading
     ? statusMark(doc, slot.reading)
@@ -71,7 +73,7 @@ function slotMark(doc: Document, slot: Slot): Element | undefined {
 }
 
 /** A button for the pointer; the keyboard has the menu and its shortcuts. */
-function part(doc: Document, act: string, tip: string, ...content: Element[]) {
+function part(doc: Document, act: string, tip: string, ...content: Child[]) {
   const element = el(doc, "button", "refs-part", ...content);
   element.type = "button";
   element.tabIndex = -1;
@@ -86,6 +88,9 @@ export function paperRow(
   options: RowOptions,
 ): RowView {
   const element = el(doc, "div", "refs-row");
+  element.addEventListener("mouseenter", () => toolsIn(element), {
+    once: true,
+  });
   let drawn = "";
   return {
     element,
@@ -115,6 +120,9 @@ export function paperRow(
   };
 }
 
+/** The line ends in front of a dot, never behind it. */
+const DOT = " ·\u00a0";
+
 function paint(
   doc: Document,
   element: HTMLElement,
@@ -135,17 +143,15 @@ function paint(
     ? getString("do-find-entry", { args: { number } })
     : "";
   const digits = place
-    ? part(doc, "number", place, el(doc, "span", "", number))
+    ? part(doc, "number", place, number)
     : el(doc, "span", "", number);
   digits.classList.add("refs-row-number");
   const heading = el(doc, "div", "refs-row-title", title);
-  const parts = printed
-    ? [el(doc, "span", "", getString("row-unnamed"))]
-    : [
-        facts.who && el(doc, "span", "", facts.who),
-        facts.cited && el(doc, "span", "", facts.cited),
-        facts.journal && el(doc, "span", "refs-row-journal", facts.journal),
-      ];
+  const known = printed
+    ? [getString("row-unnamed")]
+    : [facts.who, facts.cited, facts.journal].filter(Boolean);
+  const words = known.join(DOT);
+  const line = el(doc, "div", "refs-row-facts", words);
   if (retracted) {
     const mark = el(
       doc,
@@ -154,46 +160,52 @@ function paint(
       getString("retracted-badge"),
     );
     mark.title = getString("retracted-tip");
-    parts.unshift(mark);
+    line.prepend(mark, words && DOT);
+    known.unshift(mark.textContent!);
   }
-  const line = el(doc, "div", "refs-row-facts", ...parts);
+  const tools = element.querySelector(".refs-row-tools");
   const mark = slotMark(doc, slot);
   const end =
     slot.kind === "unknown" || slot.kind === "working"
       ? el(doc, "span", "", mark)
-      : part(doc, "slot", slot.tip, mark!);
+      : part(doc, "slot", slot.tip, mark);
   end.classList.add("refs-row-slot", `is-${slot.kind}`);
   element.classList.toggle("is-printed", printed);
   element.setAttribute(
     "aria-label",
-    [
-      number,
-      title,
-      ...parts.map((entry) => entry && entry.textContent),
-      slot.kind !== "unknown" && slot.tip,
-    ]
+    [number, title, ...known, slot.kind !== "unknown" && slot.tip]
       .filter(Boolean)
       .join(". "),
   );
   element.replaceChildren(
     digits,
     el(doc, "div", "refs-row-text", heading, line),
-    el(
+    ...(tools ? [tools] : []),
+    end,
+  );
+}
+
+/** The two buttons only the row under the pointer shows. */
+function toolsIn(row: HTMLElement): Element {
+  const doc = row.ownerDocument!;
+  let tools = row.querySelector(".refs-row-tools");
+  if (!tools) {
+    tools = el(
       doc,
       "div",
       "refs-row-tools",
       part(doc, "copy", getString("row-copy"), icon(doc, "copy")),
       part(doc, "more", getString("row-more"), icon(doc, "more")),
-    ),
-    end,
-  );
+    );
+    row.insertBefore(tools, row.lastElementChild);
+  }
+  return tools;
 }
 
 /** Say on the row itself that it is on the clipboard now. */
 export function flashCopied(row: HTMLElement) {
   const doc = row.ownerDocument!;
-  const button = row.querySelector("[data-act=copy]");
-  if (!button) return;
+  const button = toolsIn(row).querySelector("[data-act=copy]")!;
   const swap = (to: IconName) => button.replaceChildren(icon(doc, to));
   clearTimeout(flashing.get(row));
   row.classList.add("is-copied");
@@ -213,12 +225,13 @@ const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /**
  * Correct a citation where it stands. Enter or leaving the field keeps the
- * change, Escape drops it; `done` gets the new text only if there is one.
+ * change, Escape drops it; `done` gets the new text only if there is one,
+ * and `left` if the user has gone somewhere else already.
  */
 export function editRow(
   row: HTMLElement,
   text: string,
-  done: (text?: string) => void,
+  done: (text: string | undefined, left: boolean) => void,
 ) {
   if (row.classList.contains("is-editing")) return;
   const doc = row.ownerDocument!;
@@ -234,13 +247,13 @@ export function editRow(
     el(doc, "div", "refs-row-hint", getString("row-edit-hint")),
   );
   let open = true;
-  const close = (keep: boolean) => {
+  const close = (keep: boolean, left = false) => {
     if (!open) return;
     open = false;
     const value = flat(field.value);
     row.classList.remove("is-editing");
     box.remove();
-    done(keep && value && value !== flat(text) ? value : undefined);
+    done(keep && value && value !== flat(text) ? value : undefined, left);
   };
   field.addEventListener("keydown", (event: KeyboardEvent) => {
     event.stopPropagation();
@@ -254,7 +267,7 @@ export function editRow(
   });
   field.addEventListener("blur", () => {
     // Still active: only the window went to the back.
-    if (doc.activeElement !== field) close(true);
+    if (doc.activeElement !== field) close(true, true);
   });
   row.classList.add("is-editing");
   row.append(box);
@@ -317,19 +330,17 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
 }
 .refs-row.is-printed .refs-row-title { -webkit-line-clamp: 3; }
 .refs-row-facts {
-  display: flex;
-  flex-wrap: wrap;
-  height: 1.42em;
+  display: -webkit-box;
+  min-height: 1.42em;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   color: var(--refs-note);
   font-size: var(--refs-font-small);
   line-height: 1.42;
+  overflow-wrap: anywhere;
 }
-.refs-row-facts > span { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.refs-row-facts > span + span::before { content: " · "; white-space: pre; }
-.refs-row-facts > .refs-row-journal { flex: 1 1 7em; max-width: max-content; }
 .refs-retracted { color: var(--refs-error); font-weight: 600; }
-.refs-retracted + span::before { color: var(--refs-note); font-weight: 400; }
 .refs-row-tools { position: absolute; inset-block-end: 1px; inset-inline-end: 28px; display: none; }
 .refs-row-tools > .refs-part { width: 24px; height: 22px; }
 .refs-row-tools > .refs-part:hover,
@@ -337,7 +348,11 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
 :is(.refs-row:hover, .refs-row.is-copied) .refs-row-tools { display: flex; }
 :is(.refs-row:hover, .refs-row.is-copied) .refs-row-facts { margin-inline-end: 50px; }
 .refs-row-slot { display: grid; width: 24px; height: 24px; place-items: center; }
-.refs-row-slot.is-add { color: var(--refs-accent-icon); }
+.refs-row-slot.is-add {
+  background:
+    linear-gradient(var(--refs-accent-icon) 0 0) 50% / 10px 1px no-repeat,
+    linear-gradient(var(--refs-accent-icon) 0 0) 50% / 1px 10px no-repeat;
+}
 .refs-spinner {
   width: 12px;
   height: 12px;

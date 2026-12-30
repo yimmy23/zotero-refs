@@ -15,6 +15,7 @@ import {
   isCurrent,
   listFor,
   shownView,
+  soon,
   tell,
 } from "./list";
 import type { ListView, PaperList } from "./list";
@@ -54,8 +55,11 @@ const lists = new Map<string, CitationList>();
 const pagesFor = (query: CitationQuery): Pages => ({
   query,
   refs: [],
+  found: undefined,
   nextOffset: 0,
   exhausted: false,
+  source: undefined,
+  pageSize: undefined,
   seen: new Map(),
 });
 
@@ -112,6 +116,27 @@ export function hasCitationSource(subject: Subject): boolean {
   return Object.values(subjectIdentifiers(subject)).some(Boolean);
 }
 
+/**
+ * Show the list in a view. Where it may ask by itself, `question` says what
+ * the view wants to know, and the answer follows soon.
+ */
+export function showCitations(
+  list: CitationList,
+  view: ListView,
+  question?: () => CitationQuery,
+) {
+  cancelSoon(view);
+  list.views.add(view);
+  view.update("rows");
+  if (question && hasCitationSource(list.subject) && !answers(list, question()))
+    soon(
+      list,
+      view,
+      "citations.load",
+      () => void askCitations(list, question()),
+    );
+}
+
 /** The next page, or a failed one again. */
 export async function loadMoreCitations(list: CitationList) {
   if (list.loading || (list.exhausted && !list.asking)) return;
@@ -123,22 +148,35 @@ const sameQuestion = (a: CitationQuery, b: CitationQuery) =>
   !!a.reviews === !!b.reviews &&
   (a.words || "") === (b.words || "");
 
+/** Is this the question whose answer is shown? */
+const answers = (list: CitationList, query: CitationQuery) =>
+  !list.asking &&
+  sameQuestion(query, list.query) &&
+  (list.refs.length > 0 || list.exhausted);
+
 /** Sort or narrow the whole list, not only the pages that are here. */
 export async function askCitations(list: CitationList, query: CitationQuery) {
-  if (sameQuestion(query, (list.asking ?? list).query)) return;
-  const back = sameQuestion(query, list.query);
-  list.asking = back ? undefined : pagesFor(query);
-  if (!back || (!list.refs.length && !list.exhausted)) {
+  if (!hasCitationSource(list.subject)) return;
+  if (list.loading && sameQuestion(query, (list.asking ?? list).query)) return;
+  list.asking = sameQuestion(query, list.query) ? undefined : pagesFor(query);
+  if (!answers(list, query)) {
     await loadPage(list, list.asking ?? list);
     return;
   }
-  // The answer to this question is still shown: only drop the other one.
+  // Another question was asked in the meantime: its answer isn't wanted now.
+  if (!list.loading && !list.failed) return;
   list.request++;
   list.loading = list.failed = false;
   tell(list, "status");
 }
 
-async function loadPage(list: CitationList, pages: Pages) {
+/** The same question once more, past what is remembered of the answer. */
+export async function reloadCitations(list: CitationList) {
+  list.asking = pagesFor((list.asking ?? list).query);
+  await loadPage(list, list.asking, true);
+}
+
+async function loadPage(list: CitationList, pages: Pages, refresh = false) {
   if (!shownView(list) || !hasCitationSource(list.subject)) return;
   const request = ++list.request;
   const current = () => list.request === request && !!shownView(list);
@@ -159,7 +197,7 @@ async function loadPage(list: CitationList, pages: Pages) {
       {
         only: pages.source,
         query: pages.query,
-        cachePolicy: list.failed ? "refresh" : "default",
+        cachePolicy: refresh || list.failed ? "refresh" : "default",
       },
     );
     if (!current()) return;
@@ -207,6 +245,14 @@ async function loadPage(list: CitationList, pages: Pages) {
 export function leaveCitations(list: CitationList, view: ListView) {
   cancelSoon(view);
   list.views.delete(view);
+  if (list.views.size) return;
+  // A search ends with the last one who looks at it.
+  const { words, reviews } = list.query;
+  if (!list.asking && !words && !reviews) return;
+  list.request++;
+  list.loading = list.failed = false;
+  list.asking = undefined;
+  if (words || reviews) Object.assign(list, pagesFor({}));
 }
 
 export function forgetCitations(removed: ReadonlySet<number>) {

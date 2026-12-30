@@ -1,5 +1,6 @@
 import { clearTimeout, setTimeout } from "../utils/window";
 import { guard } from "../utils/guard";
+import { getPref } from "../utils/prefs";
 import { isSameSubject } from "../core/subject";
 import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
@@ -51,10 +52,19 @@ export function shownView(list: PaperList): ListView | undefined {
   return [...list.views].find((view) => isShown(list, view));
 }
 
+/** May the lists of this paper ask online without a click? */
+export function mayAsk({ item }: Subject): boolean {
+  if (!getPref("autoRefresh")) return false;
+  const excluded = String(getPref("notAutoRefreshItemTypes") || "")
+    .split(",")
+    .map((type) => type.trim());
+  return !item || !excluded.includes(item.itemType);
+}
+
 const timers = new WeakMap<ListView, number>();
 
 /** Lists load by themselves only once the user has stayed on a paper. */
-const SETTLE = 350;
+const SETTLE = 250;
 
 export function soon(
   list: PaperList,
@@ -68,12 +78,19 @@ export function soon(
     setTimeout(
       guard(name, () => {
         timers.delete(view);
-        if (isShown(list, view)) run();
+        if (!isShown(list, view)) return;
+        run();
+        // By now it is loading, or there was nothing to do after all.
+        view.update("status");
       }),
       SETTLE,
     ),
   );
+  view.update("status");
 }
+
+/** Will something be done for this view in a moment? */
+export const isDue = (view: ListView) => timers.has(view);
 
 export function cancelSoon(view: ListView) {
   clearTimeout(timers.get(view));

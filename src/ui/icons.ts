@@ -20,7 +20,7 @@ const PATHS = {
   page: "M4 2.5h5l3 3v8H4zM9 2.5v3h3M6 8h4M6 10.5h4",
   plus: "M8 3.5v9M3.5 8h9",
   quote:
-    "M3 5.5h3.5v3.2c0 1.8-1 2.9-2.7 3.3M9.5 5.5H13v3.2c0 1.8-1 2.9-2.7 3.3M3 5.5v3h3.5M9.5 5.5v3H13",
+    "M6.5 8.5h-4v-4h4v4c0 1.9-.9 3-2.5 3.6M13.5 8.5h-4v-4h4v4c0 1.9-.9 3-2.5 3.6",
   refresh: "M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3",
   reveal: "M2.5 3.5h11v9h-11zM6 3.5v9M8 6.5h3.5M8 9h3.5",
   right: "M6.5 5L9.5 8l-3 3",
@@ -36,8 +36,19 @@ export type IconName = keyof typeof PATHS;
 
 const SVG = "http://www.w3.org/2000/svg";
 
+/** A list shows hundreds of them, and a copy is made much faster. */
+const drawn = new WeakMap<Document, Map<IconName, Element>>();
+
 /** An icon in the colour of the words around it. */
 export function icon(doc: Document, name: IconName): Element {
+  let icons = drawn.get(doc);
+  if (!icons) drawn.set(doc, (icons = new Map()));
+  let first = icons.get(name);
+  if (!first) icons.set(name, (first = draw(doc, name)));
+  return first.cloneNode(true) as Element;
+}
+
+function draw(doc: Document, name: IconName): Element {
   const svg = doc.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("class", `refs-icon refs-icon-${name}`);

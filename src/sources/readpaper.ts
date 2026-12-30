@@ -1,14 +1,7 @@
-import type {
-  MetaSource,
-  RefItem,
-  RefTag,
-  SourceRequestOptions,
-} from "../core/types";
-import { CITED_CHIP_COLOR } from "../core/types";
+import type { MetaSource, RefItem, SourceRequestOptions } from "../core/types";
 import { htmlToText } from "../core/text";
 import { normalizeAbstractText } from "../core/abstractText";
 import { http } from "../core/http";
-import { getString } from "../utils/locale";
 
 /** ReadPaper (论文阅读平台), through the addresses that its own site calls. */
 const PAPERS =
@@ -42,12 +35,6 @@ async function bestGuess(
 }
 
 function toRef(paper: Paper, doi?: string): RefItem {
-  const tags: (RefTag | string)[] = [...(paper.venueTags ?? [])];
-  const cited = paper.citationCount ?? 0;
-  if (cited > 0) {
-    const tip = getString("tag-cited-tip", { args: { source: "ReadPaper" } });
-    tags.push({ text: cited, color: CITED_CHIP_COLOR, tip });
-  }
   const { summary, year } = paper;
   return {
     source: "readpaper",
@@ -62,7 +49,8 @@ function toRef(paper: Paper, doi?: string): RefItem {
       typeof summary === "string"
         ? normalizeAbstractText(summary) || undefined
         : undefined,
-    tags,
+    // It says 0 also where it does not know.
+    citationCount: paper.citationCount || undefined,
   };
 }
 

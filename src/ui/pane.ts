@@ -1,0 +1,491 @@
+import { config } from "../../package.json";
+import { itemSubject } from "../core/subject";
+import type { Subject } from "../core/subject";
+import type { RefItem } from "../core/types";
+import { numberText, shortNumber } from "../utils/format";
+import { guard, guardAsync } from "../utils/guard";
+import { getLocaleID, getString } from "../utils/locale";
+import { getPref, setPref } from "../utils/prefs";
+import { applyAccent } from "./accent";
+import { canEdit } from "./actions";
+import type { Place } from "./actions";
+import { button, searchField, tabs } from "./buttons";
+import { Card } from "./card";
+import { el, freshID } from "./dom";
+import { registerItemSection } from "./itemSection";
+import type { Chooser } from "./listbox";
+import { openMenu } from "./menu";
+import type { MenuEntry } from "./menu";
+import { NoticeStack } from "./notices";
+import { paperRow } from "./paperRow";
+import { Part } from "./part";
+import type { Relation, Sheet, SheetHost, Step } from "./sheet";
+import { CitationsSheet, ReferencesSheet, RelatedSheet } from "./sheets";
+
+/** The header of the section is Zotero's own; this is what it can be told. */
+type Header = Pick<
+  _ZoteroTypes.ItemPaneManagerSection.UIHookArgs,
+  "setSectionSummary" | "setSectionButtonStatus"
+>;
+
+/**
+ * What the paper in view cites, who cites it and what else is worth reading,
+ * in Zotero's side pane. One of the three lists is open at a time. The pane
+ * goes from paper to paper with its user: which list is open and how it is
+ * sorted stays the same.
+ */
+export class Pane implements SheetHost {
+  readonly element: HTMLElement;
+  readonly scroller: HTMLElement;
+  readonly notices: NoticeStack;
+  header?: Header;
+  private readonly sheets: readonly Sheet[];
+  private sheet: Sheet;
+  private readonly card: Card;
+  private readonly tabs;
+  private readonly find: HTMLButtonElement;
+  private readonly sort: HTMLButtonElement;
+  private readonly field;
+  private readonly blank: Part;
+  private readonly foot: Part;
+  /** The search field was opened. */
+  private searching = false;
+  private subject?: Subject;
+  private room?: ResizeObserver;
+
+  constructor(readonly doc: Document) {
+    const scroller = (this.scroller = el(doc, "div", "refs-scroller"));
+    scroller.id = freshID("panel");
+    scroller.setAttribute("role", "tabpanel");
+    this.notices = new NoticeStack(doc, scroller);
+    this.tabs = tabs<Relation>(doc, getString("trail"), (relation) => {
+      const sheet = this.sheets.find((one) => one.relation === relation);
+      if (sheet) this.turnTo(sheet);
+    });
+    this.find = button(doc, {
+      icon: "search",
+      name: getString("search"),
+      run: () => (this.field.element.hidden ? this.search() : this.unsearch()),
+    });
+    this.sort = button(doc, {
+      icon: "sort",
+      name: getString("sort"),
+      run: () => openMenu(doc, this.sheet.sortMenu(), this.sort),
+    });
+    this.sort.setAttribute("aria-haspopup", "menu");
+    this.field = searchField(doc, {
+      label: getString("search"),
+      change: (words) => this.sheet.search(words),
+      leave: () => this.unsearch(),
+      enter: () => this.focus(),
+    });
+    this.blank = new Part(el(doc, "div", "refs-blank"));
+    this.foot = new Part(el(doc, "div", "refs-foot"));
+    this.element = el(
+      doc,
+      "div",
+      "refs-ui refs-pane",
+      el(
+        doc,
+        "div",
+        "refs-pane-bar",
+        this.tabs.element,
+        el(doc, "span", "refs-space"),
+        this.find,
+        this.sort,
+      ),
+      el(doc, "div", "refs-busy"),
+      this.field.element,
+      this.notices.element,
+      scroller,
+      this.foot.element,
+    );
+    this.sheets = [
+      new ReferencesSheet(this),
+      new CitationsSheet(this),
+      new RelatedSheet(this),
+    ];
+    this.sheet = this.sheets[0];
+    this.sheet.open = true;
+    scroller.append(this.sheet.box.element, this.blank.element);
+    this.card = new Card(doc, {
+      element: this.element,
+      place: () => this.sheet.place,
+      rowOf: (ref) => this.sheet.box.viewOf(ref)?.element,
+      back: () => this.focus(),
+    });
+    this.paint();
+  }
+
+  // ---------- from paper to paper ----------
+
+  show(subject: Subject) {
+    applyAccent(this.doc);
+    this.measure();
+    if (subject.key !== this.subject?.key) this.leave();
+    this.subject = subject;
+    for (const sheet of this.sheets) sheet.show(subject);
+    this.paint();
+  }
+
+  /** Nothing of the last paper may be left when another one comes. */
+  leave() {
+    this.card.close();
+    this.subject = undefined;
+    this.searching = false;
+    for (const sheet of this.sheets) sheet.leave();
+    this.notices.clear();
+    this.paint();
+  }
+
+  dispose() {
+    this.leave();
+    this.room?.disconnect();
+    for (const sheet of this.sheets) sheet.dispose();
+  }
+
+  /** The section was opened or closed. */
+  sighted() {
+    if (!this.visible()) this.card.close();
+    for (const sheet of this.sheets) sheet.sighted();
+  }
+
+  visible() {
+    const { element } = this;
+    const section = element.closest("collapsible-section") as
+      (Element & { open?: boolean }) | null;
+    return element.isConnected && section?.open !== false;
+  }
+
+  /** The list may be as high as the side pane, and no higher. */
+  private measure() {
+    const view = this.element.closest(".zotero-view-item");
+    const Observer = this.doc.defaultView?.ResizeObserver;
+    if (!view || !Observer || this.room) return;
+    const room = new Observer(() =>
+      this.element.style.setProperty("--refs-room", `${view.clientHeight}px`),
+    );
+    room.observe(view);
+    this.room = room;
+  }
+
+  // ---------- the three lists ----------
+
+  turnTo(sheet: Sheet) {
+    const last = this.sheet;
+    if (sheet === last) return;
+    this.card.close();
+    this.sheet = sheet;
+    last.turn(false);
+    last.box.element.replaceWith(sheet.box.element);
+    sheet.turn(true);
+    this.paint();
+  }
+
+  changed(sheet: Sheet) {
+    if (sheet === this.sheet) this.paint();
+    else this.count();
+  }
+
+  row(ref: RefItem, { list: { subject }, number }: Place) {
+    return paperRow(this.doc, ref, {
+      number: (ref) => number?.(ref) ?? "",
+      linkable: !!subject.item,
+      editable: canEdit(subject.libraryID),
+    });
+  }
+
+  refresh() {
+    this.sheet.refresh();
+  }
+
+  openMore(at: Element) {
+    this.clear();
+    openMenu(this.doc, this.moreMenu(), at);
+  }
+
+  private moreMenu(): MenuEntry[] {
+    return [
+      ...this.sheet.moreMenu(),
+      null,
+      { label: getString("how-to"), icon: "info", run: () => this.help() },
+      { label: getString("settings"), icon: "gear", run: openSettings },
+    ];
+  }
+
+  private help() {
+    setPref("rowHelpSeen", true);
+    this.notices.show("help", {
+      kind: "info",
+      text: getString("how-to-text"),
+      closable: true,
+    });
+  }
+
+  // ---------- the card ----------
+
+  choose(ref: RefItem, by: Chooser) {
+    const { card, sheet } = this;
+    if (by === "menu" || sheet.box.selection.size !== 1) card.close();
+    else if (by === "pointer") card.toggle(ref);
+    else card.follow(ref);
+  }
+
+  hover(ref?: RefItem) {
+    this.card.hover(ref);
+  }
+
+  clear() {
+    this.card.close();
+  }
+
+  key(event: KeyboardEvent): boolean {
+    const { card } = this;
+    const { active } = this.sheet.box.selection;
+    switch (event.key) {
+      case " ":
+        if (active) card.toggle(active);
+        return true;
+      case "Escape":
+        return card.close();
+      case "Tab":
+        return !event.shiftKey && card.enter();
+      case "/":
+        this.search();
+        return true;
+    }
+    return false;
+  }
+
+  private focus() {
+    this.sheet.box.element.focus({ preventScroll: true });
+  }
+
+  // ---------- search ----------
+
+  private search() {
+    this.searching = true;
+    this.paint();
+    this.field.input.focus();
+  }
+
+  private unsearch() {
+    this.searching = false;
+    this.sheet.search("");
+    this.paint();
+    this.focus();
+  }
+
+  // ---------- an identifier for the paper ----------
+
+  /** Zotero's own field for it is in the same side pane. */
+  identify() {
+    const details = this.element.closest("item-details") as
+      (Element & { scrollToPane?(id: string, how: string): void }) | null;
+    details?.scrollToPane?.("info", "instant");
+    const info = details?.querySelector("info-box");
+    const field =
+      info?.querySelector('[fieldname="DOI"]') ??
+      info?.querySelector('[fieldname="extra"]');
+    (field as HTMLElement | null | undefined)?.focus();
+  }
+
+  // ---------- what is said about the lists ----------
+
+  /** How many papers each list has, on its tab and on the closed section. */
+  private count() {
+    const counted: string[] = [];
+    const tabs = this.sheets.map((sheet) => {
+      const label = getString(`tab-${sheet.relation}`);
+      const count = sheet.count();
+      const known = count === undefined ? "" : numberText(count);
+      const tip = [label, known].filter(Boolean).join(" ");
+      if (known) counted.push(tip);
+      const short = known && shortNumber(count!);
+      return { value: sheet.relation, label, count: short, tip };
+    });
+    this.tabs.show(tabs, this.sheet.relation);
+    this.header?.setSectionSummary(counted.join(" · "));
+  }
+
+  private paint() {
+    const { sheet, field, scroller, element } = this;
+    this.count();
+    element.classList.toggle("is-busy", sheet.busy);
+    this.header?.setSectionButtonStatus("refresh", { disabled: sheet.busy });
+    scroller.setAttribute("aria-busy", String(sheet.busy));
+    scroller.setAttribute("aria-label", getString(`tab-${sheet.relation}`));
+
+    const sorted = sheet.filtered || sheet.order !== sheet.orders[0];
+    this.sort.setAttribute("aria-pressed", String(sorted));
+    const hint = sheet.searchHint();
+    field.input.placeholder = hint;
+    field.input.setAttribute("aria-label", hint);
+    // Other words than the user's own: the list was cleared, or another one.
+    if (field.input.value.trim() !== sheet.words) field.set(sheet.words);
+    field.element.hidden = !this.searching && !sheet.words;
+    this.find.setAttribute("aria-pressed", String(!field.element.hidden));
+
+    const blank = sheet.rows.length ? undefined : sheet.blank();
+    sheet.box.element.hidden = !!blank;
+    this.blank.show(blank && [blank, blank.step?.label], () =>
+      blank?.title
+        ? [
+            el(this.doc, "b", "", blank.title),
+            blank.hint && el(this.doc, "p", "", blank.hint),
+            blank.step &&
+              this.step(
+                blank.step,
+                () => sheet.blank().step,
+                blank.step.main ? "main" : "soft",
+              ),
+          ]
+        : [],
+    );
+    const foot = sheet.foot();
+    this.foot.show([foot, foot.step?.label], () => {
+      if (!foot.text) return [];
+      const text = el(this.doc, "span", "refs-foot-text", foot.text);
+      text.title = foot.tip ?? foot.text;
+      return [
+        text,
+        el(this.doc, "span", "refs-space"),
+        foot.step && this.step(foot.step, () => sheet.foot().step, "link"),
+      ];
+    });
+    if (sheet.rows.length && getPref("rowHelpSeen") === false) this.help();
+  }
+
+  /** The button stays while what it does may become something else. */
+  private step(
+    { label, icon, disabled }: Step,
+    latest: () => Step | undefined,
+    kind: "main" | "soft" | "link",
+  ) {
+    return button(this.doc, {
+      kind,
+      label,
+      icon,
+      disabled,
+      key: "step",
+      run: () => latest()?.run(),
+    });
+  }
+}
+
+function openSettings() {
+  const pane = Zotero.PreferencePanes.pluginPanes.find(
+    ({ pluginID }) => pluginID === config.addonID,
+  );
+  if (pane?.id) Zotero.Utilities.Internal.openPreferences(pane.id);
+}
+
+// ---------- the section in Zotero's side pane ----------
+
+/** The library and every reader tab have a side pane of their own. */
+const panes = new WeakMap<HTMLElement, Pane>();
+
+function paneIn(body: HTMLElement): Pane {
+  let pane = panes.get(body);
+  if (!pane) {
+    pane = new Pane(body.ownerDocument!);
+    panes.set(body, pane);
+  }
+  if (!pane.element.isConnected) body.replaceChildren(pane.element);
+  return pane;
+}
+
+export function registerPane() {
+  const icons = `chrome://${config.addonRef}/content/icons`;
+  return registerItemSection({
+    paneID: "references",
+    pluginID: config.addonID,
+    header: {
+      l10nID: getLocaleID("item-section-trail-head-text"),
+      icon: `${icons}/quote.svg`,
+    },
+    sidenav: {
+      l10nID: getLocaleID("item-section-trail-sidenav-tooltip"),
+      icon: `${icons}/20/quote.svg`,
+    },
+    sectionButtons: [
+      {
+        type: "refresh",
+        icon: `${icons}/refresh.svg`,
+        l10nID: getLocaleID("section-refresh"),
+        onClick: guard("pane.refresh", ({ body }) =>
+          panes.get(body)?.refresh(),
+        ),
+      },
+      {
+        type: "more",
+        icon: `${icons}/more.svg`,
+        l10nID: getLocaleID("section-more"),
+        onClick: guard("pane.more", ({ body, event }) =>
+          panes.get(body)?.openMore(event.target as Element),
+        ),
+      },
+    ],
+    onItemChange: guard(
+      "pane.onItemChange",
+      ({ body, item, setEnabled, setSectionSummary }) => {
+        setEnabled(!!item?.isRegularItem?.());
+        panes.get(body)?.leave();
+        setSectionSummary("");
+      },
+    ),
+    onRender: () => {},
+    onAsyncRender: guardAsync("pane.onAsyncRender", async (props) => {
+      const { body, item } = props;
+      if (!item?.isRegularItem?.()) return;
+      const pane = paneIn(body);
+      pane.header = props;
+      pane.show(itemSubject(item));
+    }),
+    onToggle: guard("pane.onToggle", ({ body }) => panes.get(body)?.sighted()),
+    onDestroy: guard("pane.onDestroy", ({ body }) => {
+      panes.get(body)?.dispose();
+      panes.delete(body);
+    }),
+  });
+}
+
+export const paneCSS = `
+.refs-pane {
+  box-sizing: border-box;
+  padding: 4px 8px 6px;
+  container-type: inline-size;
+  color: var(--fill-primary);
+  font-size: var(--zotero-font-size, 13px);
+  line-height: 1.46;
+}
+.refs-pane [hidden] { display: none; }
+.refs-pane-bar { display: flex; align-items: center; margin-block-end: 5px; margin-inline-end: -5px; }
+.refs-busy { height: 2px; margin-block: -3px 1px; }
+.refs-pane.is-busy .refs-busy {
+  background: linear-gradient(var(--refs-accent), var(--refs-accent)) no-repeat 0 0 / 40% 100%;
+  animation: refs-pass 1.4s ease-in-out infinite;
+}
+@keyframes refs-pass { from { background-position-x: -67%; } to { background-position-x: 167%; } }
+.refs-pane > .refs-search { margin-block-end: 5px; }
+.refs-scroller {
+  max-height: max(220px, calc(var(--refs-room, 60vh) - 112px));
+  margin-inline: -6px;
+  overflow: hidden auto;
+}
+.refs-blank { padding: 10px 8px 12px; overflow-wrap: anywhere; }
+.refs-blank > b { display: block; font-weight: 600; }
+.refs-blank > p { margin: 2px 0 0; color: var(--refs-note); }
+.refs-blank > .refs-button { margin-block-start: 10px; }
+.refs-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  color: var(--refs-note);
+  font-size: var(--refs-font-small);
+}
+.refs-foot-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refs-foot > .refs-space { margin-inline: -5px; }
+.refs-foot > .refs-link { flex: none; }
+`;

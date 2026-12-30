@@ -2,8 +2,6 @@ import { getPref } from "../utils/prefs";
 import { cleanText, identifierKey } from "../core/text";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
 import type {
   CitationQuery,
   Identifiers,
@@ -11,7 +9,6 @@ import type {
   PagedRefs,
   ReferenceResult,
   RefItem,
-  RefTag,
   SourceRequestOptions,
 } from "../core/types";
 
@@ -135,19 +132,6 @@ function mapWork(w: any): RefItem {
         .filter(Boolean)
     : [];
 
-  const citationCount =
-    typeof w.cited_by_count === "number" ? w.cited_by_count : undefined;
-  const tags: RefTag[] =
-    citationCount && citationCount > 0
-      ? [
-          {
-            text: citationCount,
-            color: CITED_CHIP_COLOR,
-            tip: getString("tag-cited-tip", { args: { source: "OpenAlex" } }),
-          },
-        ]
-      : [];
-
   const oaUrl: string | undefined = w.open_access?.oa_url || undefined;
   const url = doi ? `https://doi.org/${doi}` : w.id;
 
@@ -163,8 +147,8 @@ function mapWork(w: any): RefItem {
     publishDate: w.publication_date,
     issn: cleanText(w.primary_location?.source?.issn_l),
     primaryVenue: cleanText(w.primary_location?.source?.display_name),
-    citationCount,
-    tags: tags.length ? tags : undefined,
+    citationCount:
+      typeof w.cited_by_count === "number" ? w.cited_by_count : undefined,
     oaUrl,
     url,
     abstract: reconstructAbstract(w.abstract_inverted_index),

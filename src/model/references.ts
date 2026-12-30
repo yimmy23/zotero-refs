@@ -9,7 +9,7 @@ import {
   refTextToInfo,
 } from "../core/text";
 import { fuseReferences } from "../core/fuse";
-import { SOURCE_NAME } from "../core/types";
+import type { FuseResult } from "../core/fuse";
 import type { RefItem, SourceID, SourceRequestOptions } from "../core/types";
 import {
   isSameSubject,
@@ -27,6 +27,7 @@ import {
   isCurrent,
   isShown,
   listFor,
+  mayAsk,
   shownView,
   soon,
   tell,
@@ -48,22 +49,30 @@ import type { ListView, PaperList } from "./list";
  * from the online sources and lives as long as the session.
  */
 
-export type EmptyMessage =
-  | "panel-empty"
-  | "panel-load-failed"
-  | "panel-no-source"
-  | "panel-not-found"
-  | "panel-not-found-pdf";
+/**
+ * Why a list is empty. "offline": the online sources could not be reached.
+ * "nowhere": neither they nor the PDF have it. "unlisted": they don't have
+ * it, and no PDF was open. "unknown": the paper has nothing to ask them by,
+ * and no PDF was open.
+ */
+export type Absence = "offline" | "nowhere" | "unlisted" | "unknown";
+
+/**
+ * What is worth knowing about the way the shown list was read.
+ * "partial": some of it could not be read. "unsure": where its entries begin
+ * was partly inferred. "unreviewed": the online check of the boundaries did
+ * not finish. "kept": a new list did not match the user's corrections.
+ */
+export type ReadNote = "partial" | "unsure" | "unreviewed" | "kept";
 
 export interface ReferenceList extends PaperList {
-  /** label naming what produced the shown list ("PDF + Crossref", …) */
-  sourceUsed?: string;
+  notes: ReadNote[];
+  /** When the shown list was read, in ms. */
+  readAt?: number;
   /** What each side is doing during a load. */
   progress?: { pdf?: string; online?: string };
-  importing: boolean;
   loadedOnce: boolean;
-  /** why the last attempt left the list empty */
-  emptyMessage?: EmptyMessage;
+  absence?: Absence;
   /** The last attempt brought nothing new; an older list is still shown. */
   failed?: boolean;
   /** the last attempt had no open PDF to read */
@@ -94,7 +103,7 @@ export function referencesOf(subject: Subject): ReferenceList {
     refs: [],
     loading: false,
     views: new Set(),
-    importing: false,
+    notes: [],
     loadedOnce: false,
     needsPDFRefresh: false,
     pdfRepairAttempted: false,
@@ -108,6 +117,14 @@ type Slot = "FUSED" | "PDF" | "API";
 async function saved(list: ReferenceList, slot: Slot) {
   const { item, key } = list.subject;
   return item ? refStorage.get(item, slot, key) : undefined;
+}
+
+/** Show a saved list: all of it, and as old as it is. */
+function showSaved(list: ReferenceList, slot: Slot) {
+  const { item } = list.subject;
+  list.partial = false;
+  list.notes = [];
+  list.readAt = item && refStorage.savedAt(item, slot);
 }
 
 function save(list: ReferenceList, slot: Slot, refs: RefItem[]) {
@@ -308,7 +325,10 @@ function isNameless(ref: RefItem): boolean {
 /** What the PDF prints and what the user corrected stays as it is. */
 function learn(ref: RefItem, work: RefItem) {
   ref.identifiers = { ...work.identifiers, ...ref.identifiers };
-  ref.citationCount = work.citationCount ?? ref.citationCount;
+  if (work.citationCount !== undefined) {
+    ref.citationCount = work.citationCount;
+    ref.countedBy = work.source;
+  }
   ref.retracted = work.retracted;
   ref.oaUrl = work.oaUrl ?? ref.oaUrl;
   if (ref.editBase) return;
@@ -368,27 +388,17 @@ function describeAll(list: ReferenceList) {
 
 // ---------- loading ----------
 
-/** mark the API-only tail rows so the user can tell them apart */
-function tagTail(refs: RefItem[], tailStart: number) {
-  for (let i = tailStart; i < refs.length; i++) {
-    refs[i] = {
-      ...refs[i],
-      tags: [
-        ...(refs[i].tags || []),
-        { text: "API", color: "#2da44e", tip: getString("row-api-only-tip") },
-      ],
-    };
-  }
-}
-
-const sourceName = (source?: string | null) =>
-  (source && SOURCE_NAME[source]) || source || "API";
+/** What only the online list has comes last, and says so. */
+const markTail = ({ refs, tailStart }: FuseResult) =>
+  refs.map((ref, index) =>
+    index < tailStart ? ref : { ...ref, onlineOnly: true },
+  );
 
 async function fetchReferences(
   list: ReferenceList,
   options: LoadOptions & {
     shouldCancel?: () => boolean;
-    onAvailable?: (refs: RefItem[], source: string) => void;
+    onAvailable?: (refs: RefItem[]) => void;
   },
 ): Promise<RefItem[]> {
   const current = () => isCurrent(list) && !options.shouldCancel?.();
@@ -413,8 +423,7 @@ async function fetchReferences(
     const fused = await saved(list, "FUSED");
     if (!current() || !unedited()) return [];
     if (fused?.length) {
-      list.sourceUsed = getString("panel-cached");
-      list.partial = false;
+      showSaved(list, "FUSED");
       return fused;
     }
   }
@@ -549,7 +558,7 @@ async function fetchReferences(
           identifiers: { ...ref.identifiers },
           authors: [...ref.authors],
         }));
-        options.onAvailable?.(snapshot, sourceName(api.source));
+        options.onAvailable?.(snapshot);
       }
     })
     .catch((error) => ztoolkit.log("[references] preview failed", error));
@@ -558,13 +567,13 @@ async function fetchReferences(
   if (!current()) return [];
   if (!pdfRefs.length && !api?.refs.length) {
     list.failed = true;
-    list.emptyMessage = onlineDown
-      ? "panel-load-failed"
+    list.absence = onlineDown
+      ? "offline"
       : reader
-        ? "panel-not-found-pdf"
+        ? "nowhere"
         : Object.values(subjectIdentifiers(list.subject)).some(Boolean)
-          ? "panel-not-found"
-          : "panel-no-source";
+          ? "unlisted"
+          : "unknown";
     return [];
   }
 
@@ -578,8 +587,7 @@ async function fetchReferences(
         : Promise.resolve(null),
   );
   if (!current()) return [];
-  const { tailStart, stats } = fused;
-  tagTail(fused.refs, tailStart);
+  const { stats } = fused;
   const partial = pdfIncomplete || api?.status === "partial";
   ztoolkit.log(
     `[references] fused pdf=${pdfRefs.length} api=${api?.refs.length ?? 0} -> ${fused.refs.length} (id=${stats.id} title=${stats.title} volPage=${stats.volPage} pos=${stats.positional} [${stats.posMode}] unmatched=${stats.unmatched} appended=${stats.appended})`,
@@ -591,9 +599,9 @@ async function fetchReferences(
     ? list.refs
     : ((await saved(list, "FUSED")) ?? []);
   if (!current() || !unedited()) return [];
-  const refs = retainEdits(fused.refs, previous);
+  const refs = retainEdits(markTail(fused), previous);
   if (!refs) {
-    list.sourceUsed = getString("panel-edits-preserved");
+    list.notes = ["kept"];
     list.partial = false;
     return previous;
   }
@@ -611,15 +619,11 @@ async function fetchReferences(
     save(list, "FUSED", refs);
   }
   if (!current()) return [];
-  const parts: string[] = [];
-  if (pdfRefs.length) parts.push("PDF");
-  if (api?.refs.length) parts.push(sourceName(api.source));
-  list.sourceUsed = parts.join(" + ");
   list.partial = partial;
-  if (reviewFailed) list.sourceUsed += " · " + getString("panel-review-failed");
-  if (partial)
-    list.sourceUsed +=
-      " · " + getString(inferred ? "panel-check-boundaries" : "panel-partial");
+  list.notes = [];
+  if (partial) list.notes.push(inferred ? "unsure" : "partial");
+  if (reviewFailed) list.notes.push("unreviewed");
+  list.readAt = Date.now();
   return refs;
 }
 
@@ -639,12 +643,11 @@ export async function loadReferences(
   };
   const previous = {
     refs: list.refs,
-    sourceUsed: list.sourceUsed,
+    notes: list.notes,
     partial: list.partial,
   };
   tell(list, "status");
   const watched = list.views.size > 0;
-  let previewSource = "";
   try {
     const refs = await fetchReferences(list, {
       ...options,
@@ -652,12 +655,10 @@ export async function loadReferences(
         if (watched && !shownView(list)) cancelled = true;
         return cancelled;
       },
-      onAvailable: (available, source) => {
+      onAvailable: (available) => {
         // Retain an existing list until final success, including its edits.
         if (list.refs.length) return;
         list.refs = available;
-        list.sourceUsed = `${source} · ${getString("panel-pdf-pending")}`;
-        previewSource = source;
         list.provisional = true;
         tell(list, "rows");
       },
@@ -676,7 +677,7 @@ export async function loadReferences(
     if (!isCurrent(list) || cancelled) return;
     ztoolkit.log("[references] refresh failed", e);
     list.failed = true;
-    list.emptyMessage = "panel-load-failed";
+    list.absence = "offline";
   } finally {
     list.loading = false;
     list.cancel = undefined;
@@ -690,7 +691,7 @@ export async function loadReferences(
       // they remain an incomplete, read-only list that is never persisted.
       list.provisional = false;
       list.partial = true;
-      list.sourceUsed = `${previewSource} · ${getString("panel-partial")}`;
+      list.notes = ["partial"];
       tell(list, "rows");
     }
     tell(list, "status");
@@ -717,6 +718,7 @@ function loadSoon(list: ReferenceList, view: ListView) {
 /** The fused list if one is saved, else whatever raw layers are (offline). */
 async function recall(list: ReferenceList, current: () => boolean) {
   let refs = await saved(list, "FUSED");
+  let slot: Slot = "FUSED";
   if (!current()) return;
   if (!refs?.length) {
     const [pdf, api] = await Promise.all([
@@ -730,25 +732,16 @@ async function recall(list: ReferenceList, current: () => boolean) {
       (api?.[0]?.source as string) ?? null,
     );
     if (!current()) return;
-    tagTail(fused.refs, fused.tailStart);
-    refs = fused.refs;
+    refs = markTail(fused);
+    slot = pdf?.length ? "PDF" : "API";
     if (cachingEnabled() && !list.needsPDFRefresh) save(list, "FUSED", refs);
   }
   // A load may have finished in the meantime; its list is newer.
   if (list.refs.length) return;
+  showSaved(list, slot);
   list.refs = refs;
   list.loadedOnce = true;
-  list.sourceUsed = getString("panel-cached");
   tell(list, "rows");
-}
-
-/** May the list of this paper ask online without a click? */
-function mayAsk({ item }: Subject): boolean {
-  if (!getPref("autoRefresh")) return false;
-  const excluded = String(getPref("notAutoRefreshItemTypes") || "")
-    .split(",")
-    .map((type) => type.trim());
-  return !item || !excluded.includes(item.itemType);
 }
 
 /** Could a load nobody asked for find anything? */
@@ -790,6 +783,8 @@ export async function showReferences(list: ReferenceList, view: ListView) {
   }
   if (list.needsPDFRefresh && list.pdfRepairAttempted) return;
   if (worthAsking(list.subject)) loadSoon(list, view);
+  // Nothing to ask by and nothing to read: that is known without trying.
+  else list.absence = "unknown";
 }
 
 /** The view is gone: stop what only it was waiting for. */

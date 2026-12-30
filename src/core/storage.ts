@@ -60,34 +60,20 @@ function sanitizeRef(r: any): RefItem | null {
     page: typeof r.page === "number" ? r.page : undefined,
     citationCount:
       typeof r.citationCount === "number" ? r.citationCount : undefined,
+    countedBy: str(r.countedBy) as RefItem["countedBy"],
     referenceCount:
       typeof r.referenceCount === "number" ? r.referenceCount : undefined,
     source: str(r.source) as RefItem["source"],
     url: isHttpUrl(r.url) ? r.url : undefined,
     oaUrl: isHttpUrl(r.oaUrl) ? r.oaUrl : undefined,
     retracted: r.retracted === true ? true : undefined,
-    // display-only tag fields; clickable fields (url/itemID/onClick) must
-    // never come back from the file
-    tags: Array.isArray(r.tags)
-      ? r.tags
-          .filter((t: any) => t && typeof t === "object")
-          .map((t: any) => ({
-            text:
-              typeof t.text === "string"
-                ? t.text.slice(0, 60)
-                : typeof t.text === "number"
-                  ? t.text
-                  : "",
-            color: /^#[0-9a-fA-F]{3,8}$/.test(String(t.color))
-              ? String(t.color)
-              : undefined,
-            tip: typeof t.tip === "string" ? t.tip.slice(0, 200) : undefined,
-          }))
-          .filter((t: any) => t.text !== "")
-          .slice(0, 4)
-      : undefined,
+    // Up to 1.5 this was a tag among others.
+    onlineOnly:
+      r.onlineOnly === true ||
+      (Array.isArray(r.tags) && r.tags.some((tag: any) => tag?.text === "API"))
+        ? true
+        : undefined,
   };
-  if (out.tags && !out.tags.length) out.tags = undefined;
   if (!out.text && !out.title) return null;
   return out;
 }
@@ -321,6 +307,11 @@ class RefStorage {
       return undefined;
     // Rows may enrich identifiers/bindings: never expose the stored snapshot.
     return entry.refs.map(sanitizeRef).filter((ref): ref is RefItem => !!ref);
+  }
+
+  /** When a list was saved, in ms, as far as that is known. */
+  savedAt(item: Zotero.Item, slot: string): number | undefined {
+    return this.cache[itemCacheKey(item)]?.[slot]?.t || undefined;
   }
 
   async set(

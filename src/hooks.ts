@@ -6,19 +6,9 @@ import { migrateCNKIPassword } from "./utils/credentials";
 import { config } from "../package.json";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
+import { libraryChanged } from "./model/holdings";
 import { forgetPapers } from "./model/papers";
-import { registerReferencesSection } from "./ui/section";
-import { registerCitationsSection } from "./ui/citations";
-import { registerRelatedSection } from "./ui/related";
-import {
-  registerGraphSection,
-  invalidateGraph,
-  removeMenus,
-} from "./ui/graphSection";
-import { destroyAllGraphViews } from "./graph/view";
-import { registerStyles, unregisterStyles } from "./ui/styles";
-import { closePopup, refreshRowStates } from "./ui/rows";
-import { clearPopupTranslations } from "./core/popupTranslation";
+import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import {
   registerItemMenus,
   registerWindowMenus,
@@ -63,10 +53,7 @@ const parts: Record<string, () => unknown> = {
   // Readers left open during an update still hold the old copy's callbacks.
   // They have to go before the same section IDs are registered again.
   "old sections": unregisterItemPaneSections,
-  references: registerReferencesSection,
-  "cited by": registerCitationsSection,
-  related: registerRelatedSection,
-  graph: registerGraphSection,
+  interface: startUI,
   "item menu": registerItemMenus,
 };
 
@@ -97,14 +84,12 @@ async function onStartup() {
 
 function onMainWindowLoad(win: _ZoteroTypes.MainWindow) {
   win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-addon.ftl`);
-  registerStyles(win as unknown as Window);
+  openWindow(win as unknown as Window);
   registerWindowMenus(win);
 }
 
 function onMainWindowUnload(win: Window) {
-  closePopup(win);
-  destroyAllGraphViews(win);
-  unregisterStyles(win);
+  closeWindow(win);
 }
 
 async function onShutdown() {
@@ -113,11 +98,8 @@ async function onShutdown() {
   if (observer) Zotero.Notifier.unregisterObserver(observer);
   observer = undefined;
   // What is on screen goes first, then what could draw it again.
-  closePopup();
-  clearPopupTranslations();
-  destroyAllGraphViews();
+  stopUI();
   unregisterItemPaneSections();
-  removeMenus();
   unregisterItemMenus();
   detachAllReaders();
   libraryIndex.unregister();
@@ -128,7 +110,7 @@ async function onShutdown() {
     ztoolkit.log("[shutdown] saved lists could not be written", error);
   }
   for (const win of Zotero.getMainWindows())
-    unregisterStyles(win as unknown as Window);
+    closeWindow(win as unknown as Window);
   ztoolkit.unregisterAll();
   // During an update the name may belong to the new copy already.
   const shared = Zotero as unknown as Record<string, unknown>;
@@ -149,12 +131,11 @@ function onTabs(event: string, ids: Array<string | number>, extra: any) {
 function onItems(event: string, ids: Array<string | number>) {
   const gone = event === "delete" || event === "trash";
   // Items can enter, leave or become related from anywhere in Zotero.
-  if (gone || event === "add" || event === "modify") refreshRowStates();
+  if (gone || event === "add" || event === "modify") libraryChanged();
   if (!gone) return;
   // Other tabs keep their lists. A deleted item can no longer be asked for,
   // so only the IDs are passed on.
   forgetPapers(new Set(ids.map(Number)));
-  invalidateGraph();
 }
 
 function onNotify(

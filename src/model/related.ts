@@ -1,4 +1,3 @@
-import { getPref } from "../utils/prefs";
 import { cloneRelatedRef, sameRelatedPaper } from "../core/related";
 import type { RelatedCandidate, RelatedResult } from "../core/related";
 import { hostIdentifiers, isHttpUrl } from "../core/text";
@@ -30,8 +29,8 @@ export interface RelatedList extends PaperList {
   result?: RelatedResult;
   /** When every source had answered. Only such an answer is reused. */
   savedAt?: number;
-  /** The user or the settings want recommendations for this paper. */
-  requested: boolean;
+  /** What the rows were last put together from. */
+  made?: { result?: RelatedResult; links: string };
   /** The request whose answer counts. */
   request: number;
   failed: boolean;
@@ -51,7 +50,6 @@ export function relatedOf(subject: Subject): RelatedList {
     evidence: [],
     loading: false,
     views: new Set(),
-    requested: false,
     request: 0,
     failed: false,
   }));
@@ -90,10 +88,14 @@ function zoteroRelated(item: Zotero.Item): RefItem[] {
   });
 }
 
-/** Put the list together again from the user's links and the last answer. */
+/** Put the list together from the user's links and the last answer. */
 function compose(list: RelatedList) {
-  const { subject } = list;
+  const { subject, result } = list;
   const own = subject.item ? zoteroRelated(subject.item) : [];
+  const links = JSON.stringify(own.map((ref) => [ref.libItemID, ref.title]));
+  // Nothing new: the same rows stay, and with them what was chosen.
+  if (list.made?.result === result && list.made?.links === links) return;
+  list.made = { result, links };
   // The fusion layer already deduplicates recommendations and retains
   // ambiguous ID bridges deliberately. Exclude only the paper itself and
   // the user's own links.
@@ -105,7 +107,7 @@ function compose(list: RelatedList) {
     },
     ...own,
   ];
-  const recommended = (list.result?.items ?? [])
+  const recommended = (result?.items ?? [])
     .filter(({ ref }) => !known.some((paper) => sameRelatedPaper(paper, ref)))
     .slice(0, SHOWN);
   // Rows enrich local bindings and can be imported. Never hand them the
@@ -126,7 +128,6 @@ export async function loadRelated(list: RelatedList, refresh = false) {
   if (!refresh && isKept(list)) return;
   const request = ++list.request;
   const owns = () => request === list.request && !!shownView(list);
-  list.requested = true;
   list.loading = true;
   list.failed = false;
   tell(list, "status");
@@ -162,31 +163,19 @@ export async function loadRelated(list: RelatedList, refresh = false) {
   }
 }
 
-function loadSoon(list: RelatedList, view: ListView) {
-  if (list.requested && !list.loading && hasRelatedSource(list.subject))
-    soon(list, view, "related.load", () => void loadRelated(list));
-}
-
-/** Show the list in a view that may be collapsed or hidden for now. */
-export function showRelated(list: RelatedList, view: ListView) {
+/**
+ * The view is on screen now, or it was collapsed or hidden: then nobody is
+ * asked any further. Recommendations follow soon, if it may `ask` for them.
+ */
+export function showRelated(list: RelatedList, view: ListView, ask: boolean) {
+  cancelSoon(view);
+  if (!isShown(list, view)) return stopUnseen(list);
+  // It was told nothing while it was away.
   list.views.add(view);
-  if (getPref("loadingRelated")) list.requested = true;
-  if (!isShown(list, view)) return;
   compose(list);
   view.update("rows");
-  if (!isKept(list)) loadSoon(list, view);
-}
-
-/** The view was opened, collapsed, or its window hidden. */
-export function toggleRelated(list: RelatedList, view: ListView) {
-  cancelSoon(view);
-  if (isShown(list, view)) {
-    // It was told nothing while it was away.
-    list.views.add(view);
-    compose(list);
-    view.update("rows");
-    if (!list.result?.complete) loadSoon(list, view);
-  } else stopUnseen(list);
+  if (ask && !isKept(list) && hasRelatedSource(list.subject))
+    soon(list, view, "related.load", () => void loadRelated(list));
 }
 
 function stopUnseen(list: RelatedList) {
