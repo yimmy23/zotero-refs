@@ -7,9 +7,10 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { config } from "../package.json";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
-import { registerReferencesSection, invalidatePanelState } from "./ui/section";
-import { registerCitationsSection, invalidateCitations } from "./ui/citations";
-import { registerRelatedSection, invalidateRelated } from "./ui/related";
+import { forgetPapers } from "./model/papers";
+import { registerReferencesSection } from "./ui/section";
+import { registerCitationsSection } from "./ui/citations";
+import { registerRelatedSection } from "./ui/related";
 import {
   registerGraphSection,
   invalidateGraph,
@@ -173,10 +174,7 @@ async function onNotify(
   if (type === "item" && (event === "delete" || event === "trash")) {
     // Preserve live subscriptions in other tabs. Deleted items need not be
     // retrievable via Items.get() when their notification arrives.
-    const removed = new Set(ids.map(Number));
-    invalidatePanelState(removed);
-    invalidateCitations(removed);
-    invalidateRelated();
+    forgetPapers(new Set(ids.map(Number)));
     invalidateGraph();
   }
 }

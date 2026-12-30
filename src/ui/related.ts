@@ -2,37 +2,30 @@ import { registerItemSection } from "./itemSection";
 import { createSearch, actionButton, setListMessage } from "./controls";
 import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
-import { getPref } from "../utils/prefs";
-import { itemStateKey } from "../core/storage";
-import type { Identifiers, RefItem } from "../core/types";
+import { itemSubject } from "../core/subject";
 import { SOURCE_NAME } from "../core/types";
-import { cloneRelatedRef, sameRelatedPaper } from "../core/related";
-import type { RelatedResult } from "../core/related";
-import { getRelatedByAPI } from "../sources";
-import { hostIdentifiers, isHttpUrl } from "../core/text";
-import { setTimeout, clearTimeout } from "../utils/window";
+import {
+  hasRelatedSource,
+  leaveRelated,
+  loadRelated,
+  relatedOf,
+  showRelated,
+  toggleRelated,
+} from "../model/related";
+import type { RelatedList } from "../model/related";
+import { isShown } from "../model/list";
+import type { ListView } from "../model/list";
 import { renderRefRow, filterRows } from "./rows";
 import { guard, guardAsync } from "../utils/guard";
 import type { RowContext } from "./rows";
 
 /**
  * "Related Papers" item pane section — recommendations for the current
- * item (the original plugin's 推荐关联, now in its own section instead of
- * hacking the native Related box). Manual links remain first; remote
- * recommendations retain their source-list evidence, not a probability.
+ * item. Manual links remain first; remote recommendations show which lists
+ * they came from (model/related.ts).
  */
 
-const cache = new Map<string, { result: RelatedResult; time: number }>();
-const CACHE_TTL = 30 * 60 * 1000;
-const CACHE_LIMIT = 40;
-const RESULT_LIMIT = 20;
-const views = new WeakMap<
-  HTMLElement,
-  {
-    dispose(): void;
-    sync(): void;
-  }
->();
+const panels = new WeakMap<HTMLElement, { dispose(): void; toggle(): void }>();
 
 function isOpen(body: HTMLElement): boolean {
   const section = body.closest("collapsible-section") as
@@ -41,37 +34,46 @@ function isOpen(body: HTMLElement): boolean {
   return section?.open !== false && !!doc && !doc.hidden;
 }
 
-function idsOf(item: Zotero.Item): Identifiers | null {
-  const ids = hostIdentifiers(item);
-  return Object.keys(ids).length ? ids : null;
+/** What the sources answered, next to the ranking. */
+function sourceStatus(list: RelatedList): string {
+  if (!hasRelatedSource(list.subject))
+    return getString("related-no-identifier");
+  if (list.failed) return getString("panel-load-failed");
+  const { result } = list;
+  if (!result) return "";
+  const available = result.sources.filter(({ status }) => status === "ready");
+  const unavailable = available.length < result.sources.length;
+  return getString(
+    !result.complete
+      ? "related-loading-more"
+      : unavailable
+        ? available.length
+          ? "related-partial"
+          : "panel-load-failed"
+        : "related-ranking",
+    {
+      args: {
+        sources: available.map(({ source }) => SOURCE_NAME[source]).join(" + "),
+      },
+    },
+  );
 }
 
-function zoteroRelated(item: Zotero.Item): RefItem[] {
-  return item.relatedItems.flatMap((key: string): RefItem[] => {
-    try {
-      const related = Zotero.Items.getByLibraryAndKey(item.libraryID, key);
-      if (!related || related.deleted || !related.isRegularItem()) return [];
-      const url = related.getField("url") as string;
-      return [
-        {
-          identifiers: hostIdentifiers(related),
-          authors: related
-            .getCreators()
-            .map((creator: any) =>
-              [creator.firstName, creator.lastName].filter(Boolean).join(" "),
-            ),
-          title: related.getField("title") as string,
-          url: isHttpUrl(url) ? url : undefined,
-          type: related.itemType,
-          year: related.getField("year") as string,
-          libItemID: related.id,
-          source: "zotero",
-        },
-      ];
-    } catch {
-      return [];
-    }
-  });
+/** Why the list is empty. */
+function emptyMessage(list: RelatedList) {
+  const { result } = list;
+  if (!hasRelatedSource(list.subject)) return "related-no-identifier";
+  if (list.failed) return "panel-load-failed";
+  if (!result) return list.loading ? "panel-loading" : "related-empty";
+  if (!result.complete) return "panel-loading";
+  const unavailable = result.sources.filter(
+    ({ status }) => status === "unavailable",
+  ).length;
+  return unavailable === result.sources.length
+    ? "panel-load-failed"
+    : unavailable
+      ? "related-partial-empty"
+      : "related-empty-result";
 }
 
 export function registerRelatedSection() {
@@ -89,16 +91,18 @@ export function registerRelatedSection() {
     onItemChange: guard(
       "related.onItemChange",
       ({ body, item, setEnabled, setSectionSummary }) => {
-        views.get(body)?.dispose();
+        panels.get(body)?.dispose();
         // The collapsed header would otherwise keep the last item's count.
         setSectionSummary("");
         setEnabled(!!item?.isRegularItem?.());
         return true;
       },
     ),
-    onToggle: guard("related.onToggle", ({ body }) => views.get(body)?.sync()),
+    onToggle: guard("related.onToggle", ({ body }) =>
+      panels.get(body)?.toggle(),
+    ),
     onDestroy: guard("related.onDestroy", ({ body }) =>
-      views.get(body)?.dispose(),
+      panels.get(body)?.dispose(),
     ),
     onRender: () => {},
     onAsyncRender: guardAsync(
@@ -106,10 +110,11 @@ export function registerRelatedSection() {
       async ({ body, item, setSectionSummary }) => {
         if (!item?.isRegularItem?.()) return;
         const doc = body.ownerDocument!;
-        views.get(body)?.dispose();
+        panels.get(body)?.dispose();
         body.textContent = "";
-        (body as HTMLElement).classList.add("references-panel");
-        (body as HTMLElement).classList.add("references-related-panel");
+        body.classList.add("references-panel");
+        body.classList.add("references-related-panel");
+        const related = relatedOf(itemSubject(item));
 
         const toolbar = doc.createElement("div");
         toolbar.className = "references-toolbar";
@@ -122,10 +127,11 @@ export function registerRelatedSection() {
           getString("related-refresh"),
           getString("related-refresh-tip"),
         );
+        reload.addEventListener("click", () => void loadRelated(related, true));
         toolbar.append(reload);
         body.append(toolbar);
         const search = createSearch(
-          body as HTMLElement,
+          body,
           getString("related-search-placeholder"),
         );
         const status = doc.createElement("div");
@@ -146,226 +152,82 @@ export function registerRelatedSection() {
           editable: false,
           compact: true,
         };
-        const refs: RefItem[] = [];
-
-        const update = () => {
+        const paintRows = () => {
+          list.textContent = "";
+          related.refs.forEach((_, i) => {
+            const row = renderRefRow(ctx, related.refs, i);
+            row.classList.add("references-related-row");
+            const evidence = related.evidence[i];
+            const reason = doc.createElement("div");
+            reason.className = "references-related-reason";
+            reason.textContent = evidence
+              ? evidence
+                  .map(({ source, rank }) =>
+                    getString("related-source-rank", {
+                      args: { source: SOURCE_NAME[source], rank },
+                    }),
+                  )
+                  .join(" · ")
+              : getString("related-manual");
+            reason.title = getString(
+              evidence ? "related-ranking-tip" : "related-manual-tip",
+            );
+            row.append(reason);
+          });
+          if (search.value) filterRows(list, search.value);
+        };
+        const paintStatus = () => {
+          const { refs, result, loading } = related;
+          reload.disabled = loading || !hasRelatedSource(related.subject);
+          list.setAttribute("aria-busy", String(loading));
+          status.textContent = sourceStatus(related);
+          if (!refs.length) {
+            const message = emptyMessage(related);
+            setListMessage(list, getString(message));
+            // One line is enough to say why there is nothing.
+            if (
+              message === "panel-load-failed" ||
+              message === "related-no-identifier"
+            )
+              status.textContent = "";
+          }
           // Before a source has answered, an empty list is not zero papers.
           const known =
             refs.length > 0 ||
-            (!!last?.complete &&
-              last.sources.some((source) => source.status === "ready"));
+            (!!result?.complete &&
+              result.sources.some((source) => source.status === "ready"));
           count.textContent = known
             ? `${refs.length} ${getString("related-count-suffix")}`
             : "";
           setSectionSummary(known ? `${refs.length}` : "");
         };
-        const ids = idsOf(item);
-        reload.disabled = !ids;
-        const cacheKey = itemStateKey(item);
-        let timer: number | undefined;
-        let request = 0;
-        let loading = false;
-        let requested = !!getPref("loadingRelated");
         let disposed = false;
-        let last: RelatedResult | undefined;
-        const view = {
+        const view: ListView = {
+          live: () => !disposed && isOpen(body) && list.isConnected,
+          update: (change) => {
+            if (change === "rows") paintRows();
+            paintStatus();
+          },
+        };
+        const toggle = () => {
+          if (disposed) return;
+          toggleRelated(related, view);
+          // A collapsed section is told nothing, yet its button must not
+          // stay busy for the load that was just stopped.
+          if (!isShown(related, view)) paintStatus();
+        };
+        doc.addEventListener("visibilitychange", toggle);
+        panels.set(body, {
           dispose() {
             disposed = true;
-            request++;
-            clearTimeout(timer);
-            doc.removeEventListener("visibilitychange", onVisibility);
-            views.delete(body);
+            doc.removeEventListener("visibilitychange", toggle);
+            panels.delete(body);
+            leaveRelated(related, view);
           },
-          sync() {
-            if (disposed) return;
-            clearTimeout(timer);
-            timer = undefined;
-            if (!isOpen(body)) {
-              request++;
-              loading = false;
-              reload.disabled = !ids;
-              list.setAttribute("aria-busy", "false");
-            } else {
-              paint(last);
-              if (requested && !loading && !last?.complete)
-                timer = setTimeout(() => void load(true), 350);
-            }
-          },
-        };
-        const onVisibility = () => view.sync();
-        doc.addEventListener("visibilitychange", onVisibility);
-        views.set(body, view);
-        const current = () =>
-          !disposed &&
-          isOpen(body) &&
-          list.isConnected &&
-          itemStateKey(item) === cacheKey &&
-          addon.data.alive;
-        const paint = (result?: RelatedResult) => {
-          if (!current()) return;
-          last = result;
-          refs.splice(0, refs.length, ...zoteroRelated(item));
-          list.textContent = "";
-          const seed: RefItem = {
-            identifiers: hostIdentifiers(item),
-            authors: [],
-            title: item.getField("title") as string,
-          };
-          const reasons = refs.map(() => ({
-            text: getString("related-manual"),
-            title: getString("related-manual-tip"),
-          }));
-          // The fusion layer already deduplicates recommendations and retains
-          // ambiguous ID bridges deliberately. Exclude only host/manual links.
-          const excluded = [seed, ...refs];
-          let recommended = 0;
-          for (const candidate of result?.items || []) {
-            if (recommended >= RESULT_LIMIT) break;
-            if (excluded.some((ref) => sameRelatedPaper(ref, candidate.ref)))
-              continue;
-            // Rows enrich local bindings and can be imported. Never hand them
-            // the cached provider object or overwrite the paper's description.
-            refs.push(cloneRelatedRef(candidate.ref));
-            reasons.push({
-              text: candidate.evidence
-                .map(({ source, rank }) =>
-                  getString("related-source-rank", {
-                    args: { source: SOURCE_NAME[source], rank },
-                  }),
-                )
-                .join(" · "),
-              title: getString("related-ranking-tip"),
-            });
-            recommended++;
-          }
-          refs.forEach((_, i) => {
-            const row = renderRefRow(ctx, refs, i);
-            row.classList.add("references-related-row");
-            const reason = doc.createElement("div");
-            reason.className = "references-related-reason";
-            reason.textContent = reasons[i].text;
-            reason.title = reasons[i].title;
-            row.append(reason);
-          });
-          if (result) {
-            const available = result.sources.filter(
-              (source) => source.status === "ready",
-            );
-            const unavailable = result.sources.some(
-              (source) => source.status === "unavailable",
-            );
-            status.textContent = getString(
-              !result.complete
-                ? "related-loading-more"
-                : unavailable
-                  ? available.length
-                    ? "related-partial"
-                    : "panel-load-failed"
-                  : "related-ranking",
-              {
-                args: {
-                  sources: available
-                    .map(({ source }) => SOURCE_NAME[source])
-                    .join(" + "),
-                },
-              },
-            );
-          } else
-            status.textContent = ids ? "" : getString("related-no-identifier");
-          if (search.value) filterRows(list, search.value);
-          if (!refs.length) {
-            const unavailable =
-              result?.sources.filter(({ status }) => status === "unavailable")
-                .length || 0;
-            const emptyMessage = !result
-              ? ids
-                ? "related-empty"
-                : "related-no-identifier"
-              : !result.complete
-                ? "panel-loading"
-                : unavailable === result.sources.length
-                  ? "panel-load-failed"
-                  : unavailable
-                    ? "related-partial-empty"
-                    : "related-empty-result";
-            setListMessage(list, getString(emptyMessage));
-            if (
-              emptyMessage === "panel-load-failed" ||
-              emptyMessage === "related-no-identifier"
-            )
-              status.textContent = "";
-          }
-          update();
-        };
-        const load = async (useCache: boolean) => {
-          if (!ids || loading || !current()) return;
-          const generation = ++request;
-          const owns = () => current() && generation === request;
-          loading = true;
-          reload.disabled = true;
-          list.setAttribute("aria-busy", "true");
-          if (!refs.length) setListMessage(list, getString("panel-loading"));
-          try {
-            const saved = useCache ? cache.get(cacheKey) : undefined;
-            const fresh = saved && Date.now() - saved.time < CACHE_TTL;
-            const fetched = fresh
-              ? saved.result
-              : await getRelatedByAPI(
-                  ids,
-                  40,
-                  (partial) => {
-                    if (owns()) paint(partial);
-                  },
-                  owns,
-                  { cachePolicy: useCache ? "default" : "refresh" },
-                );
-            if (!owns()) return;
-            if (
-              fetched.complete &&
-              fetched.sources.every(({ status }) => status === "ready")
-            ) {
-              cache.delete(cacheKey);
-              if (cache.size >= CACHE_LIMIT) {
-                const oldest = cache.keys().next().value;
-                if (oldest !== undefined) cache.delete(oldest);
-              }
-              cache.set(cacheKey, {
-                result: fetched,
-                time: fresh ? saved.time : Date.now(),
-              });
-            }
-            paint(fetched);
-          } catch (error) {
-            ztoolkit.log("[related] fetch failed", error);
-            if (owns()) status.textContent = getString("panel-load-failed");
-          } finally {
-            if (generation === request) {
-              loading = false;
-              if (!disposed) {
-                reload.disabled = false;
-                list.setAttribute("aria-busy", "false");
-              }
-            }
-          }
-        };
-        reload.addEventListener("click", () => {
-          requested = true;
-          void load(false);
+          toggle,
         });
-        view.sync();
+        showRelated(related, view);
       },
     ),
   });
-}
-
-export function invalidateRelated(stateKeys?: string[]) {
-  if (!stateKeys) cache.clear();
-  else
-    for (const key of cache.keys())
-      if (
-        stateKeys.some(
-          (stateKey) => key === stateKey || key.startsWith(`${stateKey}@`),
-        )
-      )
-        cache.delete(key);
 }

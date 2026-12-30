@@ -2,6 +2,7 @@ import { config } from "../../package.json";
 import { getLocaleID, getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
 import { refStorage, itemStateKey } from "../core/storage";
+import { itemQuery } from "../core/subject";
 import { runBatchImport } from "../ui/batchImport";
 import { getReferencesByAPI } from "../sources";
 import { citationOf } from "../core/text";
@@ -30,7 +31,7 @@ async function refsFor(item: Zotero.Item): Promise<MenuReferences | null> {
     if (itemStateKey(item) !== identity) return null;
     if (cached?.length) return { refs: cached, partial: false };
   }
-  const result = await getReferencesByAPI(item);
+  const result = await getReferencesByAPI(itemQuery(item));
   if (itemStateKey(item) !== identity) return null;
   if (result?.refs.length) {
     for (const r of result.refs) {

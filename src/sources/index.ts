@@ -1,4 +1,5 @@
-import { hostIdentifiers, isChinese, titlesMatch } from "../core/text";
+import { isChinese, titlesMatch } from "../core/text";
+import type { PaperQuery } from "../core/subject";
 import { SOURCE_NAME } from "../core/types";
 import {
   RELATED_SOURCES,
@@ -115,7 +116,7 @@ export function infoCandidates(ref: RefItem): {
 }
 
 /**
- * Reference list of an item through web APIs.
+ * Reference list of a paper through web APIs.
  * Fallback chain: Crossref -> Semantic Scholar -> OpenAlex -> CNKI (Chinese).
  * Returns the source id used along with the references.
  */
@@ -125,7 +126,7 @@ export type ReferenceAPIResult = Omit<ReferenceResult, "items"> & {
 };
 
 export async function getReferencesByAPI(
-  item: Zotero.Item,
+  paper: PaperQuery,
   onStatus?: (msg: string) => void,
   options: SourceRequestOptions = {},
 ): Promise<ReferenceAPIResult | null> {
@@ -155,12 +156,9 @@ export async function getReferencesByAPI(
       ? { refs, source: src.id, status: "ok" as const }
       : null;
   };
-  const title = (item.getField("title") as string) || "";
-  const url = (item.getField("url") as string) || "";
-  const ids: Identifiers = hostIdentifiers(item);
-  if (/cnki/i.test(url)) ids.CNKI = url;
+  const { title, identifiers: ids } = paper;
 
-  if (ids.DOI || ids.PMID || ids.arXiv) {
+  if (ids.DOI || ids.PMID || ids.arXiv || ids.s2 || ids.openAlex) {
     // Crossref only knows DOIs; S2 / OpenAlex resolve PMID and arXiv too
     const chain = ids.DOI
       ? [crossref, semanticscholar, openalex]
@@ -192,21 +190,8 @@ export async function getReferencesByAPI(
   }
   // last try: resolve DOI by title then crossref/s2
   if (!ids.DOI && title && !isChinese(title)) {
-    const authors = item
-      .getCreatorsJSON()
-      .filter((creator) => creator.creatorType === "author")
-      .map(
-        (creator) =>
-          creator.name ||
-          [creator.firstName, creator.lastName].filter(Boolean).join(" "),
-      );
     const doi = await resolveDOIByTitle(
-      {
-        identifiers: ids,
-        title,
-        authors,
-        year: String(item.getField("date") || "").match(/\b\d{4}\b/)?.[0],
-      },
+      { identifiers: ids, title, authors: paper.authors(), year: paper.year },
       options,
     );
     if (doi) {

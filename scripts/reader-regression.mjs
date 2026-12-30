@@ -984,6 +984,7 @@ function addonLifecycleFixture() {
         },
       },
     },
+    "./model/papers": { forgetPapers: noop },
     "./ui/styles": { registerStyles: noop, unregisterStyles: noop },
     "./ui/rows": { closePopup: noop },
     "./core/popupTranslation": { clearPopupTranslations: noop },

@@ -304,6 +304,15 @@ function environment() {
     },
   };
   shared["./itemSection"] = load("src/ui/itemSection.ts", shared);
+  shared["../core/subject"] = load("src/core/subject.ts", {
+    "./storage": shared["../core/storage"],
+    "./text": text,
+  });
+  shared["../core/refExport"] = load("src/core/refExport.ts", {
+    "./text": text,
+  });
+  shared["./list"] = load("src/model/list.ts", shared);
+  shared["../model/list"] = shared["./list"];
   return { load, shared, globals, errors, timers, copied, preferences, prefs };
 }
 function host() {
@@ -530,17 +539,8 @@ test("a library match without a relation offers linking instead of import", asyn
   assert.equal(action.title, "row-relate-tip");
 });
 
-function formatter() {
-  const env = environment();
-  return env.load("src/ui/section.ts", {
-    ...env.shared,
-    "../core/fuse": {},
-    "../sources": {},
-    "../pdf/parser": {},
-    "./rows": {},
-    "./batchImport": {},
-  }).formatReferences;
-}
+const formatter = () =>
+  environment().shared["../core/refExport"].formatReferences;
 
 test("Markdown export preserves bracketed titles as one escaped link label", () => {
   const format = formatter();
@@ -690,12 +690,15 @@ test("zero citations remain exhausted and hide Load more on revisit", async () =
   };
   const module = env.load("src/ui/citations.ts", {
     ...env.shared,
-    "../sources": {
-      getCitationsByAPI: async () => {
-        calls++;
-        return { items: [], total: 0, source: "openalex" };
+    "../model/citations": env.load("src/model/citations.ts", {
+      ...env.shared,
+      "../sources": {
+        getCitationsByAPI: async () => {
+          calls++;
+          return { items: [], total: 0, source: "openalex" };
+        },
       },
-    },
+    }),
     "./rows": rowsModule(env),
   });
   module.registerCitationsSection();
@@ -730,9 +733,7 @@ test("badge and metadata filters select the same rows for batch import", async (
     "src/ui/section.ts",
     {
       ...env.shared,
-      "../core/fuse": {},
-      "../sources": {},
-      "../pdf/parser": {},
+      "../model/references": {},
       "./rows": rows,
       "./batchImport": {
         runBatchImport: async (_host, targets) => {
@@ -743,12 +744,12 @@ test("badge and metadata filters select the same rows for batch import", async (
     },
     "\nexport { buildToolbar };\n",
   );
-  section.buildToolbar(
-    body,
-    host(),
-    { refs, importing: false, renders: new Map() },
-    () => {},
-  );
+  section.buildToolbar(body, host(), {
+    subject: { key: "" },
+    refs,
+    importing: false,
+    views: new Set(),
+  });
   const list = append(body, "div", "references-list");
   refs.forEach((_, index) =>
     rows.renderRefRow({ hostItem: host(), list }, refs, index),
@@ -991,9 +992,7 @@ test("formatted and raw Chinese searches use the same row and batch-import key",
     "src/ui/section.ts",
     {
       ...env.shared,
-      "../core/fuse": {},
-      "../sources": {},
-      "../pdf/parser": {},
+      "../model/references": {},
       "./rows": rows,
       "./batchImport": {
         runBatchImport: async (_host, targets) => {
@@ -1004,12 +1003,12 @@ test("formatted and raw Chinese searches use the same row and batch-import key",
     },
     "\nexport { buildToolbar };\n",
   );
-  section.buildToolbar(
-    body,
-    host(),
-    { refs, importing: false, renders: new Map() },
-    () => {},
-  );
+  section.buildToolbar(body, host(), {
+    subject: { key: "" },
+    refs,
+    importing: false,
+    views: new Set(),
+  });
   const list = append(body, "div", "references-list");
   refs.forEach((_, index) =>
     rows.renderRefRow({ hostItem: host(), list }, refs, index),

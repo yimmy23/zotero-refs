@@ -20,8 +20,9 @@ const failure = (status, retryAfter) => ({
   getResponseHeader: () => retryAfter,
 });
 const host = {
-  getField: (key) =>
-    ({ title: "Synthetic host article", DOI: "10.5555/host" })[key] || "",
+  identifiers: { DOI: "10.5555/host" },
+  title: "Synthetic host article",
+  authors: () => [],
 };
 const paper = (id) => ({
   citedPaper: { paperId: `paper-${id}`, title: `Paper ${id}`, authors: [] },
