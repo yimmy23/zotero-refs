@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, URL } from "node:url";
 import { transformSync } from "esbuild";
+import { DATA, disk, earlier } from "./lib/disk.mjs";
 
 // Real cache/panel modules; only application I/O and browser mechanics are fake.
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -71,7 +72,7 @@ const deferred = () => {
   return { promise, resolve };
 };
 const tick = async () => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
+  for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 function host(id = 1, libraryID = 1) {
   const fields = {
@@ -169,10 +170,10 @@ function fixture(options = {}) {
     ["autoRefresh", true],
     ["notAutoRefreshItemTypes", ""],
   ]);
-  const timers = new Map(),
-    writes = [];
+  const timers = new Map();
   let sequence = 0;
-  const file = { raw: options.raw };
+  const files =
+    options.files ?? disk(options.earlier && earlier(options.earlier));
   class ProgressWindow {
     createLine() {
       return this;
@@ -191,24 +192,20 @@ function fixture(options = {}) {
   }
   const globals = {
     Zotero: {
-      DataDirectory: { dir: "/synthetic" },
-      File: {
-        getContentsAsync: async () => file.raw,
-        putContentsAsync: async (_path, raw) => {
-          file.raw = raw;
-          writes.push(raw);
-        },
-      },
+      DataDirectory: { dir: DATA },
       Items: { get: () => undefined, getByLibraryAndKey: () => undefined },
       Reader: { _readers: [] },
       Prefs: { get: () => undefined },
     },
     addon: { data: { alive: true } },
     ztoolkit: { log: () => {}, ProgressWindow },
-    PathUtils: { join: path.join },
+    PathUtils: files.PathUtils,
     IOUtils: {
-      exists: () =>
-        options.loadGate?.promise || Promise.resolve(file.raw !== undefined),
+      ...files.IOUtils,
+      exists: async (path) => {
+        await options.loadGate?.promise;
+        return files.IOUtils.exists(path);
+      },
     },
   };
   const windowTools = {
@@ -250,7 +247,9 @@ function fixture(options = {}) {
   const text = load("src/core/text.ts"),
     types = load("src/core/types.ts");
   const storage = load("src/core/storage.ts", {
-    "../utils/window": windowTools,
+    "./paperFiles": load("src/core/paperFiles.ts", {
+      "../utils/window": windowTools,
+    }),
     "./text": text,
   });
   const shared = {
@@ -356,8 +355,9 @@ function fixture(options = {}) {
     storage,
     prefs,
     timers,
-    writes,
-    file,
+    files,
+    /** What is written down for the one paper of most tests. */
+    saved: () => files.paper("1/SHAREDKEY")?.slots,
     /** How many loads are due once the user has stayed. */
     planned: () =>
       [...timers.values()].filter(({ ms }) => ms === SETTLE).length,
@@ -487,9 +487,8 @@ test("all persistent slots reject changed host identity and old request writes",
   assert.equal(await store.get(item, "API"), undefined);
   assert.equal(await store.get(item, "PDF"), undefined);
   await store.flush();
-  const persisted = JSON.parse(env.writes.at(-1));
-  assert.equal(persisted.items["1/SHAREDKEY"].FUSED.identity, fresh);
-  const reopened = fixture({ raw: env.file.raw });
+  assert.equal(env.saved().FUSED.identity, fresh);
+  const reopened = fixture({ files: env.files });
   assert.equal(
     (await reopened.storage.refStorage.get(item, "FUSED"))[0].title,
     "Paper B reference",
@@ -504,7 +503,7 @@ test("cache I/O captures identity before awaiting initial file load", async () =
     reference("Old request"),
   ]);
   item.fields.title = "Paper B";
-  gate.resolve(false);
+  gate.resolve();
   await pending;
   assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
 });
@@ -514,19 +513,18 @@ test("a read started for A cannot return B after delayed cache-file loading", as
   const future = host();
   future.fields.DOI = "10.5555/b";
   const identity = fixture().storage.itemStateKey(future);
-  const raw = JSON.stringify({
-    v: 2,
-    items: {
-      "1/SHAREDKEY": {
-        API: { identity, t: 1, refs: [reference("B reference")] },
-      },
-    },
-  });
   const gate = deferred(),
-    env = fixture({ raw, loadGate: gate });
+    env = fixture({
+      earlier: {
+        "1/SHAREDKEY": {
+          API: { identity, t: 1, refs: [reference("B reference")] },
+        },
+      },
+      loadGate: gate,
+    });
   const pending = env.storage.refStorage.get(item, "API");
   item.fields.DOI = "10.5555/b";
-  gate.resolve(true);
+  gate.resolve();
   assert.equal(await pending, undefined);
   assert.equal(
     (await env.storage.refStorage.get(item, "API"))[0].title,
@@ -535,20 +533,15 @@ test("a read started for A cannot return B after delayed cache-file loading", as
 });
 
 test("legacy unstamped entries remain recoverable but are never presented as verified references", async () => {
-  const raw = JSON.stringify({
-    v: 2,
-    items: {
-      "1/SHAREDKEY": { API: { t: 1, refs: [reference("Legacy reference")] } },
-    },
-  });
-  const env = fixture({ raw }),
+  const env = fixture({
+      earlier: {
+        "1/SHAREDKEY": { API: { t: 1, refs: [reference("Legacy reference")] } },
+      },
+    }),
     item = host();
   assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
   await env.storage.refStorage.flush();
-  assert.equal(
-    JSON.parse(env.writes.at(-1)).items["1/SHAREDKEY"].API.refs[0].title,
-    "Legacy reference",
-  );
+  assert.equal(env.saved().API.refs[0].title, "Legacy reference");
 });
 
 const pdfReferences = (count = 20) =>
@@ -563,17 +556,14 @@ function repairFixture(slots, { reader = true } = {}) {
   const item = host(),
     identity = fixture().storage.itemStateKey(item);
   const env = fixture({
-    raw: JSON.stringify({
-      v: 2,
-      items: {
-        "1/SHAREDKEY": Object.fromEntries(
-          Object.entries(slots).map(([slot, refs]) => [
-            slot,
-            { t: 1, identity, refs },
-          ]),
-        ),
-      },
-    }),
+    earlier: {
+      "1/SHAREDKEY": Object.fromEntries(
+        Object.entries(slots).map(([slot, refs]) => [
+          slot,
+          { t: 1, identity, refs },
+        ]),
+      ),
+    },
   });
   const openReader = () => {
     env.globals.Zotero.Items.get = () => ({
@@ -647,11 +637,11 @@ test("continuation cache rejection is narrow, anchored, and preserves the raw fi
     assert.equal(await store.get(item, "PDF"), undefined);
     assert.equal(await store.get(item, "FUSED"), undefined);
     assert.equal((await store.get(item, "API")).length, 16);
-    assert.equal(env.writes.length, 0, "reads must not rewrite old evidence");
+    assert.deepEqual(env.files.log.written, [], "reading changes nothing");
     await store.set(item, "FUSED", [reference("API-only replacement")]);
     await store.set(item, "PDF", pdfReferences());
     await store.flush();
-    const persisted = JSON.parse(env.file.raw).items["1/SHAREDKEY"];
+    const persisted = env.saved();
     assert.equal(persisted.PDF.t, 1);
     assert.equal(persisted.FUSED.t, 1);
     assert.equal(persisted.PDF.refs[9].text.includes("页"), true);
@@ -757,7 +747,7 @@ for (const slot of ["PDF", "FUSED"]) {
     assert.equal(parses, 0);
     assert.equal(await store.needsPDFRefresh(item), true);
     await store.flush();
-    assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"][slot].t, 1);
+    assert.equal(env.saved()[slot].t, 1);
     openReader();
     await panel.visit(item);
     assert.equal(
@@ -831,7 +821,7 @@ test("failed local repair clears old displayed refs, preserves cache, and does n
   assert.equal(panel.refs.length, 0);
   assert.equal(await store.get(item, "FUSED"), undefined);
   await store.flush();
-  assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
+  assert.equal(env.saved().PDF.t, 1);
   await model.loadReferences(state, {
     useCache: true,
     fromCurrentPage: false,
@@ -857,7 +847,7 @@ test("a new parse that still contains the continuation marker is never displayed
   assert.equal(await store.needsPDFRefresh(item), true);
   assert.equal(await store.get(item, "PDF"), undefined);
   await store.flush();
-  assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
+  assert.equal(env.saved().PDF.t, 1);
 });
 
 for (const failure of ["API", "fusion"]) {
@@ -894,10 +884,9 @@ for (const failure of ["API", "fusion"]) {
     assert.equal(await store.get(item, "FUSED"), undefined);
     assert.equal(await store.needsPDFRefresh(item), true);
     await store.flush();
-    const raw = JSON.parse(env.file.raw).items["1/SHAREDKEY"];
-    assert.equal(raw.PDF.t, 1);
-    assert.equal(raw.FUSED.t, 1);
-    const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+    assert.equal(env.saved().PDF.t, 1);
+    assert.equal(env.saved().FUSED.t, 1);
+    const reopened = fixture({ files: env.files }).storage.refStorage;
     assert.equal(await reopened.get(item, "FUSED"), undefined);
     assert.equal(await reopened.needsPDFRefresh(item), true);
   });
@@ -935,7 +924,7 @@ test("repair commit obeys save preferences and never alters API or the next host
     );
     assert.equal((await store.get(item, "API"))[0].title, "API intact");
     await store.flush();
-    const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+    const reopened = fixture({ files: env.files }).storage.refStorage;
     assert.equal(await reopened.needsPDFRefresh(item), false);
     item.fields.DOI = "10.5555/b";
     assert.equal(await store.needsPDFRefresh(item), false);
@@ -973,34 +962,38 @@ test("successful repair with persistence off removes the entire same-host stale 
     20,
   );
   await store.flush();
-  const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+  const reopened = fixture({ files: env.files }).storage.refStorage;
   assert.equal(await reopened.get(item, "PDF"), undefined);
   assert.equal(await reopened.get(item, "FUSED"), undefined);
   assert.equal(await reopened.needsPDFRefresh(item), false);
 });
 
 test("repair cleanup preserves another identity's snapshot and delayed repair cannot write the next host", async () => {
-  const original = repairFixture({
-    PDF: oldMixedReferences(),
-    FUSED: pdfReferences(14),
-  });
-  const next = host();
+  const former = host(),
+    next = host();
   next.fields.DOI = "10.5555/b";
-  const otherIdentity = original.env.storage.itemStateKey(next);
-  const raw = JSON.parse(original.env.file.raw);
-  raw.items["1/SHAREDKEY"].FUSED.identity = otherIdentity;
-  const env = fixture({ raw: JSON.stringify(raw) });
+  const { itemStateKey } = fixture().storage;
+  const otherIdentity = itemStateKey(next);
+  const env = fixture({
+    earlier: {
+      "1/SHAREDKEY": {
+        PDF: {
+          t: 1,
+          identity: itemStateKey(former),
+          refs: oldMixedReferences(),
+        },
+        FUSED: { t: 1, identity: otherIdentity, refs: pdfReferences(14) },
+      },
+    },
+  });
   await env.storage.refStorage.commitPDFRepair(
-    original.item,
+    former,
     pdfReferences(),
     pdfReferences(),
     { pdf: false, fused: false },
   );
   await env.storage.refStorage.flush();
-  assert.equal(
-    JSON.parse(env.file.raw).items["1/SHAREDKEY"].FUSED.identity,
-    otherIdentity,
-  );
+  assert.equal(env.saved().FUSED.identity, otherIdentity);
 
   const {
     env: live,
@@ -1034,7 +1027,7 @@ test("repair cleanup preserves another identity's snapshot and delayed repair ca
     "Current host reference",
   );
   await store.flush();
-  assert.equal(JSON.parse(live.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
+  assert.equal(live.saved().PDF.t, 1);
 });
 
 test("another place's queued repair does not parse again after successful uncached repair", async () => {
@@ -2670,11 +2663,7 @@ test("a paper outside the library can be followed without touching saved lists",
     ]),
   );
   await env.storage.refStorage.flush();
-  assert.deepEqual(
-    JSON.parse(env.writes.at(-1)).items,
-    {},
-    "only library items are saved",
-  );
+  assert.deepEqual(env.files.papers(), [], "only library items are saved");
 });
 
 test("every place that shows a list is updated, and the last one to leave stops its load", async () => {
@@ -2732,9 +2721,9 @@ test("a saved list that is read late does not replace a newer one", async () => 
       ...env.storage,
       refStorage: {
         needsPDFRefresh: async () => false,
-        get: async (...args) => {
+        find: async (...args) => {
           await gate.promise;
-          return refStorage.get(...args);
+          return refStorage.find(...args);
         },
       },
     },

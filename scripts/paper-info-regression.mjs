@@ -91,7 +91,12 @@ function environment() {
   };
   const storage = load(
     "src/core/storage.ts",
-    { "./text": text, "../utils/window": windowTools },
+    {
+      "./text": text,
+      "./paperFiles": load("src/core/paperFiles.ts", {
+        "../utils/window": windowTools,
+      }),
+    },
     "\nexport { sanitizeRef };\n",
   );
   const model = load("src/model/paperInfo.ts", {

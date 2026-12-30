@@ -21,7 +21,7 @@ npm start         # dev build + hot reload in an ISOLATED Zotero profile
 - `core/http.ts` — all network IO: per-host LIFO gates (newest hover wins), byte-budgeted LRU cache, retry with `Retry-After`.
 - `core/text.ts` — pure text utils: identifier extraction, `normalizeTitle`, raw-citation parsing (`parseRefText`).
 - `core/libmatch.ts` — `LibraryIndex`: O(1) in-library matching maps (DOI/arXiv/PMID/title), incremental notifier updates.
-- `core/storage.ts` — per-item persistent cache (`refs-cache.json`); strips `libItemID` before persisting (deliberate).
+- `core/storage.ts` — the saved lists of a paper; strips `libItemID` before persisting (deliberate). `core/paperFiles.ts` keeps them on disk: one compressed file per paper in `refs-cache/`, read on demand, at most 5,000 papers. Versions up to 1.5 had all papers in `refs-cache.json`. That file moves over in the background and stays for a month.
 - `core/importer.ts` — import a reference into the library + bidirectional relation.
 - `sources/` — one module per metadata source (crossref, semanticscholar, openalex, arxiv, pubmed, unpaywall, cnki, readpaper) + `index.ts` registry with fallback chains.
 - `core/fuse.ts` — fuses the PDF parse (skeleton: order, numbering, text, anchors) with the API list (metadata, DOIs) into the single list the panel shows. Matching keys: identifier equality > title (≥25 normalized chars + year + first author, unique) > vol/first-page > verified position (Crossref only). Validated on a 699-paper corpus: 83.9 % of entries matched, DOI coverage 19 %→80 %, zero DOI-contradicted matches in a decoy test.

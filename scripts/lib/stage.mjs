@@ -1,3 +1,5 @@
+import { DATA, disk } from "./disk.mjs";
+
 /**
  * A stand-in for the parts of Zotero that the screens of Refs talk to: a
  * library with items, links and collections, notifications, menus and
@@ -142,6 +144,7 @@ export function stage(window, options = {}) {
     ([id, name, parentID]) => new Collection(id, name, parentID),
   );
   const library = { libraryID: 1, name: "My Library", editable: true };
+  const files = options.files ?? disk();
 
   // ---------- preferences ----------
   const prefix = "extensions.zotero.";
@@ -294,6 +297,9 @@ export function stage(window, options = {}) {
         [...items.values()].find(
           (item) => item.libraryID === libraryID && item.key === key,
         ) ?? false,
+      getIDFromLibraryAndKey(libraryID, key) {
+        return this.getByLibraryAndKey(libraryID, key).id ?? false;
+      },
       trashTx: async (ids) => {
         for (const id of [ids].flat()) items.get(id).deleted = true;
         Notifier.trigger("trash", "item", [ids].flat());
@@ -352,7 +358,7 @@ export function stage(window, options = {}) {
       _readers: [],
       open: async (id, location) => void asked.opened.push({ id, location }),
     },
-    DataDirectory: { dir: "/synthetic" },
+    DataDirectory: { dir: DATA },
     getMainWindow: () => window,
     getMainWindows: () => [window],
     getActiveZoteroPane: () => pane,
@@ -450,8 +456,8 @@ export function stage(window, options = {}) {
         clearInterval,
       }),
     },
-    PathUtils: { join: (...parts) => parts.join("/") },
-    IOUtils: { exists: async () => false },
+    PathUtils: files.PathUtils,
+    IOUtils: files.IOUtils,
   });
 
   return {
@@ -466,6 +472,7 @@ export function stage(window, options = {}) {
     Notifier,
     addon,
     online,
+    files,
     sidePane,
   };
 }

@@ -40,6 +40,8 @@ of an attachment or a note stands for the paper it belongs to.
 `null` also stands for an item that is gone or in the trash, and for one that
 was edited into another paper after its list was read.
 
+Refs keeps the lists of up to 5,000 papers. After that the oldest make room.
+
 ```ts
 interface List {
   /** When it was read, in ms since 1970. */

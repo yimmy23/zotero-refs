@@ -587,68 +587,6 @@ test("CNKI bibliography matching rejects short-title and ambiguous candidates", 
   );
 });
 
-test("Storage serializes overlapping flushes and writes the newest snapshot last", async () => {
-  let active = 0;
-  let maximum = 0;
-  const writes = [];
-  const releases = [];
-  const win = { closed: false, setTimeout: () => 1, clearTimeout: () => {} };
-  const { refStorage } = await load("src/core/storage.ts", {
-    DataDirectory: { dir: "/synthetic" },
-    getMainWindow: () => win,
-    File: {
-      putContentsAsync: async (_path, content) => {
-        maximum = Math.max(maximum, ++active);
-        await new Promise((resolve) => releases.push(resolve));
-        writes.push(JSON.parse(content));
-        active--;
-      },
-    },
-  });
-  const entry = item(1, "Host", "");
-  await refStorage.set(entry, "API", [ref("Old snapshot")]);
-  const shown = await refStorage.get(entry, "API");
-  shown[0].libItemID = 99;
-  shown[0].identifiers.DOI = "10.1234/runtime-only";
-  shown[0].authors.push("Runtime Author");
-  const fresh = await refStorage.get(entry, "API");
-  assert.equal(fresh[0].libItemID, undefined);
-  assert.equal(fresh[0].identifiers.DOI, undefined);
-  assert.ok(!fresh[0].authors.includes("Runtime Author"));
-  const first = refStorage.flush();
-  await new Promise((resolve) => setImmediate(resolve));
-  await refStorage.set(entry, "API", [ref("New snapshot")]);
-  const second = refStorage.flush();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(maximum, 1);
-  releases.shift()();
-  await first;
-  await new Promise((resolve) => setImmediate(resolve));
-  releases.shift()();
-  await second;
-  assert.equal(writes.at(-1).items["1/KEY1"].API.refs[0].title, "New snapshot");
-});
-
-test("A crafted cache key cannot modify Object.prototype", async () => {
-  const raw = JSON.stringify({
-    v: 2,
-    items: JSON.parse(
-      '{"__proto__":{"polluted":{"t":1,"refs":[{"title":"Synthetic","authors":[],"identifiers":{}}]}}}',
-    ),
-  });
-  const { refStorage, context } = await load(
-    "src/core/storage.ts",
-    {
-      DataDirectory: { dir: "/synthetic" },
-      File: { getContentsAsync: async () => raw },
-    },
-    "",
-    { IOUtils: { exists: async () => true } },
-  );
-  await refStorage.get(item(1, "Host", ""), "API");
-  assert.equal(vm.runInContext("({}).polluted", context), undefined);
-});
-
 test("arXiv versions of the same work do not contradict a shared DOI", async () => {
   const { identifiersConflict } = await load("src/core/text.ts");
   assert.equal(

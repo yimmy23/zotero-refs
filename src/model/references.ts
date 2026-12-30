@@ -135,15 +135,14 @@ type Slot = "FUSED" | "PDF" | "API";
 
 async function saved(list: ReferenceList, slot: Slot) {
   const { item, key } = list.subject;
-  return item ? refStorage.get(item, slot, key) : undefined;
+  return item ? refStorage.find(item, slot, key) : undefined;
 }
 
 /** Show a saved list: all of it, and as old as it is. */
-function showSaved(list: ReferenceList, slot: Slot) {
-  const { item } = list.subject;
+function showSaved(list: ReferenceList, t: number) {
   list.partial = false;
   list.notes = [];
-  list.readAt = item && refStorage.savedAt(item, slot);
+  list.readAt = t || undefined;
 }
 
 function save(list: ReferenceList, slot: Slot, refs: RefItem[]) {
@@ -443,9 +442,9 @@ async function fetchReferences(
   if (options.useCache && !options.fromCurrentPage) {
     const fused = await saved(list, "FUSED");
     if (!current() || !unedited()) return [];
-    if (fused?.length) {
-      showSaved(list, "FUSED");
-      return fused;
+    if (fused?.refs.length) {
+      showSaved(list, fused.t);
+      return fused.refs;
     }
   }
   const reader = findReaderForItem(list.subject.item);
@@ -459,7 +458,7 @@ async function fetchReferences(
   let inferred = false;
   const pdfPromise = (async (): Promise<RefItem[]> => {
     if (options.useCache && !options.fromCurrentPage) {
-      const cached = await saved(list, "PDF");
+      const cached = (await saved(list, "PDF"))?.refs;
       if (!current()) return [];
       if (cached?.length) {
         report("pdf");
@@ -518,7 +517,7 @@ async function fetchReferences(
     status?: string;
   } | null> => {
     if (options.useCache) {
-      const cached = await saved(list, "API");
+      const cached = (await saved(list, "API"))?.refs;
       if (!current()) return null;
       if (cached?.length) {
         report("online");
@@ -618,7 +617,7 @@ async function fetchReferences(
   if (!unedited()) return [];
   const previous = list.refs.some((ref) => ref.editBase?.length)
     ? list.refs
-    : ((await saved(list, "FUSED")) ?? []);
+    : ((await saved(list, "FUSED"))?.refs ?? []);
   if (!current() || !unedited()) return [];
   const refs = retainEdits(markTail(fused), previous);
   if (!refs) {
@@ -752,32 +751,33 @@ function loadSoon(list: ReferenceList, view: ListView) {
 async function restore({
   item,
   key,
-}: Subject): Promise<{ refs: RefItem[]; slot: Slot } | undefined> {
+}: Subject): Promise<{ refs: RefItem[]; t: number; raw?: true } | undefined> {
   if (!item) return undefined;
-  const refs = await refStorage.get(item, "FUSED", key);
-  if (refs?.length) return { refs, slot: "FUSED" };
+  const list = await refStorage.find(item, "FUSED", key);
+  if (list?.refs.length) return list;
   const [pdf, api] = await Promise.all([
-    refStorage.get(item, "PDF", key),
-    refStorage.get(item, "API", key),
+    refStorage.find(item, "PDF", key),
+    refStorage.find(item, "API", key),
   ]);
-  if (!pdf?.length && !api?.length) return undefined;
+  const layer = pdf?.refs.length ? pdf : api;
+  if (!layer?.refs.length) return undefined;
   const fused = await fuseReferences(
-    pdf ?? [],
-    api ?? [],
-    (api?.[0]?.source as string) ?? null,
+    pdf?.refs ?? [],
+    api?.refs ?? [],
+    (api?.refs[0]?.source as string) ?? null,
   );
-  return { refs: markTail(fused), slot: pdf?.length ? "PDF" : "API" };
+  return { refs: markTail(fused), t: layer.t, raw: true };
 }
 
 async function recall(list: ReferenceList, current: () => boolean) {
   const found = await restore(list.subject);
   if (!found || !current()) return;
-  const { refs, slot } = found;
-  if (slot !== "FUSED" && cachingEnabled() && !list.needsPDFRefresh)
+  const { refs, t, raw } = found;
+  if (raw && cachingEnabled() && !list.needsPDFRefresh)
     save(list, "FUSED", refs);
   // A load may have finished in the meantime; its list is newer.
   if (list.refs.length) return;
-  showSaved(list, slot);
+  showSaved(list, t);
   list.refs = refs;
   list.loadedOnce = true;
   tell(list, "rows");
@@ -868,7 +868,7 @@ export async function knownReferences(
   return (
     found && {
       refs: found.refs,
-      readAt: refStorage.savedAt(item, found.slot),
+      readAt: found.t || undefined,
       complete: true,
     }
   );
