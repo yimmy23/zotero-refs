@@ -22,6 +22,7 @@ import {
   loadReferences,
   referencesOf,
   showReferences,
+  sourcesOf,
 } from "../model/references";
 import type { ReferenceList } from "../model/references";
 import {
@@ -126,10 +127,7 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
       };
     }
     if (this.narrowed) return this.part(refs.length);
-    const names = new Set<string>();
-    if (refs.some(({ page }) => page !== undefined)) names.add("PDF");
-    for (const { source, countedBy } of refs)
-      for (const id of [source, countedBy]) if (id) names.add(sourceName(id));
+    const names = new Set(sourcesOf(refs).map(sourceName));
     return {
       text: [[...names].join(" + "), readAt && dayText(readAt)]
         .filter(Boolean)

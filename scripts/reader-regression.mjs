@@ -959,6 +959,10 @@ function addonLifecycleFixture() {
   });
   f.ztoolkit.unregisterAll = record("toolkit removed");
   const imports = {
+    "./api": {
+      openAPI: record("others can ask"),
+      closeAPI: record("others are refused"),
+    },
     "./utils/window": { cancelAllTimers: record("timers cancelled") },
     "./utils/itemPaneLifecycle": {
       unregisterItemPaneSections: () => {
@@ -1031,7 +1035,7 @@ await check(
         [...places].sort((a, b) => a - b),
       );
     };
-    order("startup pane cleanup", "interface");
+    order("startup pane cleanup", "interface", "others can ask");
     assert.equal(
       f.reader.panes.size,
       1,
@@ -1047,7 +1051,7 @@ await check(
     const stopping = f.hooks.onShutdown();
     assert.equal(f.addon.data.alive, false);
     assert.equal(f.reader.panes.size, 1);
-    order("screen cleared", "shutdown pane cleanup");
+    order("others are refused", "screen cleared", "shutdown pane cleanup");
     order("shutdown pane cleanup", "flush");
     assert.equal(
       f.registry.size,

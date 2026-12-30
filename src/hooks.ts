@@ -1,3 +1,4 @@
+import { closeAPI, openAPI } from "./api";
 import { cancelAllTimers } from "./utils/window";
 import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
 import { initLocale } from "./utils/locale";
@@ -79,6 +80,7 @@ async function onStartup() {
   Zotero.getMainWindows().forEach(onMainWindowLoad);
   // Zotero may have restored readers before this copy started.
   void attachAllReaders();
+  openAPI();
   addon.data.initialized = true;
 }
 
@@ -94,6 +96,7 @@ function onMainWindowUnload(win: Window) {
 
 async function onShutdown() {
   addon.data.alive = false;
+  closeAPI();
   unregisterDevEval();
   if (observer) Zotero.Notifier.unregisterObserver(observer);
   observer = undefined;

@@ -13,6 +13,7 @@ import type { FuseResult } from "../core/fuse";
 import type { RefItem, SourceID, SourceRequestOptions } from "../core/types";
 import {
   isSameSubject,
+  itemSubject,
   subjectIdentifiers,
   subjectQuery,
 } from "../core/subject";
@@ -86,6 +87,9 @@ export interface ReferenceList extends PaperList {
   described?: boolean;
   editRevision?: number;
   cancel?: () => void;
+  /** The load and the lookup that are under way. */
+  running?: Promise<void>;
+  describing?: Promise<void>;
 }
 
 export interface LoadOptions {
@@ -93,9 +97,24 @@ export interface LoadOptions {
   useCache: boolean;
   /** Read the PDF backwards from the page that is open (theses). */
   fromCurrentPage: boolean;
+  /** Whoever asked no longer waits. */
+  stopped?: () => boolean;
 }
 
 const lists = new Map<string, ReferenceList>();
+
+type Listener = (item: Zotero.Item) => void;
+const listeners = new Set<Listener>();
+
+/** Hear which library items have a different list now, whoever shows it. */
+export function onReferences(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+function announce({ subject: { item } }: ReferenceList) {
+  if (item) for (const listener of listeners) listener(item);
+}
 
 export function referencesOf(subject: Subject): ReferenceList {
   return listFor(lists, subject, 150, () => ({
@@ -288,6 +307,7 @@ export function keepEdit(
   list.refs[index] = ref;
   // the shown (fused) list is what the user edited — persist it there
   if (cachingEnabled() && isEditable(list)) save(list, "FUSED", list.refs);
+  announce(list);
   void describe(list, [ref]);
 }
 
@@ -374,6 +394,7 @@ async function describe(list: ReferenceList, entries: RefItem[]) {
     const { item, key } = list.subject;
     if (item && cachingEnabled() && isEditable(list))
       void refStorage.amend(item, list.refs, key);
+    announce(list);
     tell(list, "facts");
   } catch (e) {
     ztoolkit.log("[references] lookup failed", e);
@@ -383,7 +404,7 @@ async function describe(list: ReferenceList, entries: RefItem[]) {
 function describeAll(list: ReferenceList) {
   if (list.described) return;
   list.described = true;
-  void describe(list, [...list.refs]);
+  list.describing = describe(list, [...list.refs]);
 }
 
 // ---------- loading ----------
@@ -629,13 +650,22 @@ async function fetchReferences(
 
 /**
  * Load the list again for everyone who shows it. An existing list stays
- * until its replacement is complete.
+ * until its replacement is complete. A load that is under way goes on, and
+ * whoever asks waits for that one.
  */
-export async function loadReferences(
+export function loadReferences(
   list: ReferenceList,
   options: LoadOptions,
-) {
-  if (list.loading) return;
+): Promise<void> {
+  if (list.loading) return list.running ?? Promise.resolve();
+  const running = load(list, options).finally(() => {
+    if (list.running === running) list.running = undefined;
+  });
+  list.running = running;
+  return running;
+}
+
+async function load(list: ReferenceList, options: LoadOptions) {
   list.loading = true;
   let cancelled = false;
   list.cancel = () => {
@@ -652,7 +682,8 @@ export async function loadReferences(
     const refs = await fetchReferences(list, {
       ...options,
       shouldCancel: () => {
-        if (watched && !shownView(list)) cancelled = true;
+        if ((watched || options.stopped?.()) && !shownView(list))
+          cancelled = true;
         return cancelled;
       },
       onAvailable: (available) => {
@@ -670,6 +701,7 @@ export async function loadReferences(
       list.refs = refs;
       list.provisional = false;
       list.described = false;
+      announce(list);
       tell(list, "rows");
     }
     describeAll(list);
@@ -692,6 +724,7 @@ export async function loadReferences(
       list.provisional = false;
       list.partial = true;
       list.notes = ["partial"];
+      announce(list);
       tell(list, "rows");
     }
     tell(list, "status");
@@ -716,26 +749,32 @@ function loadSoon(list: ReferenceList, view: ListView) {
 }
 
 /** The fused list if one is saved, else whatever raw layers are (offline). */
+async function restore({
+  item,
+  key,
+}: Subject): Promise<{ refs: RefItem[]; slot: Slot } | undefined> {
+  if (!item) return undefined;
+  const refs = await refStorage.get(item, "FUSED", key);
+  if (refs?.length) return { refs, slot: "FUSED" };
+  const [pdf, api] = await Promise.all([
+    refStorage.get(item, "PDF", key),
+    refStorage.get(item, "API", key),
+  ]);
+  if (!pdf?.length && !api?.length) return undefined;
+  const fused = await fuseReferences(
+    pdf ?? [],
+    api ?? [],
+    (api?.[0]?.source as string) ?? null,
+  );
+  return { refs: markTail(fused), slot: pdf?.length ? "PDF" : "API" };
+}
+
 async function recall(list: ReferenceList, current: () => boolean) {
-  let refs = await saved(list, "FUSED");
-  let slot: Slot = "FUSED";
-  if (!current()) return;
-  if (!refs?.length) {
-    const [pdf, api] = await Promise.all([
-      saved(list, "PDF"),
-      saved(list, "API"),
-    ]);
-    if (!current() || !(pdf?.length || api?.length)) return;
-    const fused = await fuseReferences(
-      pdf ?? [],
-      api ?? [],
-      (api?.[0]?.source as string) ?? null,
-    );
-    if (!current()) return;
-    refs = markTail(fused);
-    slot = pdf?.length ? "PDF" : "API";
-    if (cachingEnabled() && !list.needsPDFRefresh) save(list, "FUSED", refs);
-  }
+  const found = await restore(list.subject);
+  if (!found || !current()) return;
+  const { refs, slot } = found;
+  if (slot !== "FUSED" && cachingEnabled() && !list.needsPDFRefresh)
+    save(list, "FUSED", refs);
   // A load may have finished in the meantime; its list is newer.
   if (list.refs.length) return;
   showSaved(list, slot);
@@ -792,6 +831,73 @@ export function leaveReferences(list: ReferenceList, view: ListView) {
   cancelSoon(view);
   list.views.delete(view);
   if (!list.views.size) list.cancel?.();
+}
+
+/** Who the list comes from, the PDF first. */
+export function sourcesOf(refs: readonly RefItem[]): SourceID[] {
+  const found = new Set<SourceID>();
+  if (refs.some(({ page }) => page !== undefined)) found.add("pdf");
+  for (const { source, countedBy } of refs)
+    for (const id of [source, countedBy]) if (id) found.add(id);
+  return [...found];
+}
+
+// ---------- for those who show nothing ----------
+
+export interface KnownList {
+  refs: readonly RefItem[];
+  /** In ms, where that is known. */
+  readAt?: number;
+  complete: boolean;
+}
+
+/** The list of a library item as far as Refs has it. Nobody is asked. */
+export async function knownReferences(
+  item: Zotero.Item,
+): Promise<KnownList | undefined> {
+  const subject = itemSubject(item);
+  const list = lists.get(subject.key);
+  // Online entries that only stand in for the PDF until it is read don't count.
+  if (list?.refs.length && !list.provisional)
+    return {
+      refs: list.refs,
+      readAt: list.readAt,
+      complete: !list.partial,
+    };
+  const found = await restore(subject);
+  return (
+    found && {
+      refs: found.refs,
+      readAt: refStorage.savedAt(item, found.slot),
+      complete: true,
+    }
+  );
+}
+
+/**
+ * Read the list of a library item for someone who doesn't show it. "offline"
+ * if nobody could be reached, undefined if nobody has one or it was stopped.
+ */
+export async function readReferences(
+  item: Zotero.Item,
+  stopped: () => boolean,
+): Promise<KnownList | "offline" | undefined> {
+  const list = referencesOf(itemSubject(item));
+  while (!stopped() && isCurrent(list)) {
+    // A load for someone who looks at the paper ends when they leave it.
+    await loadReferences(list, {
+      useCache: true,
+      fromCurrentPage: false,
+      stopped,
+    });
+    if (list.refs.length || list.failed || list.loadedOnce) break;
+  }
+  if (!isCurrent(list) || stopped()) return undefined;
+  await list.describing;
+  return (
+    (await knownReferences(item)) ??
+    (list.absence === "offline" ? "offline" : undefined)
+  );
 }
 
 export function forgetReferences(removed: ReadonlySet<number>) {
