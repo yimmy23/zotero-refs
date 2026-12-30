@@ -224,3 +224,110 @@ api-limited = 请求受限或额度不足
 api-configuration = 请检查模型和接口地址
 api-network = 连接失败，请稍后重试
 api-unexpected = 响应异常，请检查配置和输出格式
+
+# 列表里的一行
+row-cited = 被引 { $count }
+row-unnamed = 没认出题名，先照原文显示
+row-online-only = PDF 里没读到，网上查到 { $count } 条
+row-working = 正在处理
+row-held = 已在文库
+row-link = 和本文关联
+row-copy = 复制引文
+row-more = 更多操作
+row-edit = 改正这条引文
+row-edit-hint = 回车保存，Esc 取消
+reading-unread = 未读
+reading-to-read = 待读
+reading-reading = 在读
+reading-read = 已读
+reading-not-reading = 不读
+
+# 能做的事
+do-add =
+    { $count ->
+        [1] 加入文库
+       *[other] 把 { $count } 篇加入文库
+    }
+do-add-linked =
+    { $count ->
+        [1] 加入文库并关联
+       *[other] 把 { $count } 篇加入文库并关联
+    }
+do-collection = 加入到分类
+do-open-pdf = 打开 PDF
+do-reveal = 在文库中显示
+do-unlink =
+    { $count ->
+        [1] 取消关联
+       *[other] 取消 { $count } 篇的关联
+    }
+do-follow = 看它的引文
+do-find-entry = 在 PDF 里看第 { $number } 条
+do-open-page = 打开网页
+do-copy =
+    { $count ->
+        [1] 复制引文
+       *[other] 复制 { $count } 条引文
+    }
+do-correct = 改正这条引文…
+
+# 提示条
+search-clear = 清空搜索
+notice-close = 关闭
+notice-elsewhere = 《{ $paper }》：{ $text }
+busy-adding = 正在加入文库 { $done } / { $total }
+busy-stopping = 正在停止，先做完这一篇
+busy-undo = 正在撤销
+busy-page = 正在找它的网页
+stop = 停止
+undo = 撤销
+retry = 重试
+search-scholar = 在谷歌学术里搜
+done-added =
+    { $count ->
+        [1] 已加入 { $name }
+       *[other] 已加入 { $count } 篇
+    }
+done-added-linked =
+    { $count ->
+        [1] 已加入 { $name } 并关联
+       *[other] 已加入 { $count } 篇并关联
+    }
+done-linked =
+    { $count ->
+        [1] 已关联 { $name }
+       *[other] 已关联 { $count } 篇
+    }
+done-unlinked =
+    { $count ->
+        [1] 已取消和 { $name } 的关联
+       *[other] 已取消 { $count } 篇的关联
+    }
+done-partly = 加入了 { $added } 篇，{ $failed } 篇没成功
+done-stopped = 已停止，加入了 { $added } 篇，还剩 { $left } 篇
+show-failed = 查看这 { $count } 篇
+failed-add =
+    { $count ->
+        [1] 没能加入 { $name }
+       *[other] { $count } 篇都没能加入
+    }
+failed-page = 没找到 { $name } 的网页
+failed-action = 没有成功，请再试一次
+
+# 一次加入很多篇之前先问
+confirm-add-title = 把 { $count } 篇加入文库？
+confirm-add-yes = 加入 { $count } 篇
+confirm-add =
+    { $collections ->
+        [0] 不会放进任何分类。
+        [1] 会放进“{ $collection }”。
+       *[other] 会放进 { $collections } 个分类。
+    }
+confirm-add-linked =
+    { $collections ->
+        [0] 会和本文关联。
+        [1] 会放进“{ $collection }”，并和本文关联。
+       *[other] 会放进本文所在的 { $collections } 个分类，并和本文关联。
+    }
+confirm-add-files = PDF 按 Zotero 的设置下载。中途可以停止，已经加入的会留下。
+confirm-add-retracted = 其中 { $count } 篇已撤稿。

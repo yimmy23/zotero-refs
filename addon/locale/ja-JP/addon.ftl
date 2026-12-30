@@ -224,3 +224,110 @@ api-limited = リクエスト数または割り当ての上限に達しました
 api-configuration = モデルとエンドポイントを確認してください
 api-network = 接続に失敗しました。後でもう一度お試しください。
 api-unexpected = 予期しない応答です。設定と出力形式を確認してください。
+
+# one row of a list
+row-cited = Cited by { $count }
+row-unnamed = Title not recognized, shown as printed
+row-online-only = Found online only, not in the PDF: { $count }
+row-working = Working…
+row-held = In your library
+row-link = Relate to this paper
+row-copy = Copy citation
+row-more = More actions
+row-edit = Correct this citation
+row-edit-hint = Enter to save, Esc to cancel
+reading-unread = Unread
+reading-to-read = To read
+reading-reading = Reading
+reading-read = Read
+reading-not-reading = Not reading
+
+# what can be done
+do-add =
+    { $count ->
+        [1] Add to library
+       *[other] Add { $count } papers to library
+    }
+do-add-linked =
+    { $count ->
+        [1] Add to library and relate
+       *[other] Add { $count } papers and relate them
+    }
+do-collection = Add to collection
+do-open-pdf = Open PDF
+do-reveal = Show in library
+do-unlink =
+    { $count ->
+        [1] Remove relation
+       *[other] Remove { $count } relations
+    }
+do-follow = Follow its citations
+do-find-entry = Show no. { $number } in the PDF
+do-open-page = Open web page
+do-copy =
+    { $count ->
+        [1] Copy citation
+       *[other] Copy { $count } citations
+    }
+do-correct = Correct this citation…
+
+# notices
+search-clear = Clear search
+notice-close = Dismiss
+notice-elsewhere = “{ $paper }”: { $text }
+busy-adding = Adding to library { $done } / { $total }
+busy-stopping = Stopping after this paper
+busy-undo = Undoing
+busy-page = Looking for its web page
+stop = Stop
+undo = Undo
+retry = Try again
+search-scholar = Search Google Scholar
+done-added =
+    { $count ->
+        [1] Added { $name }
+       *[other] Added { $count } papers
+    }
+done-added-linked =
+    { $count ->
+        [1] Added and related { $name }
+       *[other] Added and related { $count } papers
+    }
+done-linked =
+    { $count ->
+        [1] Related { $name }
+       *[other] Related { $count } papers
+    }
+done-unlinked =
+    { $count ->
+        [1] Removed the relation to { $name }
+       *[other] Removed { $count } relations
+    }
+done-partly = { $added } added, { $failed } failed
+done-stopped = Stopped: { $added } added, { $left } left
+show-failed = Show these { $count }
+failed-add =
+    { $count ->
+        [1] Could not add { $name }
+       *[other] Could not add any of the { $count } papers
+    }
+failed-page = No web page found for { $name }
+failed-action = That did not work. Please try again.
+
+# asked before many papers are added at once
+confirm-add-title = Add { $count } papers to your library?
+confirm-add-yes = Add { $count } papers
+confirm-add =
+    { $collections ->
+        [0] They are not filed in any collection.
+        [1] They go into “{ $collection }”.
+       *[other] They go into { $collections } collections.
+    }
+confirm-add-linked =
+    { $collections ->
+        [0] They are related to this paper.
+        [1] They go into “{ $collection }” and are related to this paper.
+       *[other] They go into the { $collections } collections of this paper and are related to it.
+    }
+confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
+confirm-add-retracted = Retracted among them: { $count }.

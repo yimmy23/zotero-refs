@@ -1,7 +1,13 @@
 import { getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
 import { refStorage } from "../core/storage";
-import { cleanText, hostIdentifiers, isChinese } from "../core/text";
+import {
+  cleanText,
+  extractIdentifiers,
+  hostIdentifiers,
+  isChinese,
+  refTextToInfo,
+} from "../core/text";
 import { fuseReferences } from "../core/fuse";
 import { SOURCE_NAME } from "../core/types";
 import type { RefItem, SourceID, SourceRequestOptions } from "../core/types";
@@ -266,6 +272,30 @@ export function keepEdit(
   // the shown (fused) list is what the user edited — persist it there
   if (cachingEnabled() && isEditable(list)) save(list, "FUSED", list.refs);
   void describe(list, [ref]);
+}
+
+/**
+ * Put a corrected citation in the place of what was read. It describes
+ * another paper as far as anyone knows: only the place in the PDF stays,
+ * never what was looked up for the old one.
+ */
+export function correctEntry(
+  list: ReferenceList,
+  ref: RefItem,
+  text: string,
+): RefItem {
+  const corrected: RefItem = {
+    ...refTextToInfo(text),
+    identifiers: extractIdentifiers(text),
+    text,
+    number: ref.number,
+    page: ref.page,
+    x: ref.x,
+    y: ref.y,
+  };
+  keepEdit(list, list.refs.indexOf(ref), corrected, ref);
+  tell(list, "rows");
+  return corrected;
 }
 
 // ---------- what a lookup adds ----------
