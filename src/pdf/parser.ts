@@ -33,7 +33,7 @@ import {
   opensSection,
   sameType,
   splitBlocks,
-  columnDrawnEarly,
+  takeColumnDrawnEarly,
   withoutTrailingArt,
 } from "./pageLayout";
 import { PageReads } from "./pageReads";
@@ -128,6 +128,55 @@ function restoreNumberedColumnOrder(lines: TextRow[]): TextRow[] {
     ...grouped[0],
     ...grouped[1],
     ...lines.slice(end),
+  ];
+}
+
+/**
+ * Puts the left column first when a page draws its right column before it.
+ * The numbers have to prove it: down the left margin and then down the right
+ * one, they count on without a gap. Wrapped rows can open with a number too,
+ * but stand at neither margin.
+ */
+function restoreSwappedColumns(lines: TextRow[]): TextRow[] {
+  const margins: TextRow[][] = [];
+  for (const line of lines) {
+    if (!numAtStart(line.text)) continue;
+    const margin = margins.find(([row]) => Math.abs(row.x - line.x) <= 3);
+    if (margin) margin.push(line);
+    else margins.push([line]);
+  }
+  const [first, second] = margins.sort((a, b) => b.length - a.length);
+  if (!second || second.length < 2) return lines;
+  const [left, right] =
+    first[0].x < second[0].x ? [first, second] : [second, first];
+  const numbers = [...left, ...right].map((line) => numAtStart(line.text));
+  if (numbers.some((n, i) => i > 0 && n !== numbers[i - 1] + 1)) return lines;
+  const gutter = right[0].x;
+  const inLeft = (line?: TextRow) => !!line && line.x + line.width <= gutter;
+  const inRight = (line?: TextRow) => !!line && line.x >= gutter - 3;
+  // The first rows of a column can still belong to the entry before it.
+  let rightStart = lines.indexOf(right[0]);
+  while (inRight(lines[rightStart - 1])) rightStart--;
+  let leftStart = lines.indexOf(left[0]);
+  if (leftStart < lines.indexOf(right[right.length - 1])) return lines;
+  while (
+    inLeft(lines[leftStart - 1]) &&
+    lines[leftStart - 1].y > lines[leftStart].y &&
+    lines[leftStart - 1].y - lines[leftStart].y < 3 * lines[leftStart].height
+  )
+    leftStart--;
+  let leftEnd = lines.indexOf(left[left.length - 1]) + 1;
+  while (inLeft(lines[leftEnd]) && lines[leftEnd].y < lines[leftEnd - 1].y)
+    leftEnd++;
+  if (!lines.slice(leftStart, leftEnd).every(inLeft)) return lines;
+  // A running head drawn between the columns belongs to neither.
+  const early = lines.slice(rightStart, leftStart);
+  return [
+    ...lines.slice(0, rightStart),
+    ...early.filter((line) => !inRight(line)),
+    ...lines.slice(leftStart, leftEnd),
+    ...early.filter(inRight),
+    ...lines.slice(leftEnd),
   ];
 }
 
@@ -1275,7 +1324,7 @@ async function readPage(
     items = items.filter((it) => !drop.has(it));
   }
   const lines = restoreNumberedColumnOrder(
-    buildRows(restoreGutterNumberItems(items)),
+    restoreSwappedColumns(buildRows(restoreGutterNumberItems(items))),
   );
   if (tagged) for (const line of lines) line.tagged = true;
   if (view?.length >= 4) {
@@ -2015,6 +2064,8 @@ async function findBibliography(
   const headingTextOf = (text: string) =>
     text
       .trim()
+      // An ornament can stand before the title: "■ REFERENCES".
+      .replace(/^[^\p{L}\p{N}\s[(]\s+(?=\p{L})/u, "")
       .replace(/^\[(.+)\]$/, "$1")
       .replace(/^(?:[A-Z]\.)?\d+(?:\.\d+)*(?:[.．]|\s*[-–—])?\s+/i, "")
       .replace(/^(?:[A-Z]|[IVX]{2,4})[.．]\s*/i, "")
@@ -2301,8 +2352,7 @@ async function findBibliography(
       const at = rest.findLastIndex((line) => isRefBreak(line.text));
       const blocks = splitBlocks(rest.slice(at + 1));
       if (at >= 0 && blocks.length === 1) {
-        const column = columnDrawnEarly(rest.slice(0, at), blocks[0]);
-        blocks[0].push(...column);
+        const column = takeColumnDrawnEarly(rest.slice(0, at), blocks[0]);
         if (column.length) rest = rest.filter((row) => !column.includes(row));
       }
       // Text runs on over the page break when the type stays the same.

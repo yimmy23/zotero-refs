@@ -160,22 +160,82 @@ export function alignToMargins(block: TextRow[]) {
   }
 }
 
+const surname = (row?: TextRow) =>
+  (row?.text.match(/\p{L}[\p{L}'’-]*/u)?.[0] ?? "")
+    .normalize("NFD")
+    .replace(/[^\p{L}]/gu, "")
+    .toLowerCase();
+
+/** The rows of a column that stand at its left margin. */
+function marginRows(rows: TextRow[]) {
+  const margin = Math.min(...rows.map((row) => row.x));
+  return rows.filter((row) => row.x - margin < 0.3 * row.height);
+}
+
 /**
- * A page may draw its right column first. Finds the rows drawn before the
- * heading that go on with the numbers of the list below it.
+ * Finds the place of a column in a list ordered by name, or -1. It has to be
+ * set like the list, hold dated entries in alphabetical order and fit by both
+ * position and name between the columns around it.
  */
-export function columnDrawnEarly(
+function placeByName(rows: TextRow[], below: TextRow[]): number {
+  const starts = marginRows(rows);
+  const height = below[0].height;
+  if (
+    starts.length < 4 ||
+    starts.length > 0.7 * rows.length ||
+    rows.some((row) => Math.abs(row.height - height) > 0.1 * height) ||
+    rows.filter((row) => /\b(?:1[89]|20)\d{2}[a-z]?\b/.test(row.text)).length <
+      0.8 * starts.length
+  )
+    return -1;
+  const names = starts.map(surname);
+  if (names.some((name, i) => !name || (i > 0 && name < names[i - 1])))
+    return -1;
+  const left = Math.min(...rows.map((row) => row.x));
+  const right = Math.max(...rows.map((row) => row.x + row.width));
+  const next = below.findIndex((row) => row.x > left);
+  const at = next < 0 ? below.length : next;
+  const before = below.slice(0, at);
+  const after = below.slice(at);
+  if (
+    !before.length ||
+    before.some((row) => row.x + row.width > left) ||
+    after.some((row) => row.x < right)
+  )
+    return -1;
+  const lane = before.filter((row) => row.column === before.at(-1)!.column);
+  return surname(marginRows(lane).at(-1)) <= names[0] &&
+    (!after.length ||
+      names.at(-1)! <=
+        surname(
+          marginRows(after.filter((row) => row.column === after[0].column))[0],
+        ))
+    ? at
+    : -1;
+}
+
+/**
+ * A page may draw its right column first. Moves the rows drawn before the
+ * heading that go on with the list below it into that list, and returns them.
+ */
+export function takeColumnDrawnEarly(
   earlier: TextRow[],
   below: TextRow[],
 ): TextRow[] {
+  if (!below.length) return [];
   const last = Math.max(0, ...below.map((row) => numAtStart(row.text)));
-  if (!last) return [];
   const edge = Math.max(...below.map((row) => row.x + row.width));
   const flows = new Set(earlier.map((row) => row.column));
   for (const flow of flows) {
     const rows = earlier.filter((row) => row.column === flow);
     const first = rows.map((row) => numAtStart(row.text)).find((n) => n > 0);
-    if (first === last + 1 && rows.every((row) => row.x > edge)) return rows;
+    const at =
+      last && first === last + 1 && rows.every((row) => row.x > edge)
+        ? below.length
+        : placeByName(rows, below);
+    if (at < 0) continue;
+    below.splice(at, 0, ...rows);
+    return rows;
   }
   return [];
 }

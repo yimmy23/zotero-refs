@@ -4527,6 +4527,193 @@ await check(
   },
 );
 
+// ---- matter behind the list, unusual headings and drawing orders ----
+const lastAuthors = authorYear(5, 12, 40, 720);
+const under = (texts, y = 580) =>
+  texts.map((line, i) => item(line, 40, y - i * 10, 8, 240));
+for (const [name, notice] of [
+  [
+    "a conflict statement above a copyright year",
+    [
+      "Conflict of Interest: The authors declare that the research was conducted in",
+      "the absence of any commercial or financial relationships.",
+      "Copyright © 2021 Adams and Baker. This is an open-access article",
+      "distributed under the terms of the Creative Commons Attribution License.",
+    ],
+  ],
+  [
+    "supporting information with letter spaces and a citation",
+    [
+      "S U P P O R T I N G I N FO R M AT I O N",
+      "Additional supporting information may be found online in the",
+      "Supporting Information section. How to cite this article: Adams A.",
+      "Neutral title. Ecol Evol. 2020;10:13796–13805.",
+    ],
+  ],
+  [
+    "a publisher's note",
+    [
+      "Publisher’s Note Springer Nature remains neutral with regard to",
+      "jurisdictional claims in published maps and institutional affiliations.",
+    ],
+  ],
+  [
+    "a history line and an address",
+    [
+      "Received May 22, 2012; revised August 06, 2012; accepted August 24,",
+      "2012.",
+      "Address correspondence to: A. Adams, 1 Neutral Street.",
+    ],
+  ],
+  [
+    "author biographies",
+    [
+      "AU T H O R B I O G R A P H Y",
+      "Anna Adams is a researcher in the Department of Geography.",
+    ],
+  ],
+  [
+    "key points",
+    [
+      "• Low expression of the marker enriches for progenitor cells",
+      "• Marked cells are close to inflammation",
+    ],
+  ],
+])
+  await check(`the list ends before ${name}`, async () => {
+    const refs = await parse([openingPage, [...lastAuthors, ...under(notice)]]);
+    expectRefs(refs, 12);
+    assert.ok(refs[11].text.endsWith("neutral.11"), refs[11].text);
+  });
+await check("a title that opens like a notice stays in the list", async () => {
+  const page = authorYear(5, 12, 40, 720);
+  page.push(
+    item(
+      "Conflict of interest in neutral research groups. (2019).",
+      40,
+      580,
+      8,
+      240,
+    ),
+    item("Applied Geography, 40(2), 10–20.", 52, 570, 8, 200),
+  );
+  const refs = await parse([openingPage, page]);
+  expectRefs(refs, 13);
+});
+await check("marks before annotated entries do not end the list", async () => {
+  const page = authorYear(5, 8, 40, 720);
+  page.push(
+    item("• Of interest: the first study of its kind.", 52, 650, 8, 200),
+  );
+  page.push(...authorYear(8, 14, 40, 630));
+  const refs = await parse([openingPage, page]);
+  for (const name of tableNames.slice(0, 14))
+    assert.ok(
+      refs.some((ref) => ref.text.startsWith(`${name}, A. B.`)),
+      name,
+    );
+});
+await check("an ornament before the heading is not part of it", async () => {
+  const citations = (from, to, top) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      item(
+        `(${from + i}) Adams, A.; Baker, B. Neutral study. J. Phys. Chem. A 2007, 111, 4335−4341.`,
+        55,
+        top - i * 12,
+        9,
+        236,
+      ),
+    );
+  for (const ornament of ["■", "’", "◆"]) {
+    const refs = await parse([
+      [
+        item(ornament, 52, 700, 32, 10),
+        item("REFERENCES", 68, 704, 10.5, 58),
+        ...citations(1, 8, 680),
+      ],
+    ]);
+    expectRefs(refs, 8);
+  }
+});
+await check("chemistry citations are evidence without a heading", async () => {
+  const refs = await parse([
+    Array.from({ length: 6 }, (_, i) =>
+      item(
+        `(${i + 1}) Adams, A.; Baker, B. Neutral study. J. Phys. Chem. A 2007, 111 (5), 4335−4341.`,
+        55,
+        680 - i * 12,
+        9,
+        400,
+      ),
+    ),
+  ]);
+  expectRefs(refs, 6);
+});
+await check("a right column drawn first follows the left one", async () => {
+  const column = (from, to, x, top = 670) =>
+    Array.from({ length: to - from + 1 }, (_, i) => [
+      item(
+        `${from + i}. ${tableNames[from + i - 1]} A (2020) Neutral study number`,
+        x,
+        top - i * 30,
+        8.5,
+        238,
+      ),
+      item(
+        i === 2
+          ? `19 of a series. J Neutral Res ${from + i}:958–962`
+          : `of a series. J Neutral Res ${from + i}:958–962`,
+        x + 17,
+        top - i * 30 - 10,
+        8.5,
+        221,
+      ),
+    ]).flat();
+  const note = (y) =>
+    item("Publisher’s note Springer Nature remains neutral", 306, y, 8.5, 238);
+  const header = item("Acta Neutra (2025) 62:1751–1760", 51, 751, 8.5, 146);
+  const refs = await parse([
+    [header, item("References", 306, 730, 12, 58), ...column(1, 5, 306)],
+    [...column(12, 17, 306), note(480), header, ...column(6, 11, 51)],
+  ]);
+  expectRefs(refs, 17);
+  refs.forEach((ref) => assert.ok(/958–962$/.test(ref.text), ref.text));
+});
+{
+  const column = (from, to, x, top) => authorYear(from, to, x, top);
+  const body = prose(40, 720, 40);
+  await check(
+    "a right column by name is found before the heading",
+    async () => {
+      const refs = await parse([
+        [
+          ...column(9, 18, 310, 720),
+          ...body,
+          item("References", 40, 300, 12, 40),
+          ...column(0, 9, 40, 280),
+        ],
+      ]);
+      assert.deepEqual(
+        refs.map((ref) => ref.text.split(",")[0]),
+        tableNames.slice(0, 18),
+      );
+    },
+  );
+  await check("a column out of alphabetical order is not taken", async () => {
+    const other = column(9, 18, 310, 720);
+    other[4] = { ...other[4], str: other[4].str.replace(/^\w+/, "Aaron") };
+    const refs = await parse([
+      [
+        ...other,
+        ...body,
+        item("References", 40, 300, 12, 40),
+        ...column(0, 9, 40, 280),
+      ],
+    ]);
+    expectRefs(refs, 9);
+  });
+}
+
 console.log(
   `Parser regression: ${passed} checks passed (synthetic text only).`,
 );

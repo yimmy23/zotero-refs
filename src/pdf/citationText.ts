@@ -60,6 +60,10 @@ export function hasCitationEvidence(text: string): boolean {
     // Ratios ("allocation ratio 1:1") are common in dated clinical tables.
     /\b(?:19|20)\d{2}\s*[).,;]\s*\d{1,4}\s*(?:\(\d[^)]{0,20}\))?\s*:\s*(?:\d{1,7}[-–‒]\d+|\d{2,7}|e\d{3,})\b/i.test(
       text,
+    ) ||
+    // Chemistry journals: "2007, 111 (5), 4335−4341".
+    /\b(?:19|20)\d{2}\s*,\s*\d{1,4}\s*(?:\(\d[^)]{0,20}\)\s*)?,\s*[a-z]?\d{1,7}\s*[-–‒−]\s*[a-z]?\d+\b/i.test(
+      text,
     )
   );
 }

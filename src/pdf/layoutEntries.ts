@@ -148,7 +148,30 @@ function opensBiography(entry: TextRow, following: TextRow[]) {
 const PUBLISHER_NOTICE = /^(?:publisher['’]?s\s*note|springer nature remains)/i;
 /** "Received 1 May 2020". "Received doses..." can be a title. */
 const HISTORY_DATE =
-  /^received(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\d{4}|\d{1,2}[a-z]+\d{4})(?=[;,.]|revised|accepted|$)/i;
+  /^received:?(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:\d{1,2},)?\d{4}|\d{1,2}[a-z]+\d{4})(?=[;,.]|revised|accepted|$)/i;
+
+/** Opening words of notices that no citation starts with, without spaces: they
+ * can be letter-spaced or broken at ligatures. */
+const NOTICE =
+  /^(?:(?:conflicts?ofinterests?|competinginterests?)(?:statement)?[:.]?theauthors?declare|theauthors?declares?(?:that|no)|(?:supportinginformation)?additionalsupportinginformation(?:may|can)befound|publisher'?snote:?springernatureremainsneutral|(?:howto)?citethisarticle(?:as)?:)/i;
+const BIOGRAPHY = /^(?:(?:authors?'?)?biograph(?:y|ies)|abouttheauthors?):?$/i;
+/** Key points or questions in a box, unlike a mark before a citation. */
+const opensBullets = (entry: TextRow, rows: TextRow[]) =>
+  /^[•●]\s/.test(rows[0].text) &&
+  !/^[•●]/.test(entry.text) &&
+  !rows.some((row) => YEAR.test(row.text) || hasCitationEvidence(row.text));
+function opensNotice(rows: TextRow[]) {
+  const text = rows.map((row) => row.text).join("");
+  return NOTICE.test(text.replace(/\s+/g, "").replace(/[‘’]/g, "'"));
+}
+
+/** Whether a year follows before the next notice begins. */
+function isDated(rows: TextRow[]) {
+  const next = rows.findIndex((row, k) => k > 0 && tailNoiseKind(row.text));
+  return rows
+    .slice(0, next < 0 ? rows.length : next)
+    .some((row) => YEAR.test(row.text.replace(/(?:©|copyright)\s.*$/i, "")));
+}
 
 /** Whether the list is over before row `i`. */
 function endsList(entry: TextRow, rows: TextRow[], i: number) {
@@ -156,12 +179,15 @@ function endsList(entry: TextRow, rows: TextRow[], i: number) {
   const text = row.text.trim();
   const kind = isFinished(entry.text) ? tailNoiseKind(text) : null;
   // Titles and organisations can begin with the same words, but then a year
-  // follows soon.
-  if (kind && !rows.slice(i, i + 4).some((next) => YEAR.test(next.text)))
+  // follows soon. The year of a copyright line below is not one of those.
+  if (kind && !isDated(rows.slice(i, i + 4)))
     return kind === "heading" || laneOf(row) === laneOf(rows[i - 1]);
   return (
     STANDALONE_TAIL_HEADING.test(text) ||
     HISTORY_DATE.test(text.replace(/\s+/g, "")) ||
+    opensNotice(rows.slice(i, i + 2)) ||
+    BIOGRAPHY.test(text.replace(/\s+/g, "")) ||
+    opensBullets(entry, rows.slice(i)) ||
     (PUBLISHER_NOTICE.test(text) &&
       tailNoiseKind(text) === "boilerplate" &&
       (isFinished(entry.text) || hasCitationEvidence(entry.text))) ||
