@@ -89,7 +89,11 @@ function setup({ pdfjs = ["mjs"], size = 1000, opens = async () => 3 } = {}) {
       workers: [],
       ownerDocument: win.document,
       contentWindow: inner,
-      addEventListener: (_type, run) => (frame.onload = run),
+      // A listener that doesn't capture is never called in Zotero's window.
+      onload() {},
+      addEventListener(_type, run, capture) {
+        if (capture === true) frame.onload = run;
+      },
       remove: () => pages.splice(pages.indexOf(frame), 1),
     };
     return frame;

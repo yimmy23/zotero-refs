@@ -62,9 +62,14 @@ async function openPage(): Promise<Page> {
     "iframe",
   ) as HTMLIFrameElement;
   element.style.display = "none";
-  const loaded = new Promise((resolve) =>
-    element.addEventListener("load", resolve, { once: true }),
-  );
+  // Zotero's window hears that a page inside has loaded only while the event
+  // is on its way in.
+  const loaded = new Promise<void>((resolve) => {
+    const check = () => {
+      if ("load" in (element.contentWindow ?? {})) resolve();
+    };
+    element.addEventListener("load", check, true);
+  });
   element.src = `chrome://${config.addonRef}/content/closedPDF.html`;
   frame = element;
   document.documentElement!.append(element);
