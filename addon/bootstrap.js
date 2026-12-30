@@ -1,11 +1,13 @@
-/**
- * Most of this code is from Zotero team's official Make It Red example[1]
- * or the Zotero 7 documentation[2].
- * [1] https://github.com/zotero/make-it-red
- * [2] https://www.zotero.org/support/dev/zotero_7_for_developers
+/* Zotero calls the functions below by name. They only load the bundle of Refs
+ * and pass each event on to it; the work is in src/hooks.ts.
+ *
+ * `refs` is this copy's own object. During an update two copies of the plugin
+ * overlap, and Zotero.__addonInstance__ may already belong to the new one, so
+ * the old copy must not go through that name to shut itself down.
  */
-
-var chromeHandle;
+var refs = null;
+/** Makes chrome://__addonRef__/content/ point at our files until destructed. */
+var chromeURLs = null;
 
 // Zotero 10/11 register plugin locales after evaluating this file, before
 // startup(). That can retranslate the main window. Without the four native
@@ -27,57 +29,45 @@ function ensureTitlebarMessages(win) {
   }
 }
 
-for (const win of Zotero.getMainWindows()) {
-  ensureTitlebarMessages(win);
-}
+Zotero.getMainWindows().forEach(ensureTitlebarMessages);
 
-function install(data, reason) {}
+function install() {}
 
-async function startup({ id, version, resourceURI, rootURI }, reason) {
-  var aomStartup = Components.classes[
+function uninstall() {}
+
+async function startup({ rootURI }) {
+  const { classes, interfaces } = Components;
+  const registry = classes[
     "@mozilla.org/addons/addon-manager-startup;1"
-  ].getService(Components.interfaces.amIAddonManagerStartup);
-  var manifestURI = Services.io.newURI(rootURI + "manifest.json");
-  chromeHandle = aomStartup.registerChrome(manifestURI, [
-    ["content", "__addonRef__", rootURI + "content/"],
-  ]);
-
-  /**
-   * Global variables for plugin code.
-   * The `_globalThis` is the global root variable of the plugin sandbox environment
-   * and all child variables assigned to it is globally accessible.
-   * See `src/index.ts` for details.
-   */
-  const ctx = { rootURI };
-  ctx._globalThis = ctx;
-
-  Services.scriptloader.loadSubScript(
-    `${rootURI}/content/scripts/__addonRef__.js`,
-    ctx,
+  ].getService(interfaces.amIAddonManagerStartup);
+  chromeURLs = registry.registerChrome(
+    Services.io.newURI(`${rootURI}manifest.json`),
+    [["content", "__addonRef__", `${rootURI}content/`]],
   );
-  await Zotero.__addonInstance__.hooks.onStartup();
+
+  // What the bundle finds as its globals, typed in typings/global.d.ts.
+  const scope = { rootURI };
+  scope.refsScope = scope;
+  const bundle = `${rootURI}content/scripts/__addonRef__.js`;
+  Services.scriptloader.loadSubScript(bundle, scope);
+
+  refs = scope.addon;
+  await refs.hooks.onStartup();
 }
 
-async function onMainWindowLoad({ window }, reason) {
+async function shutdown(_plugin, reason) {
+  // Everything registered goes away with the application itself.
+  if (reason === APP_SHUTDOWN) return;
+  await refs?.hooks.onShutdown();
+  chromeURLs?.destruct();
+  chromeURLs = null;
+}
+
+function onMainWindowLoad({ window }) {
   ensureTitlebarMessages(window);
-  await Zotero.__addonInstance__?.hooks.onMainWindowLoad(window);
+  return refs?.hooks.onMainWindowLoad(window);
 }
 
-async function onMainWindowUnload({ window }, reason) {
-  await Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
+function onMainWindowUnload({ window }) {
+  return refs?.hooks.onMainWindowUnload(window);
 }
-
-async function shutdown({ id, version, resourceURI, rootURI }, reason) {
-  if (reason === APP_SHUTDOWN) {
-    return;
-  }
-
-  await Zotero.__addonInstance__?.hooks.onShutdown();
-
-  if (chromeHandle) {
-    chromeHandle.destruct();
-    chromeHandle = null;
-  }
-}
-
-async function uninstall(data, reason) {}

@@ -19,9 +19,8 @@ import { getPref } from "../utils/prefs";
  * Semantic Scholar — official Graph API.
  * https://api.semanticscholar.org/api-docs/graph
  *
- * Note: the *private* www.semanticscholar.org/api/1 endpoints used by the
- * original zotero-reference plugin are dead; this module talks only to the
- * public Graph API (+ the public recommendations API for "related works").
+ * Only the public Graph API and the public recommendations API ("related
+ * works") are used; the website's private api/1 endpoints no longer answer.
  */
 
 const GRAPH_API = "https://api.semanticscholar.org/graph/v1";

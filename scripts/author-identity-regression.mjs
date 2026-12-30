@@ -547,9 +547,9 @@ test("PubMed prefers the full EFetch byline over initial-only ESummary names", a
 
 test("CNKI uses the valid reader reference list when successful paperInfo has no bibliography", async () => {
   for (const bibliography of [[], undefined]) {
-    const { fetchFileInfo } = await load(
+    const { fetchReaderList } = await load(
       "src/sources/cnki.ts",
-      "\nexport { fetchFileInfo };\n",
+      "\nexport { fetchReaderList };\n",
       {
         HTTP: {
           request: async (_method, url) => ({
@@ -585,7 +585,7 @@ test("CNKI uses the valid reader reference list when successful paperInfo has no
         },
       },
     );
-    const result = await fetchFileInfo("HOST", "synthetic", "synthetic");
+    const result = await fetchReaderList("HOST", "synthetic", "synthetic");
     assert.equal(result.length, 2);
     assert.equal(result[0].title, "First");
     assert.equal(result[1].title, "Second");

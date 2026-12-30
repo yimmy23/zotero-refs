@@ -1,12 +1,12 @@
 # Incremental bibliography parsing
 
-The production route remains `parsePDFReferences` in `src/pdf/parser.ts`. It uses the existing C3 page/region selection, numbered merging and indentation fallback. The experimental sequence engine is not used as a fallback or default.
+The production route remains `parsePDFReferences` in `src/pdf/parser.ts`. It uses the existing C3 page/region selection, numbered merging, and splitting by setting (`layoutEntries.ts`) for lists without numbers. The experimental sequence engine is not used as a fallback or default.
 
 ## Local improvements
 
 - A narrowly gated branch merges flush-left author–parenthesized-year bibliographies. It combines author, year and publication-ending evidence, rather than treating every capitalized line as a new citation. Unsupported or ambiguous structures return to the existing merger.
 - After the existing selector has finished, a separate finite-state branch handles strongly identified study-group bibliographies. It separates category and study labels from publications, supports multiple publications per study, preserves source characters, and returns to the established merger if any part is unsupported or ambiguous. It does not change selection probes or run the experimental whole-document decoder.
-- Indentation companion lookup indexes the same source x coordinates once. For normal finite coordinates, each existence query uses binary search instead of scanning all lines. Unusual numeric inputs retain the original predicate.
+- Lists without usable numbers are split by the way they are set: a hanging or stepped-in first row, extra space between entries, or the opening words. The setting is measured over the whole list, column by column, before the first decision.
 - A diagnostic API distinguishes recognized leading labels from the UI's existing ordinal fallback. No storage migration, UI numbering change or additional network request is required.
 
 ## Diagnostic API
@@ -48,6 +48,6 @@ The grouping decoder uses bounded passes and a single chunk join per accepted en
 
 ## Validation boundaries
 
-Run `npm run check` and `npm run lint:check`. The offline suite includes neutral numbered, unnumbered, mixed-format and continuation fixtures, diagnostic contract tests, and floating-point equivalence checks for the indentation predicate.
+Run `npm run check` and `npm run lint:check`. The offline suite includes neutral numbered, unnumbered, mixed-format and continuation fixtures and diagnostic contract tests.
 
 Real-PDF comparison must retain the exact source bytes, compiled-source fingerprints and independent source gold. Compare entry starts, complete text, endings and anchors, not only counts. The 51-PDF gold set and 711-file corpus already used during development are regression material, not a blind evaluation set. The local evidence for this iteration lives under `.scaffold/review/legacy-core-20260910/`.

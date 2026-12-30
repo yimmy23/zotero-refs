@@ -1,20 +1,20 @@
 {
   "manifest_version": 2,
   "name": "__addonName__",
-  "version": "__buildVersion__",
   "description": "__description__",
-  "homepage_url": "__homepage__",
+  "version": "__buildVersion__",
   "author": "__author__",
-  "icons": {
-    "48": "content/icons/favicon@0.5x.png",
-    "96": "content/icons/favicon.png"
-  },
+  "homepage_url": "__homepage__",
   "applications": {
     "zotero": {
       "id": "__addonID__",
-      "update_url": "__updateURL__",
       "strict_min_version": "6.999",
-      "strict_max_version": "11.*"
+      "strict_max_version": "11.*",
+      "update_url": "__updateURL__"
     }
+  },
+  "icons": {
+    "48": "content/icons/favicon@0.5x.png",
+    "96": "content/icons/favicon.png"
   }
 }
