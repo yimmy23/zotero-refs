@@ -184,14 +184,22 @@ export function splitByLayout(rows: TextRow[], span?: LayoutSpan): TextRow[] {
   const style = entryStyle(rows[0].text);
   const start = offset(rows[0]);
   const shift = wrappedShift(rows, offset);
-  const hanging = shift > 0 && numAtStart(rows[0].text) === 0;
-  const spaced = shift || hanging ? null : spacedStarts(rows);
+  const spaced = shift ? null : spacedStarts(rows);
   const enclosed = style === "bracket" || style === "parenthesis";
   const widths = rows.map((row) => row.width).sort((a, b) => a - b);
   const usualWidth = widths[Math.floor(widths.length * 0.75)];
   const reach = shift ? Math.abs(shift) / 2 : unit(rows[0]) / 2;
 
   const inPosition = (row: TextRow) => Math.abs(offset(row) - start) < reach;
+  // The first entry of a list by name can begin with a number, as in
+  // "40 CFR 51". Then it is not 1, and few other entries have one.
+  const label = numAtStart(rows[0].text);
+  const labelled = () => {
+    const openings = rows.filter(inPosition);
+    const numbered = openings.filter((row) => numAtStart(row.text) > 0);
+    return numbered.length * 4 > openings.length;
+  };
+  const hanging = shift > 0 && (!label || (label > 1 && !labelled()));
   const opens = (row: TextRow, entry: TextRow) => {
     if (enclosed) return entryStyle(row.text) === style;
     if (spaced)

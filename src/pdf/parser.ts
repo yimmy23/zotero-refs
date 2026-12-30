@@ -36,6 +36,7 @@ import {
   columnDrawnEarly,
   withoutTrailingArt,
 } from "./pageLayout";
+import { PageReads } from "./pageReads";
 import {
   attachLinks,
   buildRows,
@@ -72,9 +73,6 @@ import {
  * scripts and the open-access corpus (scripts/parser-corpus) before and after
  * a change.
  */
-
-/** Successful line-number probes retained only until consumed in this parse. */
-type ProbeTextCache = Map<any, { items: TextRun[] }>;
 
 export interface ParseProgress {
   (message: string, pct: number): void;
@@ -939,8 +937,7 @@ function findLineNumbers(items: TextRun[]): Set<TextRun> {
  */
 async function hasLineNumbers(
   pages: any[],
-  probeText?: ProbeTextCache,
-  session?: PDFReadSession,
+  reads: PageReads,
 ): Promise<boolean> {
   // a handful of body pages from the first third of the document: the
   // title page has none, a pre-proof cover sheet has no text, and pages
@@ -954,17 +951,8 @@ async function hasLineNumbers(
   );
   for (const i of probes) {
     try {
-      const tc = session
-        ? await session.wait<any>(
-            () => pages[i].pdfPage.getTextContent(),
-            "probe-text",
-          )
-        : await pages[i].pdfPage.getTextContent();
-      session?.check("probe-text");
-      const found = findLineNumbers(tc.items).size > 0;
-      // Only these at-most-five successful body-page probes enter the cache.
-      probeText?.set(pages[i].pdfPage, tc);
-      if (found) return true;
+      const { items } = await reads.probe(pages[i].pdfPage);
+      if (findLineNumbers(items).size > 0) return true;
     } catch (error) {
       if (error instanceof PDFReadInterrupted) throw error;
       // unreadable page — no evidence
@@ -982,7 +970,7 @@ function restoreBareGutter(items: TextRun[]): TextRun[] {
   type Pair = { n: number; label: number; head: number };
   const columns = new Map<number, Pair[]>();
   for (const [label, mark] of items.entries()) {
-    if (mark.url || !/^[1-9]\d{0,2}$/.test(mark.str.trim())) continue;
+    if (!/^[1-9]\d{0,2}$/.test(mark.str.trim())) continue;
     const h = mark.height,
       right = mark.transform[4] + mark.width;
     if (!(h > 0 && mark.width > 0 && mark.width <= 3 * h)) continue;
@@ -1009,8 +997,20 @@ function restoreBareGutter(items: TextRun[]): TextRun[] {
   }
 
   const pairs: Pair[] = [];
+  // A list can begin at the foot of a page. Two labels are enough there when
+  // they are 1 and 2 and the heading of the list stands before them.
+  const begins = (column: Pair[]) =>
+    column.length === 2 &&
+    column[0].n === 1 &&
+    column[1].n === 2 &&
+    items
+      .slice(Math.max(0, column[0].head - 4), column[0].head)
+      .some(({ str }) => /^(?:references|参考文献)$/i.test(str.trim()));
+  let begun = false;
   for (const column of columns.values()) {
-    if (column.length < 3) continue;
+    const first = begins(column);
+    if (column.length < 3 && !first) continue;
+    begun ||= first;
     const x = items[column[0].head].transform[4];
     let publications = 0;
     for (const [i, { head, label }] of column.entries()) {
@@ -1032,10 +1032,11 @@ function restoreBareGutter(items: TextRun[]): TextRun[] {
       )
         publications++;
     }
-    if (publications * 3 < 2 * column.length) return items;
+    // The second of two entries may end on the next page.
+    if (publications * 3 < (first ? 1 : 2) * column.length) return items;
     pairs.push(...column);
   }
-  if (pairs.length < 6) return items;
+  if (pairs.length < 6 && !begun) return items;
   pairs.sort((a, b) => a.head - b.head);
   if (
     pairs.some(
@@ -1153,20 +1154,11 @@ function restoreGutterNumberItems(items: TextRun[]): TextRun[] {
 /** read one pdf.js page into merged TextRow objects */
 async function readPage(
   pdfPage: any,
-  stripLineNumbers = false,
-  probeText?: ProbeTextCache,
-  session?: PDFReadSession,
+  reads: PageReads,
+  session: PDFReadSession,
+  lineNumbered: () => Promise<boolean>,
 ): Promise<TextRow[]> {
-  session?.check("page-text");
-  const probed = probeText?.get(pdfPage);
-  // Consume before annotation/text processing, including its failure paths.
-  probeText?.delete(pdfPage);
-  const textContent =
-    probed ??
-    (session
-      ? await session.wait<any>(() => pdfPage.getTextContent(), "page-text")
-      : await pdfPage.getTextContent());
-  session?.check("page-text");
+  const textContent = await reads.text(pdfPage);
   // Annotation enrichment belongs to this parse, never mutate pdf.js caches.
   let items: TextRun[] = textContent.items
     .filter((item: TextRun) => item.str.trim().length)
@@ -1176,7 +1168,6 @@ async function readPage(
   const view = pdfPage._pageInfo?.view;
   let tagged = false;
   if (
-    session &&
     view?.length === 4 &&
     items.length <= 64 &&
     items.every((item) => {
@@ -1197,9 +1188,7 @@ async function readPage(
       tagged = true;
     }
   }
-  if (items.length == 0) {
-    return [];
-  }
+  if (!items.length) return [];
   // Very large diagonal watermarks are a different typographic layer.
   // Establish normal horizontal body type before excluding such a layer;
   // a rotated or vertical document must retain its actual text.
@@ -1280,23 +1269,11 @@ async function readPage(
       });
     }
   }
-  if (stripLineNumbers) {
-    const drop = findLineNumbers(items);
-    if (drop.size) {
-      ztoolkit.log(
-        `[pdfparser] page: ${drop.size} margin line numbers dropped`,
-      );
-      items = items.filter((it) => !drop.has(it));
-    }
+  const drop = findLineNumbers(items);
+  if (drop.size && (await lineNumbered())) {
+    ztoolkit.log(`[pdfparser] page: ${drop.size} margin line numbers dropped`);
+    items = items.filter((it) => !drop.has(it));
   }
-  const annotations: LinkArea[] = session
-    ? await session.wait<LinkArea[]>(
-        () => pdfPage.getAnnotations(),
-        "page-annotations",
-      )
-    : await pdfPage.getAnnotations();
-  session?.check("page-annotations");
-  attachLinks(items, annotations);
   const lines = restoreNumberedColumnOrder(
     buildRows(restoreGutterNumberItems(items)),
   );
@@ -1328,6 +1305,39 @@ async function readPage(
     }
   }
   return lines;
+}
+
+/**
+ * Links are read last and only for the pages of the list. For pdf.js they are
+ * a large part of the work on a page, and most pages looked at hold no entry.
+ */
+async function readLinks(
+  rows: TextRow[],
+  pages: any[],
+  session: PDFReadSession,
+) {
+  const byPage = new Map<number, TextRow[]>();
+  for (const row of rows) {
+    if (row.pageNum === undefined) continue;
+    const known = byPage.get(row.pageNum);
+    if (known) known.push(row);
+    else byPage.set(row.pageNum, [row]);
+  }
+  await Promise.all(
+    [...byPage].map(async ([page, rowsOfPage]) => {
+      try {
+        const areas = await session.wait<LinkArea[]>(
+          () => pages[page].pdfPage.getAnnotations(),
+          "page-annotations",
+        );
+        attachLinks(rowsOfPage, areas);
+      } catch (error) {
+        if (error instanceof PDFReadInterrupted) throw error;
+        // The list is there, only without the links of this page.
+        ztoolkit.log(`[pdfparser] links of p${page} could not be read`, error);
+      }
+    }),
+  );
 }
 
 /**
@@ -1491,11 +1501,10 @@ async function markedContinuation(
   pages: any[],
   pageLines: Record<number, TextRow[]>,
   totalPageNum: number,
-  lineNumbered: boolean,
-  probeText?: ProbeTextCache,
-  preloadedEmptyPages?: Set<number>,
-  diagnostics?: PDFParseDiagnostics,
-  session?: PDFReadSession,
+  readRows: (index: number) => Promise<TextRow[]>,
+  preloadedEmptyPages: Set<number>,
+  diagnostics: PDFParseDiagnostics | undefined,
+  session: PDFReadSession,
 ): Promise<TextRow[] | null> {
   const relevantMarkers = () =>
     Object.entries(pageLines).flatMap(([page, lines]) =>
@@ -1542,10 +1551,10 @@ async function markedContinuation(
   const failedPages = new Set<number>();
   const LIMIT = 64;
   const read = async (index: number) => {
-    session?.check("continuation-page");
+    session.check("continuation-page");
     // Empty preload reads used to consume this lookup budget on reread.
     // Keep that search boundary while reusing their already-known empty lines.
-    if (preloadedEmptyPages?.has(index)) {
+    if (preloadedEmptyPages.has(index)) {
       if (reads >= LIMIT) return false;
       reads++;
       preloadedEmptyPages.delete(index);
@@ -1555,13 +1564,8 @@ async function markedContinuation(
       if (reads >= LIMIT || failedPages.has(index)) return false;
       reads++;
       try {
-        pageLines[index] = await readPage(
-          pages[index].pdfPage,
-          lineNumbered,
-          probeText,
-          session,
-        );
-        session?.check("continuation-page");
+        pageLines[index] = await readRows(index);
+        session.check("continuation-page");
       } catch (error) {
         if (error instanceof PDFReadInterrupted) throw error;
         failedPages.add(index);
@@ -1630,10 +1634,7 @@ async function markedContinuation(
     await read(i);
   // Do not call a partially searched document unique when the lookup cap
   // prevented ruling out another page carrying the same printed folio.
-  if (
-    Object.keys(pageLines).length - (preloadedEmptyPages?.size || 0) <
-    pages.length
-  )
+  if (Object.keys(pageLines).length - preloadedEmptyPages.size < pages.length)
     return partial();
   // The back notice must point to a unique source page too (bound volumes
   // may reuse printed page numbers across several articles).
@@ -1888,7 +1889,7 @@ async function findBibliography(
   fromCurrentPage: boolean,
   manualCurrentPage: unknown,
   onProgress: ParseProgress,
-  probeText: ProbeTextCache,
+  reads: PageReads,
   diagnostics: PDFParseDiagnostics | undefined,
   session: PDFReadSession,
 ): Promise<TextRow[] | { recovered: TextRow[]; count: number }> {
@@ -1926,9 +1927,12 @@ async function findBibliography(
   const pageLines: Record<number, TextRow[]> = {};
   // Track only which empty preloads would previously have been reread.
   const preloadedEmptyPages = new Set<number>();
-  const lineNumbered = await hasLineNumbers(pages, probeText, session);
-  if (lineNumbered)
-    ztoolkit.log("[pdfparser] manuscript line numbers detected");
+  // Asked only once a page has a margin that looks like line numbers, so most
+  // documents are spared the extra pages.
+  let lineNumbers: Promise<boolean> | undefined;
+  const lineNumbered = () => (lineNumbers ??= hasLineNumbers(pages, reads));
+  const readRows = (index: number) =>
+    readPage(pages[index].pdfPage, reads, session, lineNumbered);
   if (diagnostics) {
     diagnostics.pageCount = pages.length;
     diagnostics.searchEndPage = totalPageNum - 1;
@@ -1940,14 +1944,11 @@ async function findBibliography(
   const wanted = Math.floor(Number(getPref("preLoadingPageNum")));
   const ahead = Math.min(totalPageNum, wanted >= 1 ? wanted : 4);
   report(0, ahead, 1);
+  for (let read = 1; read <= ahead; read++)
+    reads.ahead(pages[totalPageNum - read].pdfPage);
   for (let read = 1; read <= ahead; read++) {
     const index = totalPageNum - read;
-    const rows = await readPage(
-      pages[index].pdfPage,
-      lineNumbered,
-      probeText,
-      session,
-    );
+    const rows = await readRows(index);
     pageLines[index] = rows;
     // An empty text layer is a completed read, not a cache miss.
     if (rows.length) report(read, ahead, Math.min(90, (read / ahead) * 100));
@@ -1958,8 +1959,7 @@ async function findBibliography(
     pages,
     pageLines,
     totalPageNum,
-    lineNumbered,
-    probeText,
+    readRows,
     preloadedEmptyPages,
     diagnostics,
     session,
@@ -2029,14 +2029,10 @@ async function findBibliography(
     // The normal backward walk has now consumed the old empty-page miss.
     const emptyPreload = preloadedEmptyPages.delete(pageNum);
     const known = pageLines[pageNum];
-    let lines =
-      known ??
-      (await readPage(
-        pages[pageNum].pdfPage,
-        lineNumbered,
-        probeText,
-        session,
-      ));
+    // No list so far: the page before this one will be needed as well.
+    if (!list && pageNum > 0 && !pageLines[pageNum - 1])
+      reads.ahead(pages[pageNum - 1].pdfPage);
+    let lines = known ?? (await readRows(pageNum));
     // Report an empty page that was read ahead, but do not read it again.
     if (known && emptyPreload) report(depth, depth, 90);
     if (!known) {
@@ -2047,8 +2043,7 @@ async function findBibliography(
           pages,
           pageLines,
           totalPageNum,
-          lineNumbered,
-          probeText,
+          readRows,
           preloadedEmptyPages,
           diagnostics,
           session,
@@ -2159,6 +2154,8 @@ async function findBibliography(
 
     // a bibliography heading: 参考文献 / References / Bibliography, short
     const isRefBreak = (text: string) => {
+      // Letter-spaced headings are long, but not as long as a line of prose.
+      if (text.length > 120) return false;
       text = headingTextOf(text);
       if (
         text.toLowerCase() === "additionalreferences" &&
@@ -2968,10 +2965,13 @@ async function findBibliography(
 
   // Reuse pages already read for the failed region search. Do not cross a
   // manual page limit, reopen the document or retry an interrupted search.
-  const recover = () => {
+  const recover = async () => {
     if (diagnostics?.status !== "not-found") return [];
     session.check("recovery");
     const source = Object.values(pageLines).flat();
+    // Links are evidence here. Fewer than six labels are not enough anyway.
+    if (source.filter((row) => numAtStart(row.text) > 0).length < 6) return [];
+    await readLinks(source, pages, session);
     const groups = recoverNumbered(source.map(boundaryLine));
     if (!groups) return [];
     diagnostics.status = "partial";
@@ -3204,7 +3204,7 @@ async function parsePDFReferencesImpl(
     options.onProgress?.(...args);
     session.check("progress");
   };
-  const probeText: ProbeTextCache = new Map();
+  const reads = new PageReads(session);
   try {
     const viewer = await getViewerApp(
       reader,
@@ -3221,10 +3221,12 @@ async function parsePDFReferencesImpl(
       !!options.fromCurrentPage,
       viewer.manualPage,
       onProgress,
-      probeText,
+      reads,
       diagnostics,
       session,
     );
+    if (Array.isArray(region))
+      await readLinks(region, viewer.app.pdfViewer._pages, session);
     session.check("segmentation");
     const merged = await segmentRegion(region, options, diagnostics, session);
     session.check("segmentation");
@@ -3247,16 +3249,25 @@ async function parsePDFReferencesImpl(
         (line, i) =>
           (numAtStart(line.text) || yearFirstNumber(line.text)) === i + 1,
       );
+    // In a list by name, a number that opens a single entry belongs to it:
+    // "40 CFR 51", "3M Company".
+    const numbered = merged.filter((line) => numAtStart(line.text) > 0);
+    const byName = merged.length >= 8 && numbered.length * 4 <= merged.length;
+    const labelOf = (text: string) =>
+      byName && entryStyle(text) === "bare" ? 0 : numAtStart(text);
     for (let i = 0; i < merged.length; i++) {
       session.check("references");
       const line = merged[i];
       const raw = compactLeadingDigits(line.text.trim());
       // leading bibliography number: "(1)", "[12]", "12.", "1 " ...
       // ({1,3} so a leading year is never mistaken for a number)
-      const numMatch = raw.match(/^[^0-9a-zA-Z]?\s*(\d{1,3})\s*[^0-9a-zA-Z]/);
+      const label = labelOf(raw);
+      const numMatch =
+        label || !numAtStart(raw)
+          ? raw.match(/^[^0-9a-zA-Z]?\s*(\d{1,3})\s*[^0-9a-zA-Z]/)
+          : null;
       const text = (
-        numAtStart(raw) > 0 ||
-        (sequentialNumbers && yearFirstNumber(raw) === i + 1)
+        label > 0 || (sequentialNumbers && yearFirstNumber(raw) === i + 1)
           ? raw.replace(REFERENCE_NUMBER_PREFIX, "")
           : raw
       ).trim();
@@ -3274,7 +3285,7 @@ async function parsePDFReferencesImpl(
       references.push(item);
       if (diagnostics) {
         const printedNumber =
-          numAtStart(raw) || (sequentialNumbers ? yearFirstNumber(raw) : 0);
+          label || (sequentialNumbers ? yearFirstNumber(raw) : 0);
         const sourceStart = {
           page: Number.isInteger(line.pageNum) ? line.pageNum! : null,
           x: Number.isFinite(line.pageX) ? line.pageX! : null,
@@ -3312,7 +3323,7 @@ async function parsePDFReferencesImpl(
     return [];
   } finally {
     // Release unconsumed probes on every success, early return and failure.
-    probeText.clear();
+    reads.clear();
     session.dispose();
   }
 }

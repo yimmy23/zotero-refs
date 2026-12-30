@@ -84,7 +84,7 @@ const parser = compile(
   "src/pdf/parser.ts",
   {
     "../core/text": text,
-    ...parserParts(compile, text),
+    ...parserParts(compile, text, session),
     "./groupedReferences": grouped,
     "./taggedText": compile("src/pdf/taggedText.ts"),
     "./boundaryEngine": boundaries,

@@ -306,10 +306,26 @@ export function titlesMatch(a?: string, b?: string): boolean {
   return !!title && title === normalizeTitle(cleanText(b));
 }
 
+const SURNAME = "[\\p{L}’'\\p{Pd}]{2,}(?:\\s+[\\p{L}’'\\p{Pd}]{2,}){0,3}";
+const INITIALS = "(?:[A-Z]\\.?\\s*){1,5}";
+const PERSON = new RegExp(
+  `^(?:${SURNAME}\\s+${INITIALS}|${INITIALS}\\s+${SURNAME}|[\\p{Script=Han}]{2,5})$`,
+  "u",
+);
+
 /** A printed citation is not structured metadata. Only split at supported
  * author/date/document-type boundaries; never rank sentences by their length.
  */
 function citationAuthors(value: string): string[] | undefined {
+  // Most texts tried here run on into the title or the journal. Leave them
+  // before the work below: only a year at the end may be a number.
+  if (
+    /[:!?]/.test(value) ||
+    /\d/.test(
+      value.replace(/\b(?:(?:1[6-9]|20)\d{2}[a-z]?|2nd|3rd|4th)\b/gi, ""),
+    )
+  )
+    return undefined;
   const authorText = value
     .replace(/\bet\s+al\s*\./gi, "et al.")
     .replace(/(等|ほか)\s*\./g, "$1.")
@@ -338,17 +354,11 @@ function citationAuthors(value: string): string[] | undefined {
     .split(/[,;，；]/)
     .map((name) => name.trim().replace(/\.$/, ""))
     .filter(Boolean);
-  const surname = "[\\p{L}’'\\p{Pd}]{2,}(?:\\s+[\\p{L}’'\\p{Pd}]{2,}){0,3}";
-  const initials = "(?:[A-Z]\\.?\\s*){1,5}";
-  const namePattern = new RegExp(
-    `^(?:${surname}\\s+${initials}|${initials}\\s+${surname}|[\\p{Script=Han}]{2,5})$`,
-    "u",
-  );
   if (
     !names.length ||
     !names.every(
       (name) =>
-        namePattern.test(
+        PERSON.test(
           name.replace(/\s+(?:Jr|Sr|II|III|IV|2nd|3rd|4th)\.?$/, ""),
         ) ||
         (!/[.?!:]/.test(name) &&

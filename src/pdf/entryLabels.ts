@@ -31,6 +31,7 @@ export function numAtStart(text: string): number {
  * that running footer once made it look like the next reference number 17.
  */
 export function compactLeadingDigits(t: string): string {
+  if (!/^[\d０-９[(［（]/.test(t)) return t;
   const digits = (value: string) =>
     value
       .replace(/\s+/g, "")

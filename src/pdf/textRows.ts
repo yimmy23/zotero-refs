@@ -9,7 +9,6 @@ export interface TextRun {
   width: number;
   /** Text matrix; its last two numbers are the drawing position. */
   transform: number[];
-  url?: string;
 }
 
 /** One printed row of text. */
@@ -22,6 +21,8 @@ export interface TextRow {
   url?: string;
   /** Type sizes of the runs in this row. */
   sizes: number[];
+  /** What the row was joined from, to find the links printed over it. */
+  runs?: TextRun[];
   /** Position in the page's drawing order: rises with every new text flow. */
   column?: number;
   pageNum?: number;
@@ -64,7 +65,6 @@ class RowBuilder {
   private readonly runs: TextRun[] = [];
   private readonly characters = new Map<number, number>();
   private text = "";
-  private url?: string;
   private left = Infinity;
   private right = -Infinity;
   /** Vertical band that a further run has to share. */
@@ -114,7 +114,6 @@ class RowBuilder {
     this.runs.push(run);
     this.left = Math.min(this.left, from);
     this.right = Math.max(this.right, to);
-    this.url ||= run.url;
     const count = this.characters.get(run.height) ?? 0;
     this.characters.set(run.height, count + run.str.trim().length);
     if (this.runs.length === 1 || afterLabel) {
@@ -134,8 +133,8 @@ class RowBuilder {
       text: this.text,
       height: size,
       width: this.right - this.left,
-      url: this.url,
       sizes: this.runs.map((run) => run.height),
+      runs: this.runs,
     };
   }
 }
@@ -149,25 +148,29 @@ export function buildRows(runs: TextRun[]): TextRow[] {
 }
 
 /**
- * Gives every run the address of the link printed over it. An area that only
+ * Gives every row the address of the link printed over it. An area that only
  * touches the next row is not a link of that row, so half of the smaller box
  * has to be covered in both directions. Addresses come from an untrusted file
  * and are opened later: anything but a web address is ignored.
  */
-export function attachLinks(runs: TextRun[], areas: LinkArea[]) {
-  for (const { rect, url, unsafeUrl } of areas) {
+export function attachLinks(rows: TextRow[], areas: LinkArea[]) {
+  const links = areas.flatMap(({ rect, url, unsafeUrl }) => {
     const target = url || unsafeUrl;
-    if (!rect || !isHttpUrl(target)) continue;
-    const [left, bottom, right, top] = rect;
-    const covers = (a: number, b: number, from: number, size: number) => {
-      const smaller = Math.min(b - a, size);
-      return smaller > 0 && shared(a, b, from, from + size) >= smaller / 2;
-    };
-    for (const run of runs)
-      if (
-        covers(left, right, run.transform[4], run.width) &&
-        covers(bottom, top, run.transform[5], run.height)
-      )
-        run.url = target;
+    return rect && isHttpUrl(target) ? [{ rect, target }] : [];
+  });
+  const covers = (a: number, b: number, from: number, size: number) => {
+    const smaller = Math.min(b - a, size);
+    return smaller > 0 && shared(a, b, from, from + size) >= smaller / 2;
+  };
+  /** Of links on top of each other the last one is in front. */
+  const over = ({ transform, width, height }: TextRun) =>
+    links.findLast(
+      ({ rect: [left, bottom, right, top] }) =>
+        covers(bottom, top, transform[5], height) &&
+        covers(left, right, transform[4], width),
+    )?.target;
+  if (!links.length) return;
+  for (const row of rows) {
+    for (const run of row.runs ?? []) if ((row.url = over(run))) break;
   }
 }
