@@ -47,8 +47,6 @@ async function load({
       "export const http = {getJSON: (...args) => fixtureHTTP(...args)};",
     "../utils/prefs": "export const getPref = () => undefined;",
     "../utils/locale": "export const getString = key => key;",
-    "../core/text":
-      "export const cleanText = v => typeof v === 'string' ? v : ''; export const identifiersToURL = () => ''; export const hostIdentifiers = () => ({}); export const isChinese = () => false; export const titlesMatch = () => false;",
   };
   for (const name of [
     "arxiv",
@@ -65,7 +63,7 @@ async function load({
     stubs["./semanticscholar"] =
       "export const semanticscholar = {getRelated: (...args) => fixtureProviders.semanticscholar(...args)};";
     stubs["./openalex"] =
-      "export const openalex = {getRelated: (...args) => fixtureProviders.openalex(...args)};";
+      "export const openalex = {getRelated: (...args) => fixtureProviders.openalex(...args)}; export const lookUpWorks = () => {};";
   }
   const compiled = await build({
     stdin: {

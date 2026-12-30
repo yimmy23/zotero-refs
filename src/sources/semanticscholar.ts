@@ -90,8 +90,8 @@ function mapPaper(data: any): RefItem {
     publishDate: data.publicationDate,
     authors: (data.authors || []).map((a: any) => a.name),
     primaryVenue: cleanText(data.venue),
-    citationCount: data.citationCount,
-    referenceCount: data.referenceCount,
+    citationCount: data.citationCount ?? undefined,
+    referenceCount: data.referenceCount ?? undefined,
     oaUrl: data.openAccessPdf?.url,
     url:
       identifiersToURL(identifiers) ||

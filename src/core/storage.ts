@@ -406,6 +406,27 @@ class RefStorage {
     return true;
   }
 
+  /**
+   * Write down what has been learned about the papers of the saved list. It
+   * is still the same list, so nothing is put aside for recovery.
+   */
+  async amend(
+    item: Zotero.Item,
+    refs: RefItem[],
+    expectedStateKey = itemStateKey(item),
+  ) {
+    await this.ready;
+    const entry = this.cache[itemCacheKey(item)]?.FUSED;
+    if (
+      itemStateKey(item) !== expectedStateKey ||
+      entry?.identity !== expectedStateKey ||
+      this.pendingPDFRepair(item, expectedStateKey)
+    )
+      return;
+    entry.refs = refs.map(sanitizeRef).filter((r): r is RefItem => !!r);
+    this.scheduleWrite();
+  }
+
   async remove(item: Zotero.Item, slot?: string) {
     await this.ready;
     const itemKey = itemCacheKey(item);

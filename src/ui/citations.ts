@@ -44,7 +44,7 @@ interface PanelDOM {
 function paintStatus(dom: PanelDOM, citations: CitationList) {
   const { total, exhausted, failed, loading } = citations;
   const shown = citations.refs.length;
-  const known = shown > 0 || exhausted || total !== undefined;
+  const known = shown > 0 || exhausted;
   dom.list.setAttribute("aria-busy", String(loading));
   dom.count.textContent = known
     ? `${shown}${total ? ` / ${total}` : ""} ${getString(
@@ -56,7 +56,7 @@ function paintStatus(dom: PanelDOM, citations: CitationList) {
   // unknown AND the list has not been exhausted (a source that answered "0"
   // must not read as "0+")
   dom.setSummary(
-    known
+    known || total !== undefined
       ? `${total ?? shown}${total === undefined && !exhausted ? "+" : ""}`
       : "",
   );
@@ -152,10 +152,16 @@ export function registerCitationsSection() {
           editable: false,
         };
         let painted = 0;
+        let shown = citations.refs;
         const view: ListView = {
           live: () => list.isConnected,
           update: (change) => {
             if (change === "rows") {
+              if (shown !== citations.refs) {
+                shown = citations.refs;
+                painted = 0;
+                list.textContent = "";
+              }
               for (; painted < citations.refs.length; painted++)
                 renderRefRow(ctx, citations.refs, painted);
               if (filter.value) filterRows(list, filter.value);

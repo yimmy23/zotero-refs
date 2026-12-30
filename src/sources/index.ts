@@ -10,6 +10,7 @@ import {
 import type { RelatedResult, RelatedSnapshot } from "../core/related";
 import { getString } from "../utils/locale";
 import type {
+  CitationQuery,
   Identifiers,
   MetaSource,
   PagedRefs,
@@ -38,6 +39,8 @@ export const sources = {
   readpaper,
   connectedpapers,
 } satisfies Record<string, MetaSource>;
+
+export { lookUpWorks } from "./openalex";
 
 export type According = "arXiv" | "DOI" | "PMID" | "Title";
 
@@ -210,13 +213,16 @@ export async function getReferencesByAPI(
 
 export type CitationSource = "semanticscholar" | "openalex";
 
+export type CitationPage = PagedRefs & { source: CitationSource };
+
 /**
- * Works citing this work; S2 first (rich paging), OpenAlex fallback.
- * Pass `only` to pin one source: mixing sources across pages would
- * interleave two differently-ordered lists and show duplicates.
+ * Works citing this work. OpenAlex goes first: it sorts, filters and counts
+ * the whole list. Semantic Scholar does none of that, so it only steps in
+ * for the plain question. Pass `only` to stay on the source of page 1:
+ * mixing two would interleave differently-ordered lists and show duplicates.
  *
- * null means "nobody could answer" — the caller shows a warning and keeps
- * the retry button. A source that ANSWERED with an empty list is not that:
+ * null means "nobody could answer" — the caller shows a warning and offers
+ * to try again. A source that ANSWERED with an empty list is not that:
  * a paper published last week has no citations yet, and reporting it as a
  * failure marks a correct "0" with a warning and an endless "load more".
  * So an answered-but-empty page is kept and returned when no source has
@@ -226,43 +232,53 @@ export async function getCitationsByAPI(
   ids: Identifiers,
   offset = 0,
   limit = 25,
-  only?: CitationSource,
-  options: SourceRequestOptions = {},
-): Promise<(PagedRefs & { source: CitationSource }) | null> {
-  options = { ...options, deadline: options.deadline ?? Date.now() + 30000 };
-  let empty: (PagedRefs & { source: CitationSource }) | null = null;
-  if (only !== "openalex") {
+  {
+    only,
+    query = {},
+    ...options
+  }: SourceRequestOptions & {
+    only?: CitationSource;
+    query?: CitationQuery;
+  } = {},
+): Promise<CitationPage | null> {
+  options.deadline ??= Date.now() + 30000;
+  let empty: CitationPage | null = null;
+  if (only !== "semanticscholar") {
     try {
-      const res = await semanticscholar.getCitations?.(
+      const page = await openalex.getCitations(
         ids,
         offset,
         limit,
         options,
+        query,
       );
-      // A page of unresolved edges can still point to more citing works.
-      if (
-        res?.items.length ||
-        (res?.nextOffset != null &&
-          Number.isSafeInteger(res.nextOffset) &&
-          res.nextOffset > offset) ||
-        only === "semanticscholar"
-      ) {
-        return res ? { ...res, source: "semanticscholar" } : null;
-      }
-      if (res) empty = { ...res, source: "semanticscholar" };
+      if (page) empty = { ...page, source: "openalex" };
     } catch (e) {
-      ztoolkit.log("[sources] s2 citations failed", e);
-      if (only === "semanticscholar") return null;
+      ztoolkit.log("[sources] openalex citations failed", e);
     }
+    if (empty?.items.length || only || Object.values(query).some(Boolean))
+      return empty;
   }
   try {
-    const res = await openalex.getCitations?.(ids, offset, limit, options);
-    if (res?.items.length) return { ...res, source: "openalex" };
-    // OpenAlex reports the real total (meta.count), S2 does not — prefer
-    // its empty answer so the section can show a definitive 0
-    if (res) empty = { ...res, source: "openalex" };
+    const page = await semanticscholar.getCitations?.(
+      ids,
+      offset,
+      limit,
+      options,
+    );
+    if (
+      page &&
+      (page.items.length ||
+        // A page of unresolved edges can still point to more citing works.
+        (page.nextOffset != null &&
+          Number.isSafeInteger(page.nextOffset) &&
+          page.nextOffset > offset) ||
+        // An empty OpenAlex answer comes with a count of 0; this one doesn't.
+        !empty)
+    )
+      return { ...page, source: "semanticscholar" };
   } catch (e) {
-    ztoolkit.log("[sources] openalex citations failed", e);
+    ztoolkit.log("[sources] s2 citations failed", e);
   }
   return empty;
 }

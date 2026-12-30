@@ -417,14 +417,20 @@ function fixture(options = {}) {
             stats: {},
           }),
         },
+        "../pdf/parser": { parsePDFReferences: async () => [] },
+        "../pdf/reviewProvider": {},
+        "./citations": { noteCitedPaper: () => {} },
+      },
+      {
+        ...overrides,
         "../sources": {
           sources: { crossref: {} },
           getReferencesByAPI: async () => null,
+          // Knows no paper unless a test says otherwise.
+          lookUpWorks: async () => ({ works: [], complete: true }),
+          ...overrides["../sources"],
         },
-        "../pdf/parser": { parsePDFReferences: async () => [] },
-        "../pdf/reviewProvider": {},
       },
-      overrides,
       ",fetchReferences",
     );
     return { ...api, listOf: (item) => api.referencesOf(itemSubject(item)) };
@@ -1357,8 +1363,8 @@ test("S2 paging advances across filtered pages and stops on a nonempty final pag
   const calls = [];
   const panel = await citationPanel(
     fixture(),
-    async (_ids, offset, _, source) => {
-      calls.push([offset, source]);
+    async (_ids, offset, _, { only }) => {
+      calls.push([offset, only]);
       return {
         source: "semanticscholar",
         ...(offset === 0
@@ -1386,8 +1392,8 @@ test("S2 rejects invalid page cursors and retries the same page without a cached
     const calls = [];
     const panel = await citationPanel(
       fixture(),
-      async (_ids, offset, _, source, options) => {
-        calls.push([offset, source, options?.cachePolicy]);
+      async (_ids, offset, _, { only, cachePolicy }) => {
+        calls.push([offset, only, cachePolicy]);
         return {
           source: "semanticscholar",
           ...[
@@ -3646,4 +3652,264 @@ test("a library item and a listed paper are described to the sources alike", () 
     [listed.title, listed.year, listed.identifiers, listed.authors()],
     ["Listed", "2020", {}, paper.authors],
   );
+});
+
+/** What a lookup says about a paper. */
+const work = (title, citationCount, extra = {}) => ({
+  ...reference(title),
+  authors: ["Ada Smith", "Bo Li"],
+  citationCount,
+  ...extra,
+  identifiers: { openAlex: `W${citationCount}`, ...extra.identifiers },
+});
+
+test("a lookup adds counts, retractions and missing titles, and leaves print and corrections alone", async () => {
+  const env = fixture(),
+    item = host(),
+    pending = [],
+    noted = [];
+  const entry = (DOI, extra) => ({
+    ...reference(undefined),
+    text: `Printed citation of ${DOI}`,
+    source: "crossref",
+    ...extra,
+    identifiers: { DOI },
+  });
+  const model = env.section({
+    "../sources": {
+      getReferencesByAPI: async () => ({
+        refs: [
+          entry("10.5555/titled", { title: "Printed title", year: "2001" }),
+          entry("10.5555/nameless"),
+          entry("10.5555/unknown", { title: "Known to nobody" }),
+          entry("10.5555/corrected", { title: "Before the correction" }),
+        ],
+        source: "crossref",
+        status: "ok",
+      }),
+      lookUpWorks: (papers) => {
+        const { promise, resolve } = deferred();
+        pending.push({ papers, resolve });
+        return promise;
+      },
+    },
+    "./citations": {
+      noteCitedPaper: (subject, paper) => noted.push([subject.key, paper]),
+    },
+  });
+  const list = model.listOf(item),
+    view = plainView(list),
+    changes = [];
+  const { update } = view;
+  view.update = (change) => {
+    changes.push(change);
+    update();
+  };
+  list.views.add(view);
+  await model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  assert.equal(list.refs[0].citationCount, undefined, "unknown is not 0");
+  const [first] = pending;
+  assert.deepEqual(
+    first.papers.map(({ identifiers, nameless }) => [
+      identifiers.DOI,
+      !!nameless,
+    ]),
+    [
+      ["10.5555/a", false],
+      ["10.5555/titled", false],
+      ["10.5555/nameless", true],
+      ["10.5555/unknown", false],
+      ["10.5555/corrected", false],
+    ],
+  );
+
+  // The user corrects an entry while the answer is on its way.
+  model.keepEdit(
+    list,
+    3,
+    { ...reference("My correction"), identifiers: { DOI: "10.5555/mine" } },
+    list.refs[3],
+  );
+  changes.length = 0;
+  first.resolve({
+    works: [
+      work("The paper itself", 7168),
+      work("Another title", 12, { retracted: true, year: "1999" }),
+      work("Found title", 0, { primaryVenue: "Nature", year: "2010" }),
+      undefined,
+      work("Wrong paper", 99),
+    ],
+    complete: true,
+  });
+  await tick();
+  assert.deepEqual(changes, ["facts"]);
+  assert.deepEqual(
+    noted.map(([key, paper]) => [key, paper.citationCount]),
+    [[list.subject.key, 7168]],
+  );
+  const facts = () =>
+    list.refs.map((ref) => [
+      ref.title,
+      ref.year,
+      ref.authors[0],
+      ref.citationCount,
+      !!ref.retracted,
+    ]);
+  assert.deepEqual(facts(), [
+    ["Printed title", "2001", "Synthetic Author", 12, true],
+    ["Found title", "2010", "Ada Smith", 0, false],
+    ["Known to nobody", undefined, "Synthetic Author", undefined, false],
+    ["My correction", undefined, "Synthetic Author", undefined, false],
+  ]);
+  assert.equal(list.refs[1].text, "Printed citation of 10.5555/nameless");
+  assert.equal(list.refs[1].identifiers.DOI, "10.5555/nameless");
+
+  // The correction is looked up by itself and keeps its own words.
+  pending[1].resolve({
+    works: [undefined, work("Title of the corrected paper", 3)],
+    complete: true,
+  });
+  await tick();
+  assert.deepEqual(facts()[3].slice(0, 4), [
+    "My correction",
+    undefined,
+    "Synthetic Author",
+    3,
+  ]);
+
+  // Everything is saved with the list, and nothing is put aside for recovery.
+  const { refStorage } = env.storage;
+  assert.deepEqual(
+    (await refStorage.get(item, "FUSED")).map((ref) => ref.citationCount),
+    [12, 0, undefined, 3],
+  );
+});
+
+test("a saved list is shown first and looked up once, when the user stays and allows it", async () => {
+  for (const autoRefresh of [true, false]) {
+    const env = fixture(),
+      item = host();
+    let lookups = 0;
+    env.prefs.set("autoRefresh", autoRefresh);
+    env.prefs.set("notAutoRefreshItemTypes", "");
+    await env.storage.refStorage.set(item, "FUSED", [
+      { ...reference("Saved"), citationCount: 5 },
+    ]);
+    const model = env.section({
+      "../sources": {
+        getReferencesByAPI: () => assert.fail("a saved list was loaded again"),
+        lookUpWorks: async () => ({
+          works: [undefined, ++lookups === 1 ? undefined : work("Saved", 6)],
+          // The first time OpenAlex is out of reach.
+          complete: lookups > 1,
+        }),
+      },
+    });
+    const list = model.listOf(item),
+      view = plainView(list),
+      visit = async () => {
+        await model.showReferences(list, view);
+        await env.fire(350);
+      };
+    await model.showReferences(list, view);
+    assert.deepEqual(view.rows, ["Saved"]);
+    assert.equal(lookups, 0, "nothing is asked while browsing");
+    await env.fire(350);
+    assert.equal(lookups, autoRefresh ? 1 : 0);
+    assert.equal(list.refs[0].citationCount, 5, "the saved count stays");
+    await visit();
+    assert.equal(lookups, autoRefresh ? 2 : 0, "a failed lookup is repeated");
+    assert.equal(list.refs[0].citationCount, autoRefresh ? 6 : 5);
+    await visit();
+    assert.equal(lookups, autoRefresh ? 2 : 0, "a complete one is not");
+    const saved = await env.storage.refStorage.get(item, "FUSED");
+    assert.equal(saved[0].citationCount, autoRefresh ? 6 : 5);
+  }
+});
+
+test("the citing papers can be sorted, narrowed and searched without losing the list on the way", async () => {
+  const env = fixture(),
+    asked = [];
+  let answer;
+  const model = env.citations({
+    "../sources": {
+      getCitationsByAPI: (
+        ids,
+        offset,
+        _limit,
+        { query, only, cachePolicy },
+      ) => {
+        asked.push([ids.openAlex, offset, query, only, cachePolicy]);
+        return answer;
+      },
+    },
+  });
+  const page = (titles, total, nextOffset) => ({
+    items: titles.map(reference),
+    source: "openalex",
+    total,
+    nextOffset,
+  });
+  const list = model.listOf(host()),
+    view = plainView(list),
+    titles = () => list.refs.map((ref) => ref.title);
+  list.views.add(view);
+  // The lookup of the paper itself tells the total before anything is loaded.
+  model.noteCitedPaper(list.subject, work("The paper", 7170));
+  assert.equal(list.total, 7170);
+  assert.equal(list.exhausted, false);
+
+  answer = page(["Most cited"], 7168, 1);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1), ["W7170", 0, {}, undefined, "default"]);
+  assert.equal(list.total, 7168);
+
+  // A question that is still open leaves the list as it is.
+  const slow = deferred();
+  answer = slow.promise;
+  const reviews = model.askCitations(list, { reviews: true });
+  assert.equal(list.loading, true);
+  assert.deepEqual(titles(), ["Most cited"]);
+  // Another one overtakes it.
+  answer = page(["Newest review"], 84, 1);
+  await model.askCitations(list, { reviews: true, newest: true });
+  slow.resolve(page(["Too late"], 84));
+  await reviews;
+  assert.deepEqual(titles(), ["Newest review"]);
+  assert.equal(list.found, 84);
+  assert.equal(list.total, 7168, "the paper is still cited as often");
+  assert.equal(list.loading, false);
+
+  // More of the same question.
+  answer = page(["Older review"], 84, 2);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1).slice(1, 4), [
+    1,
+    { reviews: true, newest: true },
+    "openalex",
+  ]);
+  assert.deepEqual(titles(), ["Newest review", "Older review"]);
+
+  // A failed question can be repeated, or dropped for the list that is there.
+  answer = null;
+  await model.askCitations(list, { words: "statin" });
+  assert.equal(list.failed, true);
+  assert.deepEqual(titles(), ["Newest review", "Older review"]);
+  answer = page(["About statins"], 1);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1).slice(1), [
+    0,
+    { words: "statin" },
+    undefined,
+    "refresh",
+  ]);
+  assert.deepEqual(titles(), ["About statins"]);
+  assert.equal(list.exhausted, true);
+  answer = null;
+  await model.askCitations(list, {});
+  assert.equal(list.failed, true);
+  const requests = asked.length;
+  await model.askCitations(list, { words: "statin" });
+  assert.equal(list.failed, false);
+  assert.equal(asked.length, requests, "that answer is still there");
 });

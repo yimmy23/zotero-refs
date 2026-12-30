@@ -10,8 +10,11 @@ import type { RefItem } from "../core/types";
  * it paints what the list holds and is told when that changes.
  */
 
-/** "rows": the papers changed. "status": only what is said about them. */
-export type Change = "rows" | "status";
+/**
+ * "rows": the papers changed. "facts": the same papers, but more is known
+ * about them. "status": only what is said about the list as a whole.
+ */
+export type Change = "rows" | "facts" | "status";
 
 export interface ListView {
   /** On screen? Work that nobody would see is stopped. */

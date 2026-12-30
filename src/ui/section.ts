@@ -433,7 +433,7 @@ export function registerReferencesSection() {
         const view: ListView = {
           live: () => body.isConnected && panels.get(body)?.view === view,
           update: (change) =>
-            (change === "rows" ? renderList : paintStatus)(
+            (change === "status" ? paintStatus : renderList)(
               body,
               list,
               setSectionSummary,

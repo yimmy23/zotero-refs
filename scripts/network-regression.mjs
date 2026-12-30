@@ -204,33 +204,213 @@ test("Related failure retry reaches recovered providers and explicit refresh rep
   assert.equal(f.calls.length, 12);
 });
 
-test("S2 citation pages with an advancing cursor stay on S2 even without displayable records", async () => {
+test("Semantic Scholar steps in when OpenAlex does not know a paper, and keeps its later pages", async () => {
   const f = await fixture(({ url }) => {
     if (url.hostname !== "api.semanticscholar.org") return failure(404);
-    return ok({ data: [{ citingPaper: null }], next: 1 });
+    return url.searchParams.get("offset") === "0"
+      ? ok({ data: [{ citingPaper: null }], next: 1 })
+      : ok({ data: [{ citingPaper: { paperId: "a", title: "Citing" } }] });
   });
-  const page = await f.getCitationsByAPI({ DOI: "10.5555/host" });
+  const ids = { DOI: "10.5555/host" };
+  const page = await f.getCitationsByAPI(ids);
   assert.equal(page.source, "semanticscholar");
+  // A cursor that advances is an answer even without displayable records.
   assert.equal(page.items.length, 0);
   assert.equal(page.nextOffset, 1);
-  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls.length, 2);
+  const next = await f.getCitationsByAPI(ids, 1, 25, { only: page.source });
+  assert.equal(next.items[0].title, "Citing");
+  assert.equal(next.items[0].citationCount, undefined, "null is not a count");
+  assert.equal(f.calls.length, 3, "OpenAlex is not asked for page 2");
 });
 
-test("an empty final S2 first page still allows OpenAlex fallback", async () => {
+test("OpenAlex sorts, filters and searches the whole list of citing papers", async () => {
   const f = await fixture(({ url }) =>
-    url.hostname === "api.semanticscholar.org"
-      ? ok({ data: [] })
-      : ok({
+    url.pathname === "/works"
+      ? ok({
           results: [{ id: "W2", title: "Citing article" }],
-          meta: { count: 1 },
-        }),
+          meta: { count: 7168 },
+        })
+      : ok({ id: "https://openalex.org/W1" }),
   );
-  const page = await f.getCitationsByAPI({
-    DOI: "10.5555/host",
-    openAlex: "W1",
-  });
+  const page = await f.getCitationsByAPI({ DOI: "10.5555/host" });
   assert.equal(page.source, "openalex");
-  assert.equal(page.items[0].title, "Citing article");
+  assert.equal(page.total, 7168);
+  assert.equal(page.nextOffset, 1);
+  assert.deepEqual(
+    f.calls.map(({ url }) => url.pathname),
+    ["/works/https://doi.org/10.5555%2Fhost", "/works"],
+  );
+  const asked = () => {
+    const { searchParams } = f.calls.at(-1).url;
+    return [searchParams.get("filter"), searchParams.get("sort")];
+  };
+  assert.deepEqual(asked(), ["cites:W1", "cited_by_count:desc"]);
+  const ask = (query) =>
+    f.getCitationsByAPI({ openAlex: "W1" }, 0, 25, { query });
+  await ask({ newest: true, reviews: true });
+  assert.deepEqual(asked(), ["cites:W1,type:review", "publication_date:desc"]);
+  await ask({ words: ' Statins, "Mortality" OR covid-19* | 他汀 ' });
+  assert.deepEqual(asked(), [
+    "cites:W1,title_and_abstract.search:statins mortality or covid-19 他汀",
+    "cited_by_count:desc",
+  ]);
+});
+
+test("a question only OpenAlex can answer never falls back, a plain zero does", async () => {
+  let down = false;
+  const f = await fixture(({ url }) => {
+    if (url.hostname === "api.semanticscholar.org")
+      return ok({ data: [{ citingPaper: { paperId: "a", title: "Early" } }] });
+    return down ? failure(404) : ok({ results: [], meta: { count: 0 } });
+  });
+  const ids = { openAlex: "W1", DOI: "10.5555/host" };
+  const plain = await f.getCitationsByAPI(ids);
+  assert.equal(plain.source, "semanticscholar");
+  const reviews = { query: { reviews: true } };
+  const none = await f.getCitationsByAPI(ids, 0, 25, reviews);
+  assert.equal(none.source, "openalex");
+  assert.equal(none.total, 0);
+  down = true;
+  f.http.clearCache();
+  assert.equal(await f.getCitationsByAPI(ids, 0, 25, reviews), null);
+});
+
+test("OpenAlex pages stop at the last result it can reach", async () => {
+  let count = 25;
+  const f = await fixture(() =>
+    ok({
+      results: Array.from({ length: 25 }, (_, i) => ({
+        id: `W${i + 2}`,
+        title: "Citing",
+      })),
+      meta: { count },
+    }),
+  );
+  const at = async (offset) =>
+    (await f.getCitationsByAPI({ openAlex: "W1" }, offset)).nextOffset;
+  assert.equal(await at(0), undefined);
+  count = 20_000;
+  f.http.clearCache();
+  assert.equal(await at(9950), 9975);
+  assert.equal(await at(9975), undefined);
+});
+
+test("one lookup describes many papers, whatever they are known by", async () => {
+  const record = (doi, extra = {}) => ({
+    id: `https://openalex.org/W${doi.length}`,
+    doi: `https://doi.org/${doi}`,
+    title: `About ${doi}`,
+    cited_by_count: 0,
+    ...extra,
+  });
+  const f = await fixture(({ url }) => {
+    const [kind, values] = url.searchParams.get("filter").split(/:(.*)/s);
+    if (kind === "pmid")
+      return ok({
+        results: [
+          {
+            ...record("10.1/pubmed", { cited_by_count: 5 }),
+            ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/123" },
+          },
+        ],
+      });
+    return ok({
+      results: values
+        .split("|")
+        .filter((doi) => !doi.includes("unknown"))
+        .map((doi) =>
+          record(doi, {
+            is_retracted: doi.includes("retracted"),
+            open_access: { oa_url: "https://example.test/pdf" },
+          }),
+        )
+        .reverse(),
+    });
+  });
+  const sici = "10.1002/(SICI)1097-0258(1998)17:15<1661::AID-SIM968>3.0.CO;2-2";
+  const { works, complete } = await f.lookUpWorks([
+    { identifiers: { DOI: "https://doi.org/10.1000/RETRACTED" } },
+    { identifiers: { DOI: sici } },
+    { identifiers: { DOI: "10.1000/unknown" } },
+    { identifiers: { DOI: "10.1000/retracted" } },
+    { identifiers: { arXiv: "1706.03762v5" } },
+    { identifiers: { PMID: "123" } },
+    { identifiers: { DOI: "10.1000/a,type:review" } },
+    { identifiers: { DOI: "10.1000/a|b" } },
+    { identifiers: { DOI: "not a doi" } },
+    { identifiers: {} },
+  ]);
+  assert.equal(complete, true);
+  assert.deepEqual(
+    Array.from(works, (work) => work && [work.title, work.citationCount]),
+    [
+      ["About 10.1000/retracted", 0],
+      [`About ${sici.toLowerCase()}`, 0],
+      undefined,
+      ["About 10.1000/retracted", 0],
+      ["About 10.48550/arxiv.1706.03762", 0],
+      ["About 10.1/pubmed", 5],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ],
+  );
+  assert.equal(works[0].retracted, true);
+  assert.equal(works[1].retracted, undefined);
+  assert.equal(works[1].oaUrl, "https://example.test/pdf");
+  assert.equal(f.calls.length, 2, "one request for DOIs and one for PMIDs");
+  assert.doesNotMatch(f.calls[0].url.search, /authorships/);
+});
+
+test("a lookup asks for a hundred papers at a time and says when a part is missing", async () => {
+  let down = true;
+  const f = await fixture(({ url }) => {
+    const values = url.searchParams.get("filter").slice(4).split("|");
+    if (down && values.includes("10.1000/100")) return failure(404);
+    return ok({
+      results: values.map((doi) => ({
+        id: "W1",
+        doi,
+        title: doi,
+        cited_by_count: 1,
+        authorships: [{ author: { display_name: "Ada" } }],
+      })),
+    });
+  });
+  const papers = Array.from({ length: 150 }, (_, i) => ({
+    identifiers: { DOI: `10.1000/${i}` },
+    nameless: i === 120,
+  }));
+  const partial = await f.lookUpWorks(papers);
+  assert.equal(partial.complete, false);
+  assert.equal(partial.works[99].title, "10.1000/99");
+  assert.equal(partial.works[100], undefined);
+  assert.deepEqual(
+    f.calls.map(({ url }) => [
+      url.searchParams.get("filter").split("|").length,
+      url.searchParams.get("select").endsWith(",authorships"),
+    ]),
+    [
+      [100, false],
+      [50, true],
+    ],
+  );
+  down = false;
+  f.http.clearCache();
+  const { works, complete } = await f.lookUpWorks(papers);
+  assert.equal(complete, true);
+  assert.equal(works[149].title, "10.1000/149");
+  // Long DOIs make shorter batches instead of an address that is refused.
+  f.calls.length = 0;
+  await f.lookUpWorks(
+    papers.map((_, i) => ({
+      identifiers: { DOI: `10.1000/${"x".repeat(200)}${i}` },
+    })),
+  );
+  assert.ok(f.calls.length > 2);
+  assert.ok(f.calls.every(({ url }) => url.href.length < 7000));
 });
 
 test("a shorter partial fallback cannot replace a fuller S2 reference list", async () => {
@@ -267,7 +447,7 @@ test("OpenAlex failed hydration never turns bare IDs into complete references", 
 });
 
 test("OpenAlex keeps the original numbering after a failed batch and retries only missing data", async () => {
-  const ids = Array.from({ length: 51 }, (_, i) => `W${i + 2}`);
+  const ids = Array.from({ length: 101 }, (_, i) => `W${i + 2}`);
   let recovered = false;
   const f = await fixture(({ url }) => {
     if (url.hostname !== "api.openalex.org") return failure(404);
@@ -284,8 +464,8 @@ test("OpenAlex keeps the original numbering after a failed batch and retries onl
   assert.equal(partial.status, "partial");
   assert.equal(partial.error.recoverable, true);
   assert.equal(partial.refs.length, 1);
-  assert.equal(partial.refs[0].number, 51);
-  assert.equal(partial.refs[0].title, "Paper W52");
+  assert.equal(partial.refs[0].number, 101);
+  assert.equal(partial.refs[0].title, "Paper W102");
   const before = f.calls.length;
   recovered = true;
   const complete = await f.getReferencesByAPI(host);

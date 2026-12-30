@@ -11,9 +11,10 @@ import {
   subjectQuery,
 } from "../core/subject";
 import type { Subject } from "../core/subject";
-import { getReferencesByAPI, sources } from "../sources";
+import { getReferencesByAPI, lookUpWorks, sources } from "../sources";
 import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
+import { noteCitedPaper } from "./citations";
 import {
   cancelSoon,
   forget,
@@ -34,6 +35,8 @@ import type { ListView, PaperList } from "./list";
  * API result (Crossref → S2 → OpenAlex → CNKI) fills in the metadata each
  * entry lacks, above all the DOI. Whichever side is unavailable (no open
  * reader / no identifiers / offline), the other one alone still answers.
+ * Once the list is there, one lookup tells how often its papers are cited
+ * and whether any was retracted.
  *
  * A paper outside the library has no PDF and nothing saved: its list comes
  * from the online sources and lives as long as the session.
@@ -64,6 +67,8 @@ export interface ReferenceList extends PaperList {
   /** Never save a provisional/partial list as a complete fused snapshot. */
   partial?: boolean;
   provisional?: boolean;
+  /** Its papers have been looked up in this session. */
+  described?: boolean;
   editRevision?: number;
   cancel?: () => void;
 }
@@ -260,6 +265,75 @@ export function keepEdit(
   list.refs[index] = ref;
   // the shown (fused) list is what the user edited — persist it there
   if (cachingEnabled() && isEditable(list)) save(list, "FUSED", list.refs);
+  void describe(list, [ref]);
+}
+
+// ---------- what a lookup adds ----------
+
+/** Is there no title, or only the printed citation in its place? */
+function isNameless(ref: RefItem): boolean {
+  return !ref.editBase && (!ref.title || ref.title === ref.text);
+}
+
+/** What the PDF prints and what the user corrected stays as it is. */
+function learn(ref: RefItem, work: RefItem) {
+  ref.identifiers = { ...work.identifiers, ...ref.identifiers };
+  ref.citationCount = work.citationCount ?? ref.citationCount;
+  ref.retracted = work.retracted;
+  ref.oaUrl = work.oaUrl ?? ref.oaUrl;
+  if (ref.editBase) return;
+  ref.primaryVenue ||= work.primaryVenue;
+  ref.issn ||= work.issn;
+  if (!work.title || !isNameless(ref)) return;
+  ref.title = work.title;
+  ref.year ||= work.year;
+  if (!work.authors.length) return;
+  ref.authors = work.authors;
+  ref.authorsTruncated = work.authorsTruncated;
+  ref.correspondingAuthors = work.correspondingAuthors;
+}
+
+/**
+ * Add what neither the PDF nor the deposited list says: how often a paper is
+ * cited, whether it was retracted, where its full text is free, and a title
+ * where none was found. What stays unknown stays blank.
+ */
+async function describe(list: ReferenceList, entries: RefItem[]) {
+  try {
+    const { works, complete } = await lookUpWorks([
+      { identifiers: subjectIdentifiers(list.subject) },
+      ...entries.map((ref) => ({
+        identifiers: ref.identifiers,
+        nameless: isNameless(ref),
+      })),
+    ]);
+    if (!isCurrent(list)) return;
+    if (!complete) list.described = false;
+    const [paper, ...known] = works;
+    if (paper) noteCitedPaper(list.subject, paper);
+    // Entries that were corrected or replaced in the meantime are gone.
+    const shown = new Set(list.refs);
+    let learned = false;
+    entries.forEach((ref, index) => {
+      const work = known[index];
+      if (!work || !shown.has(ref)) return;
+      learn(ref, work);
+      learned = true;
+    });
+    if (!learned) return;
+    const { item, key } = list.subject;
+    if (item && cachingEnabled() && isEditable(list))
+      void refStorage.amend(item, list.refs, key);
+    tell(list, "facts");
+  } catch (e) {
+    ztoolkit.log("[references] lookup failed", e);
+  }
+}
+
+function describeAll(list: ReferenceList) {
+  if (list.described) return;
+  list.described = true;
+  void describe(list, [...list.refs]);
 }
 
 // ---------- loading ----------
@@ -561,10 +635,13 @@ export async function loadReferences(
     if (!isCurrent(list) || cancelled) return;
     list.loadedOnce = true;
     // a failed (re)fetch must never wipe a list already on screen
-    if (!refs.length) return;
-    list.refs = refs;
-    list.provisional = false;
-    tell(list, "rows");
+    if (refs.length) {
+      list.refs = refs;
+      list.provisional = false;
+      list.described = false;
+      tell(list, "rows");
+    }
+    describeAll(list);
   } catch (e) {
     if (!isCurrent(list) || cancelled) return;
     ztoolkit.log("[references] refresh failed", e);
@@ -635,13 +712,18 @@ async function recall(list: ReferenceList, current: () => boolean) {
   tell(list, "rows");
 }
 
+/** May the list of this paper ask online without a click? */
+function mayAsk({ item }: Subject): boolean {
+  if (!getPref("autoRefresh")) return false;
+  const excluded = String(getPref("notAutoRefreshItemTypes") || "")
+    .split(",")
+    .map((type) => type.trim());
+  return !item || !excluded.includes(item.itemType);
+}
+
 /** Could a load nobody asked for find anything? */
 function worthAsking({ item, ref }: Subject): boolean {
   if (!item) return !!ref;
-  const excluded = (getPref("notAutoRefreshItemTypes") as string)
-    .split(/,\s*/)
-    .map((type) => type.trim());
-  if (excluded.includes(item.itemType)) return false;
   // without an open reader only the API side can answer
   if (findReaderForItem(item)) return true;
   const ids = hostIdentifiers(item);
@@ -670,8 +752,12 @@ export async function showReferences(list: ReferenceList, view: ListView) {
   const known = () => list.refs.length > 0 || list.loadedOnce;
   if (!list.refs.length && (!known() || repairable()))
     await recall(list, () => isShown(list, view));
-  if (!isShown(list, view) || (known() && !repairable())) return;
-  if (!getPref("autoRefresh")) return;
+  if (!isShown(list, view) || !mayAsk(list.subject)) return;
+  if (known() && !repairable()) {
+    if (!list.described)
+      soon(list, view, "references.describe", () => describeAll(list));
+    return;
+  }
   if (list.needsPDFRefresh && list.pdfRepairAttempted) return;
   if (worthAsking(list.subject)) loadSoon(list, view);
 }

@@ -126,6 +126,19 @@ export interface ReferenceResult {
   error?: RequestFailure;
 }
 
+/**
+ * Which of the papers that cite a work are wanted: by default all of them,
+ * the most cited first. Only OpenAlex can answer anything else.
+ */
+export interface CitationQuery {
+  /** The latest first. */
+  newest?: boolean;
+  /** Reviews only. */
+  reviews?: boolean;
+  /** Words that the title or the abstract must contain. */
+  words?: string;
+}
+
 /** Paged result for citations ("cited by") queries. */
 export interface PagedRefs {
   items: RefItem[];
