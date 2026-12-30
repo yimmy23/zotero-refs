@@ -67,10 +67,16 @@ export function searchText(ref: RefItem, number: string): string {
     .join(" ");
 }
 
+/** The identifiers that can be used in most places come first. */
+const BEST = ["DOI", "PMID", "arXiv", "CNKI"];
+
 /** What goes to the clipboard for one paper: its identifier, then its citation. */
 export function copyText(ref: RefItem): string {
-  const id = Object.entries(ref.identifiers).find(([, value]) => value);
-  return [id?.join(": "), unnumbered(citationOf(ref))]
+  const { identifiers } = ref;
+  const name = [...BEST, ...Object.keys(identifiers)].find(
+    (one) => identifiers[one],
+  );
+  return [name && `${name}: ${identifiers[name]}`, unnumbered(citationOf(ref))]
     .filter(Boolean)
     .join("\n");
 }

@@ -367,6 +367,97 @@ const tests = [
     },
   ],
   [
+    "an edit that leaves it the same paper stops nothing",
+    async () => {
+      const refs = [paper(1), paper(2)];
+      const app = await stage(refs);
+      const { actions, place, host } = app;
+      let saved = 0;
+      const { saveTx } = host;
+      host.saveTx = () => {
+        saved++;
+        return saveTx();
+      };
+      app.online.translate = async (ids) => {
+        host.fields.abstractNote = `edited for ${ids.DOI}`;
+        app.Notifier.trigger("modify", "item", [host.id]);
+        return app.paper({ title: "x", ...ids });
+      };
+      await actions.addPapers(place, refs);
+      const added = app.created();
+      assert.equal(added.length, 2);
+      for (const item of added)
+        assert.ok(app.library.isRelated(host, item), item.fields.DOI);
+      assert.deepEqual(app.slots(), ["held", "held"]);
+      assert.ok(saved <= 2, "it was saved once for each paper");
+    },
+  ],
+  [
+    "nothing goes on after Refs was switched off",
+    async () => {
+      const refs = [paper(1), paper(2), paper(3)];
+      const app = await stage(refs);
+      const { actions, place, host } = app;
+      app.online.translate = async (ids) => {
+        app.addon.data.alive = false;
+        return app.paper({ title: "x", ...ids });
+      };
+      const requests = app.asked.requests.length;
+      await actions.addPapers(place, refs);
+      assert.equal(app.created().length, 1, "the next one was not tried");
+      assert.deepEqual(host.relatedItems, []);
+      assert.equal(app.asked.requests.length, requests);
+      assert.equal(app.asked.windows.length, 0);
+    },
+  ],
+  [
+    "a paper that left the library in the meantime is not looked for there",
+    async () => {
+      const refs = [paper(1)];
+      const app = await stage(refs);
+      const { actions, place, asked } = app;
+      const item = app.paper({ title: "One", DOI: "10.1000/trial.1" });
+      app.library.libraryIndex.invalidate();
+      await app.holdings.takeStock(app.list);
+      assert.equal(app.holdings.holdingOf(refs[0]).item, item);
+      item.deleted = true;
+      await actions.revealPaper(place, refs[0]);
+      await actions.openPaper(place, refs[0]);
+      assert.deepEqual(asked.selected, []);
+      assert.deepEqual(asked.opened, []);
+      assert.deepEqual(asked.urls, ["https://doi.org/10.1000%2Ftrial.1"]);
+    },
+  ],
+  [
+    "the library shows a paper in the tab where the user asked for it",
+    async () => {
+      const refs = [paper(1)];
+      const app = await stage(refs);
+      const { actions, place, document } = app;
+      const item = app.paper({ title: "One", DOI: "10.1000/trial.1" });
+      app.library.libraryIndex.invalidate();
+      const [asking, other] = ["one", "other"].map((id) => {
+        const view = document.createElement("library-view");
+        view.id = id;
+        document.body.append(view);
+        return view;
+      });
+      asking.append(place.element);
+      const { ZoteroPane } = app.window;
+      ZoteroPane.libraryView = other;
+      const shown = [];
+      ZoteroPane.selectItem = async (id, { libraryView }) =>
+        void shown.push([id, libraryView.id]);
+      await actions.revealPaper(place, refs[0]);
+      assert.deepEqual(shown, [[item.id, "one"]]);
+      // The tab was closed before the paper was found.
+      const late = actions.revealPaper(place, refs[0]);
+      asking.remove();
+      await late;
+      assert.equal(shown.length, 1);
+    },
+  ],
+  [
     "while following a paper outside the library, new ones go where one came from",
     async () => {
       const refs = [paper(1), paper(2)];

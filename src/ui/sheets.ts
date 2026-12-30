@@ -285,6 +285,12 @@ const TYPING = 400;
 /** The order chosen last. It counts for the next paper, too. */
 let newestFirst = false;
 
+/** How many papers answer the question, all pages together. */
+function sizeOf({ refs, exhausted, found, total, query }: CitationList) {
+  if (exhausted) return refs.length;
+  return found ?? (query.words || query.reviews ? undefined : total);
+}
+
 /**
  * There can be thousands of them, so they come page by page, and the source
  * sorts and searches all of them. What the user wants to know is part of the
@@ -398,19 +404,13 @@ export class CitationsSheet extends Sheet<CitationList> {
       : getString("search-papers");
   }
 
-  /** How many there are, all pages together. */
-  private get size() {
-    const { refs, exhausted, found, total, query } = this.data!;
-    if (exhausted) return refs.length;
-    return found ?? (query.words || query.reviews ? undefined : total);
-  }
-
   foot(): Foot {
-    const { data, size } = this;
+    const { data } = this;
     if (!data?.refs.length) return { text: "" };
     if (data.asking && data.loading)
       return { text: getString("busy-citations") };
     const seen = data.refs.length;
+    const size = sizeOf(data);
     const args = { seen, total: size ?? 0, shown: this.rows.length };
     const text =
       this.only !== "all"
@@ -423,12 +423,11 @@ export class CitationsSheet extends Sheet<CitationList> {
     return {
       text: getString(text, { args }),
       tip: data.source && sourceName(data.source),
-      step: this.more(size === undefined ? Infinity : size - seen),
+      step: this.more(data, size === undefined ? Infinity : size - seen),
     };
   }
 
-  private more(left: number): Step | undefined {
-    const data = this.data!;
+  private more(data: CitationList, left: number): Step | undefined {
     if (data.failed) return this.retry();
     if (data.exhausted) return undefined;
     const count = Math.max(1, Math.min(data.pageSize ?? left, left));

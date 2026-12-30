@@ -194,6 +194,12 @@ class LibraryIndex {
     ref: RefItem,
     libraryID?: number,
   ): Promise<Zotero.Item | undefined> {
+    if (ref.source === "zotero" && ref.libItemID) {
+      // It was taken from the library, so there is nothing to look for.
+      const own = Zotero.Items.get(ref.libItemID) as Zotero.Item | false;
+      const lib = libraryID ?? Zotero.Libraries.userLibraryID;
+      return own && own.libraryID === lib && !own.deleted ? own : undefined;
+    }
     // The maps hold one library at a time. Serialize lookup+build so two
     // windows using different libraries cannot read each other's maps.
     const result = this.matching.then(() => this.matchIndexed(ref, libraryID));

@@ -178,6 +178,11 @@ export function stage(window, options = {}) {
       return section.paneID;
     },
     unregisterSection: (id) => sections.delete(id),
+    customSectionData: {
+      get options() {
+        return [...sections.values()];
+      },
+    },
   };
   /**
    * The side pane of a tab with the sections that are registered by now. As
@@ -233,6 +238,7 @@ export function stage(window, options = {}) {
         head.append(press);
       }
       return {
+        paneID: section.paneID,
         box,
         body,
         summary,
@@ -251,6 +257,19 @@ export function stage(window, options = {}) {
         destroy: () => section.onDestroy?.(props()),
       };
     });
+    const destroy = (gone) => {
+      for (const section of shown.splice(0, shown.length)) {
+        if (!gone(section)) {
+          shown.push(section);
+          continue;
+        }
+        section.destroy();
+        section.box.remove();
+      }
+    };
+    element.initialized = true;
+    element.renderCustomSections = () =>
+      destroy(({ paneID }) => !sections.has(paneID));
     return {
       element,
       field,
@@ -259,11 +278,14 @@ export function stage(window, options = {}) {
         for (const section of shown) await section.show(item);
       },
       destroy() {
-        for (const section of shown) section.destroy();
+        destroy(() => true);
         element.remove();
       },
     };
   };
+
+  /** The menus that plugins add to those of Zotero. */
+  const menus = new Map();
 
   // ---------- what comes from outside ----------
   const answer = options.http ?? (async () => ({ status: 404 }));
@@ -328,6 +350,14 @@ export function stage(window, options = {}) {
     ItemPaneManager,
     PreferencePanes: {
       pluginPanes: [{ id: "refs-settings", pluginID: "refs@zotero-refs.app" }],
+      register: async () => "refs-settings",
+    },
+    MenuManager: {
+      registerMenu(menu) {
+        menus.set(menu.menuID, menu);
+        return menu.menuID;
+      },
+      unregisterMenu: (id) => menus.delete(id),
     },
     Utilities: {
       Internal: {
@@ -379,6 +409,7 @@ export function stage(window, options = {}) {
     return answers.length ? answers.shift() : true;
   };
   const Services = {
+    logins: { searchLoginsAsync: async () => [] },
     prompt: {
       BUTTON_POS_0: 1,
       BUTTON_POS_1: 256,
@@ -391,6 +422,7 @@ export function stage(window, options = {}) {
   };
   const ztoolkit = {
     log: (...parts) => void asked.logged.push(parts),
+    unregisterAll() {},
     getGlobal: (name) => window[name],
     getDOMParser: () => new window.DOMParser(),
     ProgressWindow: class {
@@ -449,6 +481,7 @@ export function stage(window, options = {}) {
     ztoolkit,
     addon,
     rootURI: "/",
+    MozXULElement: { insertFTLIfNeeded() {} },
     Components: {
       utils: { isDeadWrapper: () => false, cloneInto: (value) => value },
     },
@@ -474,6 +507,9 @@ export function stage(window, options = {}) {
     prefs,
     answers,
     Notifier,
+    /** Who still listens, and which menus are still there. */
+    observers,
+    menus,
     addon,
     online,
     files,

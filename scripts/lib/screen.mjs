@@ -65,8 +65,14 @@ export async function screen(modules, options = {}) {
     prefs: { ...defaultPrefs(), ...options.prefs },
   });
   const locale = options.locale ?? "zh-CN";
-  set.addon.data.locale = {
-    current: localization(locale, read(`addon/locale/${locale}/addon.ftl`)),
+  const current = localization(
+    locale,
+    read(`addon/locale/${locale}/addon.ftl`),
+  );
+  set.addon.data.locale = { current };
+  // What the plugin asks Gecko for when it starts.
+  window.Localization = function () {
+    return current;
   };
   // Without layout, everything that is in the document counts as visible.
   window.Element.prototype.scrollIntoView = function () {
@@ -75,11 +81,16 @@ export async function screen(modules, options = {}) {
   window.Element.prototype.getClientRects = function () {
     return this.isConnected ? [this.getBoundingClientRect()] : [];
   };
-  window.eval(`${code}\nwindow.refsModules = refsModules;`);
+  /** A copy of the modules with nothing in it yet, as after an update. */
+  const load = () => {
+    window.eval(`${code}\nwindow.refsModules = refsModules;`);
+    return window.refsModules;
+  };
   const { document } = window;
   return {
     ...set,
-    ...window.refsModules,
+    ...load(),
+    load,
     window,
     document,
     /** Let everything that is under way come to an end. */
