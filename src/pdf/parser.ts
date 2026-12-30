@@ -1,9 +1,4 @@
-import {
-  refTextToInfo,
-  isHttpUrl,
-  extractIdentifiers,
-  doiResolverTarget,
-} from "../core/text";
+import { refTextToInfo, isHttpUrl, extractIdentifiers } from "../core/text";
 import type { RefItem } from "../core/types";
 import {
   marginStart,
@@ -12,6 +7,43 @@ import {
   reviewBatches,
   type BoundaryReviewer,
 } from "./boundaryEngine";
+import {
+  ENTRY_END,
+  STANDALONE_TAIL_HEADING,
+  continuationEvidence,
+  hasBookPublicationEvidence,
+  hasCitationEvidence,
+  joinReferenceText,
+  startsNewBlock,
+  tailNoiseKind,
+} from "./citationText";
+import {
+  REFERENCE_NUMBER_PREFIX,
+  compactLeadingDigits,
+  entryShare,
+  entryStyle,
+  numAtStart,
+} from "./entryLabels";
+import { splitByLayout, type LayoutSpan } from "./layoutEntries";
+import {
+  RunningMatter,
+  alignToMargins,
+  isFloatTitle,
+  numberFlows,
+  opensSection,
+  sameType,
+  splitBlocks,
+  columnDrawnEarly,
+  withoutTrailingArt,
+} from "./pageLayout";
+import {
+  attachLinks,
+  buildRows,
+  pageLeft,
+  type LinkArea,
+  type TextRow,
+  type TextRun,
+} from "./textRows";
 import { taggedReferenceRows } from "./taggedText";
 import { mergeFlatAuthorYearReferences } from "./groupedReferences";
 import {
@@ -28,313 +60,24 @@ import {
 } from "./parserSession";
 
 /**
- * PDF bibliography extraction engine.
+ * Finds the bibliography of a PDF and splits it into entries.
  *
- * Faithful port of zotero-reference's modules/pdf.ts (MuiseDestiny, AGPL).
- * The heuristics here are hard-won against real PDFs — do not "simplify"
- * them without regression material:
- * - sub/superscript-tolerant line merging with mode-of-heights line height
- * - ordered refRegex list to classify reference-entry line starts
- * - indent-driven multi-line reference merging with de-hyphenation
- * - header/footer removal via same-text+same-position across pages
- * - column detection and part splitting, with 参考文献/References break
- *   detection and cross-page continuation
+ * 1. `textRows` joins the drawn text into rows, `pageLayout` finds running
+ *    matter, text flows and blocks.
+ * 2. `findBibliography` searches the pages from the back for the list.
+ * 3. `splitEntries` follows the printed numbers. Only lists without usable
+ *    numbers are split by their setting, in `layoutEntries`.
  *
- * Differences from the original: no UI (progress is reported through a
- * callback), errors resolve to [] instead of throwing, and the pdf.js
- * application is obtained defensively from the Zotero 7 reader.
+ * Every rule here answers a real PDF. Compare the results on the regression
+ * scripts and the open-access corpus (scripts/parser-corpus) before and after
+ * a change.
  */
 
-/* ------------------------------------------------------------------ */
-/* local pdf.js shapes (not part of core/types)                        */
-/* ------------------------------------------------------------------ */
-
-/** one text chunk of pdf.js page.getTextContent() */
-interface PDFItem {
-  str: string;
-  dir?: string;
-  fontName?: string;
-  height: number;
-  width: number;
-  /** [a, b, c, d, x, y] — x/y at indexes 4/5 */
-  transform: number[];
-  /** attached link-annotation URL (filled by updateItemsAnnotions) */
-  url?: string;
-}
-
 /** Successful line-number probes retained only until consumed in this parse. */
-type ProbeTextCache = Map<any, { items: PDFItem[] }>;
-
-/** merged visual line */
-interface PDFLine {
-  x: number;
-  y: number;
-  text: string;
-  height: number;
-  width: number;
-  url?: string;
-  /** every raw item height merged into this line (for mode / overlap) */
-  _height: number[];
-  /** duplicate marker: the same line found on another page (header/footer) */
-  same?: PDFLine;
-  column?: number;
-  pageNum?: number;
-  /** original x before indent-offset normalization in donePart */
-  _x?: number;
-  /** column indent offset removed from x in donePart */
-  _offset?: number;
-  /** printed margin page number, reconstructed in geometric glyph order */
-  _folio?: number;
-  /** Reconstructed from marked image spans, not ordinary text objects. */
-  tagged?: boolean;
-}
-
-interface PDFAnnotation {
-  rect: number[];
-  url?: string;
-  unsafeUrl?: string;
-}
-
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+type ProbeTextCache = Map<any, { items: TextRun[] }>;
 
 export interface ParseProgress {
   (message: string, pct: number): void;
-}
-
-/* ------------------------------------------------------------------ */
-/* reference-entry classification                                      */
-/* ------------------------------------------------------------------ */
-
-/**
- * Ordered list of reference-entry start patterns. Order matters: getRefType
- * returns the index of the first matching group, and mergeSameRef only glues
- * lines whose type equals the first line's type.
- */
-const refRegex: RegExp[][] = [
-  [/^\(\d+\)\s?/], // (1)
-  [/^\[\d{0,3}\].+?[,.，．]?/], // [10] Polygon
-  [/^［\d{0,3}］.+?[,.，．]?/], // ［1］
-  [/^\d+[,.，．]/], // 1. Polygon
-  [/^\d+[^\d\w]+?[,.，．]?/], // 1) Polygon
-  [/^\[.+?\].+?[,.，．]?/], // [RCK + 20]
-  [/^\d+\s+/], // 1 Polygon
-  [
-    /^[A-Z]\w.+?\(\d+[a-z]?\)/,
-    /^[A-Z][A-Za-z]+[,.，．]?/,
-    /^.+?,.+.,/,
-    /^[一-龥]{1,4}[,.，．]?/, // 中文
-  ],
-];
-
-function abs(v: number): number {
-  return v > 0 ? v : -v;
-}
-
-/**
- * If the text looks like the start of a reference entry, return the index of
- * the matching pattern group; otherwise -1. Tested both as-is and with all
- * whitespace stripped (OCR'd PDFs often break "[ 12 ]").
- */
-function getRefType(text: string): number {
-  const prefixNormalized = compactLeadingDigits(text.trim());
-  for (let i = 0; i < refRegex.length; i++) {
-    const flags = new Set(
-      refRegex[i].map(
-        (regex) =>
-          regex.test(prefixNormalized) ||
-          regex.test(prefixNormalized.replace(/\s+/g, "")),
-      ),
-    );
-    if (flags.has(true)) {
-      return i;
-    }
-  }
-  return -1;
-}
-
-/* ------------------------------------------------------------------ */
-/* line merging                                                        */
-/* ------------------------------------------------------------------ */
-
-/**
- * Merge text items sharing the same visual line into PDFLine objects.
- * Sub/superscripts (slightly shifted y, contained in the line's height band)
- * are merged into their base line; the finished line's height is the mode of
- * all merged item heights so a superscript doesn't distort it.
- */
-function mergeSameLine(items: PDFItem[]): PDFLine[] {
-  const toLine = (item: PDFItem): PDFLine => {
-    const line: PDFLine = {
-      x: parseFloat(item.transform[4].toFixed(1)),
-      y: parseFloat(item.transform[5].toFixed(1)),
-      text: item.str || "",
-      height: item.height,
-      width: item.width,
-      url: item.url,
-      _height: [item.height],
-    };
-    if (line.width < 0) {
-      line.x += line.width;
-      line.width = -line.width;
-    }
-    return line;
-  };
-
-  if (items.length === 0) {
-    return [];
-  }
-  let j = 0;
-  const lines: PDFLine[] = [toLine(items[j])];
-  for (j = 1; j < items.length; j++) {
-    const line = toLine(items[j]);
-    const lastLine = lines[lines.length - 1];
-    // Gutter-set entry numbers (BMJ and friends put the "1" in the margin
-    // as its own text run, in a smaller font whose baseline sits a
-    // fraction of a point above the entry's) fall just outside the
-    // containment tests below, so the number stays a line of its own and
-    // numbering-driven entry detection downstream sees none. Glue such a
-    // number to the text that follows it on the same visual band. Kept
-    // deliberately narrow — a general band-overlap rule also swallows the
-    // page number into the running head, which breaks header/footer
-    // removal (widths stop matching across pages).
-    const gutterNumber =
-      /^[[(]?\d{1,3}[.)\]]?$/.test(lastLine.text.trim()) &&
-      // what follows must read as the entry proper (the character class
-      // numAtStart accepts after a bare number), so a stray numeral in
-      // scanned body text does not swallow the digits next to it
-      /^[\p{L}[(\u201c"']/u.test(line.text.trim()) &&
-      line.x >= lastLine.x + lastLine.width - 1 &&
-      line.x - (lastLine.x + lastLine.width) < 5 * lastLine.height &&
-      Math.min(line.y + line.height, lastLine.y + lastLine.height) -
-        Math.max(line.y, lastLine.y) >
-        Math.min(line.height, lastLine.height) * 0.5;
-    // A shared baseline is not enough: row-major text streams place the
-    // two columns next to each other. Keep a real gutter between them,
-    // while preserving the narrow margin-number exception above.
-    const horizontalGap = Math.max(
-      line.x - (lastLine.x + lastLine.width),
-      lastLine.x - (line.x + line.width),
-    );
-    const nearby =
-      horizontalGap <= 3 * Math.max(line.height, lastLine.height, 6);
-    const verticalOverlap =
-      Math.min(line.y + line.height, lastLine.y + lastLine.height) -
-      Math.max(line.y, lastLine.y);
-    // same line, with sub/superscript tolerance
-    if (
-      (nearby &&
-        (line.y == lastLine.y ||
-          verticalOverlap >= 0.5 * Math.min(line.height, lastLine.height))) ||
-      gutterNumber
-    ) {
-      lastLine.text += " " + line.text;
-      const left = Math.min(lastLine.x, line.x);
-      lastLine.width =
-        Math.max(lastLine.x + lastLine.width, line.x + line.width) - left;
-      lastLine.x = left;
-      lastLine.url = lastLine.url || line.url;
-      lastLine._height.push(line.height);
-      if (gutterNumber) {
-        // adopt the entry text's band (keeping the margin number's x) so
-        // the rest of that visual line still merges normally
-        lastLine.y = line.y;
-        lastLine.height = line.height;
-      }
-    } else {
-      // finish the previous line: height = mode of merged heights
-      const hh = lastLine._height;
-      const num: Record<string, number> = {};
-      for (let i = 0; i < hh.length; i++) {
-        num[String(hh[i])] ??= 0;
-        num[String(hh[i])] += 1;
-      }
-      lastLine.height = Number(
-        Object.keys(num).sort((h1, h2) => num[h2] - num[h1])[0],
-      );
-      lines.push(line);
-    }
-  }
-  return restoreNumberedColumnOrder(lines);
-}
-
-/* ------------------------------------------------------------------ */
-/* multi-line reference merging                                        */
-/* ------------------------------------------------------------------ */
-
-/**
- * Merge continuation lines into complete reference entries.
- *
- * The first line defines the reference type and the base x (firstX); the
- * first differently-indented nearby line defines the hanging indent. A line
- * starts a new reference when (a) it matches a numbered type (<= 2, very
- * reliable), (b) there is no indent and it sits at firstX with the same
- * type, or (c) there is an indent and another line exists at the matching
- * indented position. Everything else is appended to the current reference,
- * de-hyphenating "Poly-" + "gon" -> "Polygon" and carrying link URLs over.
- * Noise trailing the bibliography (past 90% of the lines, far off-indent)
- * is cut off.
- */
-/**
- * Leading bibliography number of a line: "12. ", "12) ", "[12] ", "(12) ",
- * "12 Author". 0 when absent. Rejects "10.1016/…" (digit after the dot),
- * years ("2019 …", four digits) and page numbers glued to text.
- */
-const REFERENCE_NUMBER_PREFIX =
-  /^(?:[[(]\d{1,3}[\])](?:\s*[.．])?\s*|\d{1,3}(?:\s*[.)．）]\s*|\s+))/;
-
-function numAtStart(text: string): number {
-  // JAMA sets the number in bold as its own text run: "1 . Sung H" — allow
-  // whitespace between the number and its punctuation; Chinese PDFs use
-  // the full-width period ("33 ．Lin B")
-  // Punctuated forms ("12." "12)" "[12]" "(12)") may be followed by any
-  // non-digit; the bare form ("12 Author") must be followed by a letter or
-  // an opening quote, otherwise wrapped volume/page fragments ("41 , 1103")
-  // and table cells ("25 (12%)") pass as entry starts.
-  // some PDFs emit every digit of the number as its own glyph run, which
-  // mergeSameLine joins with spaces ("1 0 . Hosny A") — close them up
-  const m = compactLeadingDigits(text.trim()).match(
-    /^(?:[[(](\d{1,3})[\])](?:\s*[.．])?\s*(?=[^\d０-９\s.．])|(\d{1,3})\s*[.)．）]\s*(?=[^\d０-９\s.．])|(\d{1,3})\s+(?=[\p{L}“"']))/u,
-  );
-  return m ? Number(m[1] || m[2] || m[3]) : 0;
-}
-
-/**
- * Normalize only a punctuated bibliography-number prefix, including full-width
- * brackets/digits and separately drawn digit glyphs. The citation body retains
- * its original typography. Bare "1 7 insight.jci.org" remains unchanged: closing
- * that running footer once made it look like the next reference number 17.
- */
-function compactLeadingDigits(t: string): string {
-  const digits = (value: string) =>
-    value
-      .replace(/\s+/g, "")
-      .replace(/[０-９]/g, (digit) =>
-        String(digit.charCodeAt(0) - "０".charCodeAt(0)),
-      );
-  return (
-    t
-      // An unmapped superscript glyph can leave a control code after an AIP
-      // reference number. Keep the recovery confined to the numbered prefix.
-      .replace(/^(\d{1,3}\s+)\p{Cc}+\s*(?=\p{L})/u, "$1")
-      .replace(
-        /^([[(［（])\s*([0-9０-９](?:\s*[0-9０-９]){0,2})\s*([\])］）])/,
-        (prefix, open, value, close) => {
-          const square = open === "[" || open === "［";
-          if (square ? !/[\]］]/.test(close) : !/[)）]/.test(close))
-            return prefix;
-          return `${square ? "[" : "("}${digits(value)}${square ? "]" : ")"}`;
-        },
-      )
-      .replace(
-        /^([0-9０-９](?:\s*[0-9０-９]){0,2})(?=\s*[.)．）])/,
-        (_, value) => digits(value),
-      )
-  );
 }
 
 /**
@@ -344,14 +87,14 @@ function compactLeadingDigits(t: string): string {
  * bibliography. Ambiguous bands, reset numbers and large block gaps keep
  * their original order.
  */
-function restoreNumberedColumnOrder(lines: PDFLine[]): PDFLine[] {
+function restoreNumberedColumnOrder(lines: TextRow[]): TextRow[] {
   const starts = lines.filter((line) => numAtStart(line.text) > 0);
   if (starts.length < 4) return lines;
   const numbers = starts.map((line) => numAtStart(line.text));
   if (!numbers.some((n, i) => i > 0 && n < numbers[i - 1])) return lines;
   if (new Set(numbers).size !== numbers.length) return lines;
   const unit = Math.max(6, ...starts.map((line) => line.height));
-  const bands: PDFLine[][] = [];
+  const bands: TextRow[][] = [];
   for (const line of starts) {
     const band = bands.find((group) => Math.abs(group[0].x - line.x) <= unit);
     if (band) band.push(line);
@@ -368,7 +111,7 @@ function restoreNumberedColumnOrder(lines: PDFLine[]): PDFLine[] {
   const boundary = (leftEdge + rightEdge) / 2;
   const first = lines.indexOf(starts[0]);
   const last = lines.indexOf(starts[starts.length - 1]);
-  const grouped: PDFLine[][] = [[], []];
+  const grouped: TextRow[][] = [[], []];
   let end = first;
   for (; end < lines.length; end++) {
     const line = lines[end];
@@ -390,139 +133,8 @@ function restoreNumberedColumnOrder(lines: PDFLine[]): PDFLine[] {
   ];
 }
 
-/**
- * Typical trailing matter that follows a bibliography: back-matter headings
- * (acknowledgements, contributions, disclosures…), licence / copyright
- * boilerplate, figure legends and tables. Anchored at the line start;
- * nothing in here may plausibly start a wrapped line INSIDE an entry
- * ("Published online…" or "Available from:" would, so they are absent).
- */
-/**
- * Headings that introduce the blocks which follow a bibliography
- * (back matter, legends, tables, appendices). Anchored at the line start;
- * nothing in here may plausibly start a wrapped line INSIDE an entry
- * ("Published online…" or "Available from:" would, so they are absent).
- */
-const TAIL_HEADING_SRC =
-  "acknowledg|authors?'?\\s*(contributions?|disclosures?|disclaimers?\\b)|contributors|author information|additional information|competing (interests?|financial)|conflicts? of interest|disclosures?\\b|disclaimer|declarations? of|role of the funding|financial (support|disclosure)|grant support|sources? of (support|funding)|supplementary|supporting information|supplemental|funding|data availability|availability of data|data sharing|code availability|ethics (approval|statement|committee)|ethical (approval|statement)|informed consent|patient consent|consent for publication|trial registration|correspondence|abbreviations|key ?words|footnotes|affiliations|article (info|history)|online content|extended data|reporting summary|peer review|web resources|key resources|star\\W*methods|source data|figure legends?|figure \\d|fig\\. \\d|table \\d|e-table|e-figure|appendix|notes?:?$|[［[（(【]?(致谢|基金项目|作者贡献|利益冲突|作者简介|收稿日期|修回日期|责任编辑|通信作者|通讯作者|编辑[:：])";
-/**
- * Licence / copyright / running-head boilerplate. Ends the list when it
- * sits directly below the entry; on a later page it is more likely the
- * running head above the entry's real continuation and is only dropped.
- */
-const TAIL_BOILER_SRC =
-  "open access|©|copyright|creative commons|cc by|licensee\\b|licen[cs]ed under|licen[cs]e:|publisher'?s note|springer nature remains|received:|accepted:|accepted article|cite this article|how to cite|citation:|reprints and permissions|the author\\(s\\)|this (article|work|journal)|for personal use only|no part of this|all rights reserved|downloaded from|author manuscript|ready to submit|biomedcentral|check for updates|crossmark|orcid|e-?mail:";
-const TAIL_HEADING = new RegExp(`^(${TAIL_HEADING_SRC})`, "i");
-const TAIL_BOILER = new RegExp(`^(${TAIL_BOILER_SRC})`, "i");
-/** the same patterns without the inter-word spaces, for text with all
- * whitespace removed (Science and Wiley letter-space their headings:
- * "AC KNOWLED GME NTS", "S U P P O R T I N G I N F O R M A T I O N") */
-const TAIL_HEADING_COMPACT = new RegExp(
-  `^(${TAIL_HEADING_SRC.replace(/ /g, "")})`,
-  "i",
-);
-const TAIL_BOILER_COMPACT = new RegExp(
-  `^(${TAIL_BOILER_SRC.replace(/ /g, "")})`,
-  "i",
-);
-
-type TailKind = "heading" | "boilerplate" | null;
-function tailNoiseKind(text: string): TailKind {
-  const t = text.trim().replace(/[‘’]/g, "'");
-  const c = t.replace(/\s+/g, "");
-  if (TAIL_HEADING.test(t) || TAIL_HEADING_COMPACT.test(c)) return "heading";
-  if (TAIL_BOILER.test(t) || TAIL_BOILER_COMPACT.test(c)) return "boilerplate";
-  return null;
-}
-
-/**
- * A reference line that ends the way complete entries end: page range,
- * volume:pages, a DOI / URL / PMID / e-locator, or a bracketed lookup link
- * ("[PubMed: …]"). Citation-type marks such as [J], [M] and [EB/OL] are
- * followed by publication metadata, so their bracket is not an ending.
- * Deliberately NOT a bare year or number — titles end in
- * those ("Cancer statistics, 2019", "RECIST 1.1", "COVID-19").
- */
-const ENTRY_END =
-  /(\d\s*[-–‒]\s*\d+(?:\.e\d+)?\.?|;\s*\d+(?:\s*\(\d+\))?\s*:\s*\d+\.?|\[\s*(?:PubMed\b|PMC\d*\b|Crossref\b|Web of Science\b|Google Scholar\b)[^\]]*\]\.?|\bdoi[:\s]*\S+|https?:\/\/\S+|\bPMID:?\s*\d+\.?|\bPMC\d+\.?|\be\d{4,}\.?|print\]\.?)\s*$/i;
-
-/** A year or range alone also occurs in tables; require citation syntax. */
-function hasCitationEvidence(text: string): boolean {
-  return (
-    /\b10\.\s?\d{4,9}\s?\/\S+/i.test(text) ||
-    /\bPMID\s*:?\s*\d{6,9}\b/i.test(text) ||
-    // Require a year immediately followed by bibliographic volume/pages.
-    // Ratios ("allocation ratio 1:1") are common in dated clinical tables.
-    /\b(?:19|20)\d{2}\s*[).,;]\s*\d{1,4}\s*(?:\(\d[^)]{0,20}\))?\s*:\s*(?:\d{1,7}[-–‒]\d+|\d{2,7}|e\d{3,})\b/i.test(
-      text,
-    )
-  );
-}
-
-/** Place/publisher/year syntax, used only inside the guarded title look-ahead. */
-function hasBookPublicationEvidence(text: string): boolean {
-  return /(?:^|[.!?]\s+)[\p{L}][\p{L}\s,.'’()-]{1,60}:\s*[\p{L}][\p{L}\d\s&,'’().-]{1,90}[;,]\s*(?:1\d|20)\d{2}[a-z]?[.。]?\s*$/u.test(
-    text,
-  );
-}
-
-/** Preserve literal ranges/identifiers while repairing ordinary word wraps. */
-function joinReferenceText(
-  left: string,
-  right: string,
-  leftURL?: string,
-  rightURL?: string,
-): string {
-  const a = left.trimEnd();
-  const b = right.trim();
-  if (!a) return b;
-  if (!a.endsWith("-")) return `${a} ${b}`;
-  const urlToken = a.match(/https?:\/\/\S*$/i)?.[0];
-  const doiToken = a.match(/\b10\.\d{4,9}\/\S*[a-z]-$/)?.[0];
-  if (
-    doiToken &&
-    /^[a-z]/.test(b) &&
-    (!urlToken ||
-      (!/[?#]/.test(urlToken) && doiResolverTarget(urlToken) !== undefined))
-  ) {
-    // A lower-case DOI word wrap is ambiguous. Retain the printed hyphen
-    // only when a neighboring resolver annotation supports exactly that
-    // candidate; unrelated or conflicting links cannot choose its identity.
-    const joined = extractIdentifiers(
-      doiToken.slice(0, -1) + b,
-    ).DOI?.toLowerCase();
-    const retained = extractIdentifiers(doiToken + b).DOI?.toLowerCase();
-    const targets = [doiResolverTarget(leftURL), doiResolverTarget(rightURL)];
-    const keep =
-      retained !== undefined &&
-      joined !== retained &&
-      targets.includes(retained) &&
-      !targets.includes(joined);
-    return (keep ? a : a.slice(0, -1)) + b;
-  }
-  const literal =
-    (/\d-$/.test(a) && /^\d/.test(b)) ||
-    /(?:https?:\/\/|\b10\.\d{4,9}\/)\S*-$/.test(a);
-  return (literal ? a : a.slice(0, -1)) + b;
-}
-
-const STANDALONE_TAIL_HEADING =
-  /^(?:acknowledg(?:e?ments?)?|funding|author[s’']*\s+(?:contributions?|disclosures?|disclaimers?)|contributors|disclosures?|conflicts? of interest|competing interests?|supplement(?:ary|al)(?:\s+(?:information|materials?|data|methods|references))?|correspondence|abbreviations|appendi(?:x|ces))\s*[:：.]?$/i;
-
-/**
- * A line that starts like a new block rather than the wrapped tail of an
- * entry: a capital letter that is not one of the tokens references do put
- * at a line start after the citation proper.
- */
-const CONTINUATION_START =
-  /^(DOI|PMID|PMCID|URL|Available|Accessed|Epub|Retrieved|Published|Cited|Updated|Online|Erratum|Corrigendum|Comment|Reply|Discussion|In:|Vol\b|Suppl|Abstract|Chapter|Pages?\b|Et al|Eds?\b|Translated|Reprinted)/;
-function startsNewBlock(text: string): boolean {
-  const t = text.trim();
-  return /^[A-Z]/.test(t) && !CONTINUATION_START.test(t);
-}
-
 /** index of the line that starts a numbered list at 1 (2 must follow soon) */
-function findNumberedStart(lines: PDFLine[], within = 12): number {
+function findNumberedStart(lines: TextRow[], within = 12): number {
   for (let i = 0; i < Math.min(lines.length, within); i++) {
     if (numAtStart(lines[i].text) !== 1) continue;
     const probe = lines
@@ -533,17 +145,12 @@ function findNumberedStart(lines: PDFLine[], within = 12): number {
   return -1;
 }
 
-/** absolute x of a line (donePart normalizes `x` per column, keeps `_x`) */
-function absX(l: PDFLine): number {
-  return l._x ?? l.x;
-}
-
 type Verdict = "accept" | "stray" | "end";
 
 /** A separately drawn continuation remains in its justified text row. */
 function sameBaselineTail(
-  prev: PDFLine,
-  line: PDFLine,
+  prev: TextRow,
+  line: TextRow,
   columnRight: number,
 ): boolean {
   const h = Math.max(prev.height, line.height, 6);
@@ -555,9 +162,9 @@ function sameBaselineTail(
       ) ||
       /^(?:https?:\/\/\S+|10\.\d{4,9}\/\S+)/i.test(line.text.trim())) &&
     Math.abs(line.y - prev.y) <= 0.2 * h &&
-    absX(line) >= absX(prev) + prev.width - 1 &&
-    absX(line) - (absX(prev) + prev.width) < 8 * h &&
-    absX(line) + line.width <= columnRight + h
+    pageLeft(line) >= pageLeft(prev) + prev.width - 1 &&
+    pageLeft(line) - (pageLeft(prev) + prev.width) < 8 * h &&
+    pageLeft(line) + line.width <= columnRight + h
   );
 }
 
@@ -587,14 +194,14 @@ function sameBaselineTail(
  * starts like a new block ends it.
  */
 function continuationVerdict(
-  prev: PDFLine,
-  line: PDFLine,
+  prev: TextRow,
+  line: TextRow,
   ctx: {
     isLast: boolean;
     strayed: boolean;
     firstWidth: number;
     columnRight: number;
-    row?: PDFLine;
+    row?: TextRow;
   },
 ): Verdict {
   const pp = prev.pageNum ?? 0;
@@ -620,8 +227,8 @@ function continuationVerdict(
   // floor the unit so PDFs that report tiny text heights (some OCR text
   // layers say 1) do not reject every continuation line
   const h = Math.max(prev.height, line.height, 6);
-  const px = absX(prev);
-  const lx = absX(line);
+  const px = pageLeft(prev);
+  const lx = pageLeft(line);
   // Widely justified rows may draw their final word separately. A shared
   // baseline inside the already-established column is not a column jump.
   if (sameBaselineTail(prev, line, ctx.columnRight)) {
@@ -631,7 +238,7 @@ function continuationVerdict(
   // jump: its gap, column bound and complete-citation guards still apply.
   if (ctx.row === prev && Math.abs(line.y - prev.y) <= 0.2 * h) return "stray";
   if (line.y < prev.y) {
-    if (abs(lx - px) < 5 * h && prev.y - line.y < 4.5 * h) {
+    if (Math.abs(lx - px) < 5 * h && prev.y - line.y < 4.5 * h) {
       return closes ? "end" : "accept";
     }
     return "stray";
@@ -673,10 +280,10 @@ function labelStyle(text: string) {
 /** Only resolve a local two-entry interval with both neighbours intact.
  * Keep original coordinates; a shared line with a link is indivisible
  * because its annotation cannot safely be assigned to either citation. */
-function repairNumberedPairs(lines: PDFLine[], nums: number[]) {
+function repairNumberedPairs(lines: TextRow[], nums: number[]) {
   const counts = new Uint32Array(1000);
   for (const n of nums) counts[n]++;
-  const result: PDFLine[] = [];
+  const result: TextRow[] = [];
   let from = 0;
   for (let i = 1; i + 1 < lines.length; i++) {
     const prev = nums[i - 1];
@@ -702,7 +309,7 @@ function repairNumberedPairs(lines: PDFLine[], nums: number[]) {
         (line, k) =>
           line.pageNum !== before.pageNum ||
           line.column !== before.column ||
-          Math.abs(absX(line) - absX(before)) > before.height ||
+          Math.abs(pageLeft(line) - pageLeft(before)) > before.height ||
           labelStyle(line.text) !== style ||
           (k > 0 &&
             !(
@@ -754,7 +361,7 @@ function repairNumberedPairs(lines: PDFLine[], nums: number[]) {
 // Only project a short blank interval when complete, single-line citations
 // on both sides independently imply the same distance per printed number.
 function consistentBlankGap(
-  lines: PDFLine[],
+  lines: TextRow[],
   nums: number[],
   i: number,
   height: number,
@@ -791,10 +398,10 @@ function consistentBlankGap(
  * margin, label style and reading order. Probe the entries separately so a DOI
  * on one line cannot vouch for unrelated numbered prose on another. */
 function inspectNumberedRun(
-  lines: PDFLine[],
+  lines: TextRow[],
   nums: number[],
   start: number,
-  previous: PDFLine,
+  previous: TextRow,
   limit: number,
 ) {
   const prefix = labelStyle(previous.text);
@@ -830,7 +437,7 @@ function inspectNumberedRun(
             (i === start && consistentBlankGap(lines, nums, i, height)))
         ) ||
         !(
-          Math.abs(absX(line) - absX(previous)) <=
+          Math.abs(pageLeft(line) - pageLeft(previous)) <=
           (first === i ? 1 : 3) * height
         ) ||
         tailNoiseKind(line.text)
@@ -852,10 +459,10 @@ function inspectNumberedRun(
  * Returns null when the input is not a numbered list starting at 1.
  */
 function mergeNumberedRefs(
-  input: PDFLine[],
+  input: TextRow[],
   diagnostics?: PDFParseDiagnostics,
   phase: "probe" | "final" = "final",
-): PDFLine[] | null {
+): TextRow[] | null {
   if (!input.length) return null;
   const startIdx = findNumberedStart(input);
   if (startIdx < 0) return null;
@@ -895,16 +502,16 @@ function mergeNumberedRefs(
     return suffixMin[i] ?? Infinity;
   };
 
-  const out: PDFLine[] = [];
-  let cur: PDFLine | undefined;
+  const out: TextRow[] = [];
+  let cur: TextRow | undefined;
   // the lines accepted into `cur`, in order; its text is rebuilt from them
   // when the entry closes, so a line can still be retracted
-  let entryLines: PDFLine[] = [];
+  let entryLines: TextRow[] = [];
   // the line most recently merged into `cur` (geometry of the entry's tail)
-  let last: PDFLine | undefined;
+  let last: TextRow | undefined;
   // Composite row geometry advances its right edge without moving the
   // left-hand anchor needed by the next wrapped line. Raw lines stay intact.
-  let row: { line: PDFLine; columnRight?: number } | undefined;
+  let row: { line: TextRow; columnRight?: number } | undefined;
   // The last line known to sit in the entry's own column flow (the entry
   // start, or a line found directly below one). Lines accepted through the
   // page-change / column-jump rules are only PROVISIONAL: the first line
@@ -912,8 +519,8 @@ function mergeNumberedRefs(
   // continuation. When a later line does not follow the provisional run
   // but does follow the anchor (same rules, and it is a real column line),
   // the run was the running head — retract it and take that line instead.
-  let anchor: PDFLine | undefined;
-  let provisional: PDFLine[] = [];
+  let anchor: TextRow | undefined;
+  let provisional: TextRow[] = [];
   let expected = 1;
   let recovered = false;
   let numberedLines = 0;
@@ -926,7 +533,7 @@ function mergeNumberedRefs(
   const truncations: NonNullable<PDFParseDiagnostics["truncations"]> = [];
   let strayCount = 0;
   let endedAt = "";
-  const joinLines = (lines: PDFLine[]) =>
+  const joinLines = (lines: TextRow[]) =>
     lines.reduce(
       (acc, l, i) => joinReferenceText(acc, l.text, lines[i - 1]?.url, l.url),
       "",
@@ -936,7 +543,7 @@ function mergeNumberedRefs(
     cur.text = joinLines(entryLines);
     for (const l of entryLines) if (l.url) cur.url = l.url;
   };
-  const accept = (line: PDFLine, solid: boolean) => {
+  const accept = (line: TextRow, solid: boolean) => {
     entryLines.push(line);
     if (solid) {
       anchor = line;
@@ -988,7 +595,7 @@ function mergeNumberedRefs(
       n === expected &&
       cur &&
       labelStyle(text) === "" &&
-      absX(line) > absX(cur) + 0.5 * line.height
+      pageLeft(line) > pageLeft(cur) + 0.5 * line.height
     ) {
       const j = lastIdx.get(n)!;
       const twin = input[j];
@@ -999,7 +606,7 @@ function mergeNumberedRefs(
         twin.pageNum === line.pageNum &&
         twin.column === line.column &&
         line.column === cur.column &&
-        Math.abs(absX(twin) - absX(cur)) <= 0.4 * line.height &&
+        Math.abs(pageLeft(twin) - pageLeft(cur)) <= 0.4 * line.height &&
         labelStyle(twin.text) &&
         labelStyle(twin.text) === labelStyle(cur.text)
       )
@@ -1033,13 +640,16 @@ function mergeNumberedRefs(
     if (skipping) continue;
     const isLast = !moreToCome(i, expected);
     const bandWidth = 5 * Math.max(last.height, 6);
-    let columnRight = absX(last) + last.width;
+    let columnRight = pageLeft(last) + last.width;
     for (const candidate of entryLines) {
       if (
         candidate.pageNum === last.pageNum &&
-        Math.abs(absX(candidate) - absX(last)) < bandWidth
+        Math.abs(pageLeft(candidate) - pageLeft(last)) < bandWidth
       ) {
-        columnRight = Math.max(columnRight, absX(candidate) + candidate.width);
+        columnRight = Math.max(
+          columnRight,
+          pageLeft(candidate) + candidate.width,
+        );
       }
     }
     const currentRow = row?.line ?? last;
@@ -1104,10 +714,11 @@ function mergeNumberedRefs(
       line.pageNum === last.pageNum &&
       line.y < last.y &&
       last.y - line.y <= 3 * Math.max(last.height, line.height, 6) &&
-      Math.abs(absX(line) - absX(last)) < 5 * Math.max(last.height, 6) &&
+      Math.abs(pageLeft(line) - pageLeft(last)) <
+        5 * Math.max(last.height, 6) &&
       line.height <= 1.25 * Math.max(last.height, 6)
     ) {
-      const continuation: PDFLine[] = [];
+      const continuation: TextRow[] = [];
       for (
         let j = i;
         j < input.length && continuation.length <= TAIL_HEADING_LOOKAHEAD;
@@ -1163,7 +774,7 @@ function mergeNumberedRefs(
         firstOmittedLine: {
           text: line.text,
           page: line.pageNum ?? null,
-          x: absX(line),
+          x: pageLeft(line),
           y: line.y,
         },
       });
@@ -1187,7 +798,7 @@ function mergeNumberedRefs(
             currentRow.url,
             line.url,
           ),
-          width: absX(line) + line.width - absX(currentRow),
+          width: pageLeft(line) + line.width - pageLeft(currentRow),
           url: line.url ?? currentRow.url,
         },
       };
@@ -1234,272 +845,18 @@ function mergeNumberedRefs(
   return out.length >= 3 ? out : null;
 }
 
-/** Index the existing indentation predicate; do not change layout decisions. */
-function createIndentMatcher(lines: PDFLine[], indent: number) {
-  const width = abs(indent);
-  const xs = [
-    ...new Set(lines.map((line) => line.x).filter(Number.isFinite)),
-  ].sort((a, b) => a - b);
-  const matches = (x: number, line: PDFLine) =>
-    (line.x - x) * indent > 0 &&
-    abs(line.x - x) >= width &&
-    abs(abs(line.x - x) - width) < 2 * line.height;
-  return (line: PDFLine): boolean => {
-    // Keep unusual floating-point inputs on the original predicate, including
-    // the possibility of multiplication underflow at subnormal indentation.
-    if (
-      !Number.isFinite(line.x) ||
-      !Number.isFinite(line.height) ||
-      !Number.isFinite(indent) ||
-      width < 1e-6
-    )
-      return lines.some((other) => other !== line && matches(other.x, line));
-    let low = 0,
-      high = xs.length;
-    while (low < high) {
-      const mid = low + Math.floor((high - low) / 2);
-      if (indent < 0 ? xs[mid] - line.x < width : line.x - xs[mid] >= width)
-        low = mid + 1;
-      else high = mid;
-    }
-    const index = indent < 0 ? low : low - 1;
-    return index >= 0 && index < xs.length && matches(xs[index], line);
-  };
-}
-
-function mergeSameRef(
-  input: PDFLine[],
+/** Splits bibliography rows into entries, by number where there are numbers. */
+function splitEntries(
+  input: TextRow[],
   diagnostics?: PDFParseDiagnostics,
   phase: "probe" | "final" = "probe",
-  layout?: { starts: number[]; end: number },
-): PDFLine[] {
-  if (!input.length) return [];
-  const numbered = mergeNumberedRefs(input, diagnostics, phase);
-  if (numbered) {
-    ztoolkit.log(`[pdfparser] numbered merge -> ${numbered.length}`);
-    return numbered;
-  }
-  const flatAuthorYear = mergeFlatAuthorYearReferences(
-    input,
-    joinReferenceText,
+  span?: LayoutSpan,
+): TextRow[] {
+  return (
+    mergeNumberedRefs(input, diagnostics, phase) ??
+    mergeFlatAuthorYearReferences(input, joinReferenceText) ??
+    splitByLayout(input, span)
   );
-  if (flatAuthorYear) return flatAuthorYear;
-
-  const _refLines = [...input];
-  let refLines: (PDFLine | false)[] = [...input];
-  const firstLine = input[0];
-  // known indent of a fresh reference line
-  const firstX = firstLine.x;
-  const secondLine = input
-    .slice(1)
-    .find(
-      (line) =>
-        line.x != firstX && abs(line.x - firstX) < 10 * firstLine.height,
-    );
-  const indent = secondLine ? firstX - secondLine.x : 0;
-  const hasIndentCompanion =
-    indent !== 0 ? createIndentMatcher(_refLines, indent) : () => false;
-  ztoolkit.log("[pdfparser] mergeSameRef indent", indent);
-  const refType = getRefType(firstLine.text);
-  // A year-first book/software citation and its following author-first entries
-  // share a hanging margin, not a lexical start type. Do not let the first
-  // entry's typography glue the entire unnumbered bibliography together.
-  const unnumberedHanging = indent < 0 && numAtStart(firstLine.text) === 0;
-  const groupKey = (line: PDFLine) =>
-    `${line.pageNum ?? 0}/${line.column ?? 0}/${line._offset ?? 0}`;
-  const groupIndents = new Map<string, number>();
-  if (unnumberedHanging)
-    for (const line of input)
-      groupIndents.set(
-        groupKey(line),
-        Math.max(groupIndents.get(groupKey(line)) ?? 0, line.x - firstX),
-      );
-  const knownMargins: number[] = [];
-  const continuationGroups = new Set<string>();
-  let ref: PDFLine | undefined;
-  let entryCount = 0;
-  for (let i = 0; i < refLines.length; i++) {
-    const line = refLines[i] as PDFLine;
-    const text = line.text;
-    const lineRefType = getRefType(text);
-    const group = groupKey(line);
-    // A new, larger section heading followed by its own numbered subsection
-    // is structural evidence for an appendix, even without the word Appendix.
-    const sectionLabel = text.match(/^([A-Z])\s+[A-Z\s]+$/)?.[1];
-    const next = _refLines[i + 1];
-    const appendedSection =
-      !!ref &&
-      !!sectionLabel &&
-      (line.pageNum ?? 0) > (ref.pageNum ?? 0) &&
-      line.height > 1.15 * ref.height &&
-      (ENTRY_END.test(ref.text) ||
-        /\d[-–‒]\d+[,;]?\s+(?:1\d|20)\d{2}\.?$/.test(ref.text)) &&
-      !!next &&
-      next.pageNum === line.pageNum &&
-      next.y < line.y &&
-      line.y - next.y < 4 * line.height &&
-      Math.abs(absX(next) - absX(line)) < line.height &&
-      next.text.startsWith(`${sectionLabel}.1 `);
-    const biographyLines: PDFLine[] = [];
-    if (
-      unnumberedHanging &&
-      ref &&
-      ENTRY_END.test(ref.text.replace(/(\d)\s*([-–‒])\s*(?=\d)/g, "$1$2"))
-    ) {
-      for (const candidate of _refLines.slice(i, i + 6)) {
-        if (
-          candidate.pageNum !== line.pageNum ||
-          candidate.column !== line.column ||
-          Math.abs(absX(candidate) - absX(line)) >=
-            Math.max(1, line.height * 0.2)
-        )
-          break;
-        biographyLines.push(candidate);
-      }
-    }
-    // Author profiles replace the bibliography's hanging indent with a prose
-    // block. A title such as "Dr. ..." alone is not evidence of a biography.
-    const authorBiography =
-      biographyLines.length >= 3 &&
-      !/\b(?:1\d|20)\d{2}\b/.test(text) &&
-      !biographyLines.some((candidate) =>
-        hasCitationEvidence(candidate.text),
-      ) &&
-      /\b(?:his|her|their)\s+research\s+(?:interests?|areas?|focuses)|\b(?:he|she)\s+(?:is|has|completed)\b/i.test(
-        biographyLines.map((candidate) => candidate.text).join(" "),
-      );
-    const publisherNotice =
-      !!ref &&
-      tailNoiseKind(text) === "boilerplate" &&
-      /^(?:publisher['’]?s\s*note|springer nature remains)/i.test(
-        text.trim(),
-      ) &&
-      (ENTRY_END.test(ref.text.replace(/(\d)\s*([-–‒])\s*(?=\d)/g, "$1$2")) ||
-        hasCitationEvidence(ref.text));
-    // A final column may contain only wrapped author/title lines. Its local
-    // minimum was normalized to zero by donePart; restore its continuation
-    // role when it matches an already observed hanging margin and the preceding
-    // citation is unfinished. A shifted column with its own hanging entries
-    // has a nonzero indent range and must establish its own fresh margin.
-    if (
-      unnumberedHanging &&
-      ref &&
-      !ENTRY_END.test(ref.text) &&
-      !hasCitationEvidence(line.text) &&
-      !ENTRY_END.test(line.text) &&
-      groupKey(ref) !== group &&
-      (groupIndents.get(group) ?? 0) < Math.abs(indent) * 0.5 &&
-      knownMargins.some(
-        (margin) =>
-          Math.abs(absX(line) - margin + indent) <=
-          Math.max(1, line.height * 0.2),
-      )
-    )
-      continuationGroups.add(group);
-    // Unnumbered bibliographies need the same explicit end markers as
-    // numbered ones. The old indent fallback classified "APPENDIX" and
-    // its paragraphs as author names. Publication-history dates are a
-    // separate, narrow pattern so "Received doses..." can remain a title.
-    if (
-      entryCount >= 2 &&
-      (appendedSection ||
-        authorBiography ||
-        publisherNotice ||
-        STANDALONE_TAIL_HEADING.test(text.trim()) ||
-        /^received(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\d{4}|\d{1,2}[a-z]+\d{4})(?=[;,.]|revised|accepted|$)/i.test(
-          text.replace(/\s+/g, ""),
-        ))
-    ) {
-      refLines = refLines.slice(0, i);
-      break;
-    }
-    if (
-      !continuationGroups.has(group) &&
-      // numbered types are reliable — skip other checks, carefully
-      ((lineRefType == refType && refType >= 0 && refType <= 2) ||
-        (indent == 0 &&
-          lineRefType != -1 &&
-          lineRefType == refType &&
-          abs(firstX - line.x) < (abs(indent) || line.height) * 0.5) ||
-        (indent != 0 &&
-          (lineRefType == refType || unnumberedHanging) &&
-          hasIndentCompanion(line)))
-    ) {
-      ref = { ...line };
-      refLines[i] = ref;
-      entryCount++;
-      if (unnumberedHanging && !knownMargins.includes(absX(line)))
-        knownMargins.push(absX(line));
-    } else if (ref) {
-      // cut off tail noise that followed the bibliography into refLines,
-      // usually the last few lines
-      if (
-        ref &&
-        i / refLines.length > 0.9 &&
-        abs(abs(ref.x - line.x) - abs(indent)) > 5 * line.height
-      ) {
-        refLines = refLines.slice(0, i);
-        break;
-      }
-      // Poly-
-      // gon
-      // -> Polygon
-      ref.text = joinReferenceText(ref.text, text, ref.url, line.url);
-      if (line.url) {
-        ref.url = line.url;
-      }
-      refLines[i] = false;
-    }
-  }
-  // Record the source span only for the layout fallback. Earlier exits
-  // (numbered and author-year) are protected from model overrides.
-  if (layout) {
-    layout.end = refLines.length;
-    refLines.forEach((line, i) => {
-      if (line) layout.starts.push(i);
-    });
-  }
-  return refLines.filter((e): e is PDFLine => !!e);
-}
-
-/* ------------------------------------------------------------------ */
-/* link annotations                                                    */
-/* ------------------------------------------------------------------ */
-
-/** Require substantial glyph overlap: touching a neighboring row is not a link. */
-function isIntersect(A: Box, B: Box): boolean {
-  const width = Math.min(A.right - A.left, B.right - B.left);
-  const height = Math.min(A.top - A.bottom, B.top - B.bottom);
-  if (!(width > 0 && height > 0)) return false;
-  const overlapX = Math.min(A.right, B.right) - Math.max(A.left, B.left);
-  const overlapY = Math.min(A.top, B.top) - Math.max(A.bottom, B.bottom);
-  return overlapX >= width * 0.5 && overlapY >= height * 0.5;
-}
-
-/** attach each link annotation's URL to every text item its rect touches */
-function updateItemsAnnotions(items: PDFItem[], annotations: PDFAnnotation[]) {
-  // annotations {rect: [left, bottom, right, top]}
-  const toBox = (rect: number[]): Box => {
-    const [left, bottom, right, top] = rect;
-    return { left, bottom, right, top };
-  };
-  annotations.forEach((annotation) => {
-    if (!annotation.rect) {
-      return;
-    }
-    const annoBox = toBox(annotation.rect);
-    items.forEach((item) => {
-      const [x, y] = item.transform.slice(4);
-      const itemBox = toBox([x, y, x + item.width, y + item.height]);
-      if (isIntersect(annoBox, itemBox)) {
-        // pdf.js `url` is scheme-whitelisted; `unsafeUrl` is the raw /URI
-        // string of an untrusted PDF — never let file:/smb:/custom
-        // schemes into a reference (they get persisted and launched)
-        const raw = annotation.url || annotation.unsafeUrl;
-        if (isHttpUrl(raw)) item.url = raw;
-      }
-    });
-  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1517,10 +874,10 @@ function updateItemsAnnotions(items: PDFItem[], annotations: PDFAnnotation[]) {
  * also count up — but beside one line in three or four, not beside every
  * line, which is what the coverage test separates.
  */
-function findLineNumbers(items: PDFItem[]): Set<PDFItem> {
-  const drop = new Set<PDFItem>();
-  const ints: PDFItem[] = [];
-  const texts: PDFItem[] = [];
+function findLineNumbers(items: TextRun[]): Set<TextRun> {
+  const drop = new Set<TextRun>();
+  const ints: TextRun[] = [];
+  const texts: TextRun[] = [];
   for (const it of items) {
     const t = it.str.trim();
     if (/^\d{1,4}$/.test(t)) ints.push(it);
@@ -1531,8 +888,8 @@ function findLineNumbers(items: PDFItem[]): Set<PDFItem> {
     const a = [...arr].sort((x, y) => x - y);
     return a[Math.min(a.length - 1, Math.floor(q * a.length))];
   };
-  const x = (it: PDFItem) => it.transform[4];
-  const y = (it: PDFItem) => it.transform[5];
+  const x = (it: TextRun) => it.transform[4];
+  const y = (it: TextRun) => it.transform[5];
   const wide = texts.filter((t) => t.width >= 30);
   if (wide.length < 4) return drop;
   const bodyLeft = pct(wide.map(x), 0.1);
@@ -1547,7 +904,7 @@ function findLineNumbers(items: PDFItem[]): Set<PDFItem> {
   );
   // (left-aligned columns share x, right-aligned ones — "9" under "10" —
   // share the right edge)
-  const clusters: PDFItem[][] = [];
+  const clusters: TextRun[][] = [];
   for (const it of margin) {
     const c = clusters.find(
       (k) =>
@@ -1621,7 +978,7 @@ async function hasLineNumbers(
  * on the last entry can merge into a neighbouring column if we wait until
  * after line formation. Match both margins, including a change of digits.
  */
-function restoreBareGutter(items: PDFItem[]): PDFItem[] {
+function restoreBareGutter(items: TextRun[]): TextRun[] {
   type Pair = { n: number; label: number; head: number };
   const columns = new Map<number, Pair[]>();
   for (const [label, mark] of items.entries()) {
@@ -1697,10 +1054,10 @@ function restoreBareGutter(items: PDFItem[]): PDFItem[] {
 }
 
 /** Restore only a proven numbered margin drawn after its citation text. */
-function restoreGutterNumberItems(items: PDFItem[]): PDFItem[] {
+function restoreGutterNumberItems(items: TextRun[]): TextRun[] {
   const restored = restoreBareGutter(items);
   if (restored !== items) return restored;
-  const number = (item: PDFItem) => {
+  const number = (item: TextRun) => {
     const m = compactLeadingDigits(item.str.trim()).match(
       /^(?:\[(\d{1,3})\]|(\d{1,3})[.)])$/,
     );
@@ -1727,8 +1084,8 @@ function restoreGutterNumberItems(items: PDFItem[]): PDFItem[] {
     if (group) group.push(entry);
     else groups.push([entry]);
   }
-  const before = new Map<number, PDFItem>();
-  const moved = new Set<PDFItem>();
+  const before = new Map<number, TextRun>();
+  const moved = new Set<TextRun>();
   for (const group of groups) {
     const bracketedPair =
       group.length === 2 &&
@@ -1793,13 +1150,13 @@ function restoreGutterNumberItems(items: PDFItem[]): PDFItem[] {
   );
 }
 
-/** read one pdf.js page into merged PDFLine objects */
-async function readPdfPage(
+/** read one pdf.js page into merged TextRow objects */
+async function readPage(
   pdfPage: any,
   stripLineNumbers = false,
   probeText?: ProbeTextCache,
   session?: PDFReadSession,
-): Promise<PDFLine[]> {
+): Promise<TextRow[]> {
   session?.check("page-text");
   const probed = probeText?.get(pdfPage);
   // Consume before annotation/text processing, including its failure paths.
@@ -1811,9 +1168,9 @@ async function readPdfPage(
       : await pdfPage.getTextContent());
   session?.check("page-text");
   // Annotation enrichment belongs to this parse, never mutate pdf.js caches.
-  let items: PDFItem[] = textContent.items
-    .filter((item: PDFItem) => item.str.trim().length)
-    .map((item: PDFItem) => ({ ...item, transform: [...item.transform] }));
+  let items: TextRun[] = textContent.items
+    .filter((item: TextRun) => item.str.trim().length)
+    .map((item: TextRun) => ({ ...item, transform: [...item.transform] }));
   // Some tagged PDFs expose only a running footer and a vertical stamp
   // through getTextContent. Never overlay alternate text on readable rows.
   const view = pdfPage._pageInfo?.view;
@@ -1846,7 +1203,7 @@ async function readPdfPage(
   // Very large diagonal watermarks are a different typographic layer.
   // Establish normal horizontal body type before excluding such a layer;
   // a rotated or vertical document must retain its actual text.
-  const angleOf = (item: PDFItem) => {
+  const angleOf = (item: TextRun) => {
     const degrees = Math.abs(
       (Math.atan2(item.transform[1], item.transform[0]) * 180) / Math.PI,
     );
@@ -1869,7 +1226,7 @@ async function readPdfPage(
       return angle > 15 && angle < 75;
     })
   ) {
-    const horizontalBands = new Map<number, PDFItem[]>();
+    const horizontalBands = new Map<number, TextRun[]>();
     for (const item of horizontalItems) {
       const y = Math.round(item.transform[5]);
       if (!horizontalBands.has(y)) horizontalBands.set(y, []);
@@ -1932,15 +1289,17 @@ async function readPdfPage(
       items = items.filter((it) => !drop.has(it));
     }
   }
-  const annotations: PDFAnnotation[] = session
-    ? await session.wait<PDFAnnotation[]>(
+  const annotations: LinkArea[] = session
+    ? await session.wait<LinkArea[]>(
         () => pdfPage.getAnnotations(),
         "page-annotations",
       )
     : await pdfPage.getAnnotations();
   session?.check("page-annotations");
-  updateItemsAnnotions(items, annotations);
-  const lines = mergeSameLine(restoreGutterNumberItems(items));
+  attachLinks(items, annotations);
+  const lines = restoreNumberedColumnOrder(
+    buildRows(restoreGutterNumberItems(items)),
+  );
   if (tagged) for (const line of lines) line.tagged = true;
   if (view?.length >= 4) {
     const pageHeight = view[3] - view[1];
@@ -1965,7 +1324,7 @@ async function readPdfPage(
         )
         .sort((a, b) => a.transform[4] - b.transform[4]);
       const value = digits.map((item) => item.str.trim()).join("");
-      if (/^\d{1,5}$/.test(value)) line._folio = Number(value);
+      if (/^\d{1,5}$/.test(value)) line.folio = Number(value);
     }
   }
   return lines;
@@ -2012,10 +1371,10 @@ async function getViewerApp(
 interface ContinuationMarker {
   direction: "forward" | "back";
   folio: number;
-  line: PDFLine;
+  line: TextRow;
 }
 
-function continuationMarkers(lines: PDFLine[]): ContinuationMarker[] {
+function continuationMarkers(lines: TextRow[]): ContinuationMarker[] {
   return lines.flatMap((line) => {
     const match = line.text
       .normalize("NFKC")
@@ -2032,24 +1391,14 @@ function continuationMarkers(lines: PDFLine[]): ContinuationMarker[] {
   });
 }
 
-function continuationEvidence(text: string): boolean {
-  return hasCitationEvidence(
-    text
-      .normalize("NFKC")
-      .replace(/\(\s+(?=\d)/g, "(")
-      .replace(/(?<=\d)\s+\)/g, ")")
-      .replace(/(?<=\d)\s*([-–‒])\s*(?=\d)/g, "$1"),
-  );
-}
-
-function pageFolios(lines: PDFLine[]): number[] {
+function pageFolios(lines: TextRow[]): number[] {
   return [
-    ...new Set(lines.flatMap((line) => (line._folio ? [line._folio] : []))),
+    ...new Set(lines.flatMap((line) => (line.folio ? [line.folio] : []))),
   ];
 }
 
 /** A standalone continuation notice must actually border numbered references. */
-function bibliographyMarker(marker: ContinuationMarker, lines: PDFLine[]) {
+function bibliographyMarker(marker: ContinuationMarker, lines: TextRow[]) {
   const h = Math.max(6, marker.line.height);
   const nearby = lines.filter((line) =>
     marker.direction === "forward"
@@ -2077,18 +1426,18 @@ function bibliographyMarker(marker: ContinuationMarker, lines: PDFLine[]) {
  * A small top tolerance retains a wrapped tail on the first right-column line.
  */
 function continuationSegment(
-  lines: PDFLine[],
+  lines: TextRow[],
   pageNum: number,
-  top: PDFLine,
-  bottom: PDFLine | null,
+  top: TextRow,
+  bottom: TextRow | null,
   first: number,
-): PDFLine[] | null {
+): TextRow[] | null {
   const h = Math.max(6, top.height);
   const band = lines.filter(
     (line) =>
       line !== top &&
       line !== bottom &&
-      line._folio === undefined &&
+      line.folio === undefined &&
       line.y <= top.y + h / 2 &&
       (!bottom || line.y > bottom.y + h / 2) &&
       !continuationMarkers([line]).length,
@@ -2115,7 +1464,7 @@ function continuationSegment(
     .map((line) => ({
       ...line,
       text: compactLeadingDigits(line.text),
-      _x: line.x,
+      pageX: line.x,
       pageNum,
       column: Math.max(0, columns.filter((x) => line.x >= x - h).length - 1),
     }))
@@ -2140,14 +1489,14 @@ function continuationSegment(
  */
 async function markedContinuation(
   pages: any[],
-  pageLines: Record<number, PDFLine[]>,
+  pageLines: Record<number, TextRow[]>,
   totalPageNum: number,
   lineNumbered: boolean,
   probeText?: ProbeTextCache,
   preloadedEmptyPages?: Set<number>,
   diagnostics?: PDFParseDiagnostics,
   session?: PDFReadSession,
-): Promise<PDFLine[] | null> {
+): Promise<TextRow[] | null> {
   const relevantMarkers = () =>
     Object.entries(pageLines).flatMap(([page, lines]) =>
       continuationMarkers(lines)
@@ -2180,7 +1529,7 @@ async function markedContinuation(
         1,
       );
       if (!segment) continue;
-      const merged = mergeSameRef(segment.map((line) => ({ ...line })));
+      const merged = splitEntries(segment.map((line) => ({ ...line })));
       if (
         merged.length >= 3 &&
         merged.filter((line) => continuationEvidence(line.text)).length >=
@@ -2206,7 +1555,7 @@ async function markedContinuation(
       if (reads >= LIMIT || failedPages.has(index)) return false;
       reads++;
       try {
-        pageLines[index] = await readPdfPage(
+        pageLines[index] = await readPage(
           pages[index].pdfPage,
           lineNumbered,
           probeText,
@@ -2248,7 +1597,7 @@ async function markedContinuation(
           1,
         );
         if (!segment) return [];
-        const merged = mergeSameRef(segment.map((line) => ({ ...line })));
+        const merged = splitEntries(segment.map((line) => ({ ...line })));
         if (
           merged.length < 3 ||
           merged.filter((line) => continuationEvidence(line.text)).length <
@@ -2290,12 +1639,12 @@ async function markedContinuation(
   // may reuse printed page numbers across several articles).
   if (
     Object.values(pageLines).filter((lines) =>
-      lines.some((line) => line._folio === source.folios[0]),
+      lines.some((line) => line.folio === source.folios[0]),
     ).length !== 1
   )
     return partial();
   const targets = Object.entries(pageLines).filter(([, lines]) =>
-    lines.some((line) => line._folio === source.marker.folio),
+    lines.some((line) => line.folio === source.marker.folio),
   );
   if (targets.length !== 1 || Number(targets[0][0]) <= source.marker.page)
     return partial();
@@ -2327,7 +1676,7 @@ async function markedContinuation(
     next,
   );
   if (!tail) return partial();
-  const merged = mergeSameRef(
+  const merged = splitEntries(
     [...source.segment, ...tail].map((line) => ({ ...line })),
   );
   if (
@@ -2343,7 +1692,7 @@ async function markedContinuation(
 }
 
 /** Repeated study-status labels distinguish a grouped bibliography category. */
-function isGroupedStudyBibliography(lines: PDFLine[]): boolean {
+function isGroupedStudyBibliography(lines: TextRow[]): boolean {
   return (
     lines.filter((line) =>
       /\{(?:published(?: and unpublished)?|unpublished) data(?: only)?\}/i.test(
@@ -2366,13 +1715,13 @@ const TABLE_CAPTION =
   /^(?:(?:Supplementary|Supplemental|Extended Data)\s+)?(?:Table|TABLE)\s*(?:S?\d+|[IVX]+|[A-Z]\.?\d+)(?:\s*[.:|]|\s*$|\s+[A-Z(])|^表\s*\d+/;
 
 /** Does a block of lines read like bibliography entries rather than cells? */
-function isCitationBlock(lines: PDFLine[], laneWidth: number): boolean {
+function isCitationBlock(lines: TextRow[], laneWidth: number): boolean {
   const text = lines.map((line) => line.text.trim()).join(" ");
   if (hasCitationEvidence(text)) return true;
   const YEAR = /\b(?:1[89]|20)\d{2}[a-z]?\b/;
   if (!YEAR.test(text)) return false;
   if (
-    getRefType(lines[0].text) !== -1 &&
+    entryStyle(lines[0].text) &&
     (hasBookPublicationEvidence(text) ||
       (ENTRY_END.test(text) && lines[0].width >= 0.6 * laneWidth))
   )
@@ -2389,7 +1738,7 @@ function isCitationBlock(lines: PDFLine[], laneWidth: number): boolean {
 }
 
 /** Does a block of lines read like running text rather than cells? */
-function isProseBlock(lines: PDFLine[], laneWidth: number): boolean {
+function isProseBlock(lines: TextRow[], laneWidth: number): boolean {
   const text = lines.map((line) => line.text).join("");
   return (
     lines.length >= 3 &&
@@ -2406,10 +1755,10 @@ function isProseBlock(lines: PDFLine[], laneWidth: number): boolean {
  * full-width line that starts a citation, running text or a heading.
  */
 function cellsAbove(
-  block: PDFLine[],
+  block: TextRow[],
   laneWidth: number,
   isHeading: (text: string) => boolean,
-): PDFLine[] {
+): TextRow[] {
   let cut = 0;
   let widest = 0;
   for (let i = 4; i < block.length; i++) {
@@ -2447,9 +1796,9 @@ function cellsAbove(
  * nothing is removed: losing an entry is worse than keeping a cell.
  */
 function dropTableBlocks(
-  lines: PDFLine[],
+  lines: TextRow[],
   isHeading: (text: string) => boolean,
-): PDFLine[] {
+): TextRow[] {
   const captions = lines.filter((line) => TABLE_CAPTION.test(line.text.trim()));
   if (!captions.length) return lines;
   const left = Math.min(...lines.map((line) => line.x));
@@ -2464,9 +1813,9 @@ function dropTableBlocks(
     : 1;
   const laneCount = share <= 0.36 ? 3 : share <= 0.55 ? 2 : 1;
   const laneWidth = (right - left) / laneCount;
-  const laneOf = (line: PDFLine) =>
+  const laneOf = (line: TextRow) =>
     Math.min(laneCount - 1, Math.floor((line.x - left + 1) / laneWidth));
-  const dropped = new Set<PDFLine>();
+  const dropped = new Set<TextRow>();
   for (const caption of captions) {
     if (dropped.has(caption)) continue;
     const below = lines
@@ -2479,7 +1828,7 @@ function dropTableBlocks(
       .filter((gap) => gap > 1)
       .sort((a, b) => a - b);
     const limit = 1.8 * (gaps[Math.floor(gaps.length / 2)] ?? Infinity);
-    const table: PDFLine[] = [];
+    const table: TextRow[] = [];
     for (let start = 0; start < own.length;) {
       let end = start + 1;
       while (end < own.length && own[end - 1].y - own[end].y <= limit) end++;
@@ -2493,7 +1842,7 @@ function dropTableBlocks(
       }
       // A long caption is running text too, so look for the cells first. The
       // table must end here: the other columns are searched down to its end.
-      const isCell = (line: PDFLine) => line.width < 0.5 * laneWidth;
+      const isCell = (line: TextRow) => line.width < 0.5 * laneWidth;
       if (table.filter(isCell).length >= 4 && isProseBlock(block, laneWidth))
         break;
       const above = cellsAbove(block, laneWidth, isHeading);
@@ -2534,7 +1883,7 @@ function dropTableBlocks(
   return lines.filter((line) => !dropped.has(line));
 }
 
-async function getRefLines(
+async function findBibliography(
   app: any,
   fromCurrentPage: boolean,
   manualCurrentPage: unknown,
@@ -2542,7 +1891,7 @@ async function getRefLines(
   probeText: ProbeTextCache,
   diagnostics: PDFParseDiagnostics | undefined,
   session: PDFReadSession,
-): Promise<PDFLine[] | { recovered: PDFLine[]; count: number }> {
+): Promise<TextRow[] | { recovered: TextRow[]; count: number }> {
   await session.wait(() => app.pdfLoadingTask.promise, "loading");
   await session.wait(() => app.pdfViewer.pagesPromise, "pages");
   session.check("pages");
@@ -2574,11 +1923,9 @@ async function getRefLines(
     }
     totalPageNum = manualCurrentPage;
   }
-  const pageLines: Record<number, PDFLine[]> = {};
+  const pageLines: Record<number, TextRow[]> = {};
   // Track only which empty preloads would previously have been reread.
   const preloadedEmptyPages = new Set<number>();
-  let maxWidth = 0;
-  let maxHeight = 0;
   const lineNumbered = await hasLineNumbers(pages, probeText, session);
   if (lineNumbered)
     ztoolkit.log("[pdfparser] manuscript line numbers detected");
@@ -2586,37 +1933,25 @@ async function getRefLines(
     diagnostics.pageCount = pages.length;
     diagnostics.searchEndPage = totalPageNum - 1;
   }
-  const prefNum = Number(getPref("preLoadingPageNum"));
-  const minPreLoadPageNum =
-    Number.isFinite(prefNum) && prefNum > 0 ? Math.floor(prefNum) : 4;
-  const preLoadPageNum =
-    totalPageNum > minPreLoadPageNum ? minPreLoadPageNum : totalPageNum;
-  onProgress(`${getString("parser-read-text")} 0/${preLoadPageNum}`, 1);
+  const report = (read: number, of: number, percent: number) =>
+    onProgress(`${getString("parser-read-text")} ${read}/${of}`, percent);
 
-  // pre-read the last pages (needed to detect repeated headers/footers)
-  for (
-    let pageNum = totalPageNum - 1;
-    pageNum >= totalPageNum - preLoadPageNum;
-    pageNum--
-  ) {
-    if (pageNum < 0) {
-      break;
-    }
-    const pdfPage = pages[pageNum].pdfPage;
-    maxWidth = pdfPage._pageInfo.view[2];
-    maxHeight = pdfPage._pageInfo.view[3];
-    const lines = await readPdfPage(pdfPage, lineNumbered, probeText, session);
-    // An empty text layer is a completed read, not a cache miss.
-    pageLines[pageNum] = lines;
-    if (lines.length == 0) {
-      preloadedEmptyPages.add(pageNum);
-      continue;
-    }
-    const pct = ((totalPageNum - pageNum) / preLoadPageNum) * 100;
-    onProgress(
-      `${getString("parser-read-text")} ${totalPageNum - pageNum}/${preLoadPageNum}`,
-      pct > 90 ? 90 : pct,
+  // Running heads show only by comparison, so a few pages are read ahead.
+  const wanted = Math.floor(Number(getPref("preLoadingPageNum")));
+  const ahead = Math.min(totalPageNum, wanted >= 1 ? wanted : 4);
+  report(0, ahead, 1);
+  for (let read = 1; read <= ahead; read++) {
+    const index = totalPageNum - read;
+    const rows = await readPage(
+      pages[index].pdfPage,
+      lineNumbered,
+      probeText,
+      session,
     );
+    pageLines[index] = rows;
+    // An empty text layer is a completed read, not a cache miss.
+    if (rows.length) report(read, ahead, Math.min(90, (read / ahead) * 100));
+    else preloadedEmptyPages.add(index);
   }
 
   const marked = await markedContinuation(
@@ -2631,21 +1966,28 @@ async function getRefLines(
   );
   if (marked !== null) return marked;
 
-  // walk backwards and split each page into "parts" (visual text blocks);
-  // the bibliography may span multiple parts across pages
-  const parts: PDFLine[][] = [];
-  let part: PDFLine[] = [];
-  let refPart: PDFLine[] = [];
-  const standaloneRefHeadings: PDFLine[] = [];
-  const closedHeadings = new Set<PDFLine>();
+  // Search from the back. Text that is no bibliography is kept in blocks: the
+  // list may go on there, behind the page that carries its heading.
+  const parts: TextRow[][] = [];
+  const setAside = (blocks: TextRow[][]) => {
+    for (const block of [...blocks].reverse()) {
+      alignToMargins(block);
+      parts.push(block);
+    }
+  };
+  /** Top block of the page behind the current one; it may begin on this one. */
+  let pending: TextRow[] | null = null;
+  /** The list under construction, in reading order. */
+  let list: { rows: TextRow[]; heading?: TextRow } | null = null;
+  let refPart: TextRow[] = [];
+  let refHeading: TextRow | undefined;
+  const running = new RunningMatter();
+  const standaloneRefHeadings: TextRow[] = [];
+  const closedHeadings = new Set<TextRow>();
   const standaloneHeadingPages = new Map<
     number,
-    { lines: PDFLine[]; headings: PDFLine[] }
+    { lines: TextRow[]; headings: TextRow[] }
   >();
-  const _refPart: { done: boolean; parts: PDFLine[][]; heading?: PDFLine } = {
-    done: false,
-    parts: [],
-  };
   // A bibliography found late in the document may not be THE bibliography:
   // manuscripts append a separately numbered "Methods References" /
   // "Supplementary References", and bundled supplements carry their own
@@ -2654,7 +1996,7 @@ async function getRefLines(
   // (a plain one over a qualified one, or one at least twice as long).
   const PLAIN_HEADING =
     /^(\d+[.．]?)?(references?|referencelist|bibliography|参考文献|literaturecited|workscited|references?(?:and|&)notes|notesandreferences|sourcesandcredits)[.:：．]?$/i;
-  const citationAt = (lines: PDFLine[], start: number, nums?: number[]) => {
+  const citationAt = (lines: TextRow[], start: number, nums?: number[]) => {
     let text = lines[start].text;
     for (
       let i = start + 1;
@@ -2678,32 +2020,29 @@ async function getRefLines(
       .replace(/^(?:[A-Z]|[IVX]{2,4})[.．]\s*/i, "")
       .replace(/\s+/g, "");
   let stash: {
-    lines: PDFLine[];
-    heading?: PDFLine;
+    lines: TextRow[];
+    heading?: TextRow;
     qualified: boolean;
   } | null = null;
   for (let pageNum = totalPageNum - 1; pageNum >= 0; pageNum--) {
-    const pdfPage = pages[pageNum].pdfPage;
-    maxWidth = pdfPage._pageInfo.view[2];
-    maxHeight = pdfPage._pageInfo.view[3];
-    let lines: PDFLine[];
+    const depth = totalPageNum - pageNum;
     // The normal backward walk has now consumed the old empty-page miss.
     const emptyPreload = preloadedEmptyPages.delete(pageNum);
-    if (pageNum in pageLines) {
-      lines = [...pageLines[pageNum]];
-      if (emptyPreload) {
-        // Preserve progress notifications while avoiding the duplicate IO.
-        const p = totalPageNum - pageNum;
-        onProgress(`${getString("parser-read-text")} ${p}/${p}`, 90);
-      }
-    } else {
-      lines = await readPdfPage(pdfPage, lineNumbered, probeText, session);
-      pageLines[pageNum] = [...lines];
-      if (
-        continuationMarkers(lines).some((marker) =>
-          bibliographyMarker(marker, lines),
-        )
-      ) {
+    const known = pageLines[pageNum];
+    let lines =
+      known ??
+      (await readPage(
+        pages[pageNum].pdfPage,
+        lineNumbered,
+        probeText,
+        session,
+      ));
+    // Report an empty page that was read ahead, but do not read it again.
+    if (known && emptyPreload) report(depth, depth, 90);
+    if (!known) {
+      pageLines[pageNum] = lines;
+      const markers = continuationMarkers(lines);
+      if (markers.some((marker) => bibliographyMarker(marker, lines))) {
         const linked = await markedContinuation(
           pages,
           pageLines,
@@ -2716,16 +2055,13 @@ async function getRefLines(
         );
         if (linked !== null) return linked;
       }
-      const p = totalPageNum - pageNum;
-      onProgress(`${getString("parser-read-text")} ${p}/${p}`, 90);
+      report(depth, depth, 90);
     }
-    if (lines.length == 0) {
-      continue;
-    }
+    if (!lines.length) continue;
 
     // Only page-edge material can be a running header/footer. References
     // in either body column may differ only by year/volume/page digits.
-    const atPageEdge = (line: PDFLine, pg: number) => {
+    const atPageEdge = (line: TextRow, pg: number) => {
       const view = pages[pg].pdfPage._pageInfo.view;
       const height = view[3] - view[1];
       const width = view[2] - view[0];
@@ -2736,9 +2072,9 @@ async function getRefLines(
         line.x + line.width <= view[0] + 0.12 * width
       );
     };
-    const folioRow = new Set<PDFLine>();
+    const folioRow = new Set<TextRow>();
     for (const folio of lines.filter(
-      (line) => line._folio && atPageEdge(line, pageNum),
+      (line) => line.folio && atPageEdge(line, pageNum),
     )) {
       const headers = lines.filter(
         (line) =>
@@ -2762,8 +2098,8 @@ async function getRefLines(
           Number(pg) !== pageNum &&
           page.some(
             (other) =>
-              other._folio !== undefined &&
-              other._folio - Number(pg) === folio._folio! - pageNum &&
+              other.folio !== undefined &&
+              other.folio - Number(pg) === folio.folio! - pageNum &&
               atPageEdge(other, Number(pg)) &&
               Math.abs(other.y - folio.y) <
                 2 * Math.max(other.height, folio.height),
@@ -2776,32 +2112,6 @@ async function getRefLines(
     }
     lines = lines.filter((line) => !folioRow.has(line));
 
-    // Match normalized running matter only after the page-edge check.
-    const normCache = new Map<string, string>();
-    const removeNumber = (text: string) => {
-      const hit = normCache.get(text);
-      if (hit !== undefined) return hit;
-      let t = text;
-      // roman/letter page numbers
-      if (/^[A-Z]{1,3}$/.test(t)) {
-        t = "";
-      }
-      // normal page numbers 1, 2, 3
-      t = t.replace(/\s+/g, "").replace(/\d+/g, "");
-      normCache.set(text, t);
-      return t;
-    };
-    const isSamePosition = (lineA: PDFLine, lineB: PDFLine) => {
-      const round = (n: number) => Math.round(n);
-      return (
-        round(lineA.x) == round(lineB.x) &&
-        round(lineA.y) == round(lineB.y) &&
-        round(lineA.width) == round(lineB.width) &&
-        round(lineA.height) == round(lineB.height)
-      );
-    };
-    const isSameText = (lineA: PDFLine, lineB: PDFLine) =>
-      removeNumber(lineA.text) == removeNumber(lineB.text);
     const wrappedRanges = new Set(
       lines.filter(
         (line) =>
@@ -2812,136 +2122,41 @@ async function getRefLines(
               previous.y > line.y &&
               previous.y - line.y <
                 3 * Math.max(previous.height, line.height, 6) &&
-              Math.abs(absX(previous) - absX(line)) <
+              Math.abs(pageLeft(previous) - pageLeft(line)) <
                 5 * Math.max(previous.height, line.height, 6),
           ),
       ),
     );
-    lines.forEach((line) => {
-      if (!atPageEdge(line, pageNum) || wrappedRanges.has(line) || line.same) {
-        return;
-      }
-      // Without its digits, "Table 6" repeats a "Table 5" printed at the same
-      // position of another page. dropTableBlocks needs the caption.
-      if (TABLE_CAPTION.test(line.text.trim())) return;
-      for (const _pageIndex in pageLines) {
-        // one match is enough — stop scanning the remaining pages
-        if (line.same) break;
-        // skip this line's own page
-        if (Number(_pageIndex) == pageNum) {
-          continue;
-        }
-        pageLines[Number(_pageIndex)].find((_line) => {
-          // cheap geometry reject first, regex-normalized text second
-          if (
-            atPageEdge(_line, Number(_pageIndex)) &&
-            isSamePosition(line, _line) &&
-            isSameText(line, _line)
-          ) {
-            line.same = _line;
-            return true;
-          }
-          return false;
-        });
-      }
+    for (const [page, rows] of Object.entries(pageLines))
+      running.add(Number(page), rows);
+    lines = lines.filter((line) => {
+      // Away from the edges only a stamp stands on several pages, unchanged.
+      if (!atPageEdge(line, pageNum))
+        return (
+          !/\p{L}{3}/u.test(line.text) ||
+          running.repeats(pageNum, line, true) < 2
+        );
+      return (
+        !running.repeats(pageNum, line) ||
+        wrappedRanges.has(line) ||
+        // Without its digits, "Table 6" repeats a "Table 5" printed at the
+        // same position of another page. dropTableBlocks needs the caption.
+        TABLE_CAPTION.test(line.text.trim())
+      );
     });
-    lines = lines.filter((e) => !e.same);
-    if (lines.length == 0) {
-      continue;
-    }
+    if (!lines.length) continue;
 
     lines = dropTableBlocks(lines, (text) =>
       /^(?:.{0,14})(?:参考文献|references?|referencelist|bibliography|literaturecited|workscited|references?(?:and|&)notes|notesandreferences|sourcesandcredits)[.:：．]?$/i.test(
         headingTextOf(text),
       ),
     );
-    if (lines.length == 0) {
-      continue;
-    }
+    if (!lines.length) continue;
 
-    // skip figure/table captions so they don't break column detection
-    const isFigureOrTable = (text: string) => {
-      text = text.replace(/\s+/g, "");
-      return (
-        /^(Table|Fig|Figure).*\d/i.test(text) ||
-        /^(?:Supplementary|Supplemental)(?:Tables?|Fig(?:ure)?s?)[.:]?[sS]?\d/i.test(
-          text,
-        )
-      );
-    };
-    lines = lines.filter((e) => !isFigureOrTable(e.text));
-    if (lines.length == 0) {
-      continue;
-    }
+    lines = lines.filter((line) => !isFloatTitle(line.text));
+    if (!lines.length) continue;
+    numberFlows(lines, pageNum);
 
-    // column detection: a new column starts when y jumps back up, or the
-    // line is entirely right/left of everything in the current column
-    const columns: PDFLine[][] = [[lines[0]]];
-    let left = lines[0].x,
-      right = left + lines[0].width;
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i];
-      const column = columns[columns.length - 1];
-      if (
-        line.y > column[column.length - 1].y ||
-        line.x > right ||
-        line.x + line.width < left
-      ) {
-        columns.push([line]);
-        left = line.x;
-        right = line.x + line.width;
-      } else {
-        left = Math.min(left, line.x);
-        right = Math.max(right, line.x + line.width);
-        column.push(line);
-      }
-    }
-    columns.forEach((column, columnIndex) => {
-      column.forEach((line) => {
-        line.column = columnIndex;
-        line.pageNum = pageNum;
-      });
-    });
-
-    let isStart = false;
-    // finish a part: restore reading order, then normalize the hanging
-    // indent per page+column group (keep original x in _x, offset in _offset)
-    const donePart = (part: PDFLine[]) => {
-      if (part.length == 0) {
-        return part;
-      }
-      part.reverse();
-      const groups: PDFLine[][] = [[part[0]]];
-      for (let i = 1; i < part.length; i++) {
-        const line = part[i];
-        const lastGroup = groups[groups.length - 1];
-        const lastLine = lastGroup[lastGroup.length - 1];
-        if (
-          line.column == lastLine.column &&
-          line.pageNum == lastLine.pageNum
-        ) {
-          lastGroup.push(line);
-        } else {
-          groups.push([line]);
-        }
-      }
-      groups.forEach((group) => {
-        const groupOffset = group.reduce(
-          (min, l) => Math.min(min, l.x),
-          Infinity,
-        );
-        group.forEach((l) => {
-          l._x = l.x;
-          l._offset = groupOffset;
-          l.x = parseInt((l.x - groupOffset).toFixed(1));
-        });
-      });
-      parts.push(part);
-      ztoolkit.log(
-        `[pdfparser] part p${part[0].pageNum} n=${part.length} first="${part[0].text.slice(0, 40)}" last="${part[part.length - 1].text.slice(0, 40)}"`,
-      );
-      return part;
-    };
     // a bibliography heading: 参考文献 / References / Bibliography, short
     const isRefBreak = (text: string) => {
       text = headingTextOf(text);
@@ -2965,7 +2180,7 @@ async function getRefLines(
       // decision that must use physical geometry rather than stream columns.
       const snapshot = lines.map((line) => ({
         ...line,
-        _height: [...line._height],
+        sizes: [...line.sizes],
       }));
       standaloneHeadingPages.set(pageNum, {
         lines: snapshot,
@@ -3010,25 +2225,27 @@ async function getRefLines(
         break;
       }
     }
-    // finish a bibliography part; the bibliography is complete when its
-    // first entry starts with number 1 (otherwise it continues on an
-    // earlier page — keep collecting)
-    const doneRefPart = (part: PDFLine[]) => {
-      if (part.length == 0) {
-        // heading with nothing below it on this page
-        _refPart.done = _refPart.parts.length > 0;
-        return;
-      }
-      part = donePart(part);
+    // Judge the text under a heading. A list that starts with entry 1, or has
+    // no numbers, is complete; otherwise its beginning is on an earlier page.
+    const judge = (
+      heading: TextRow,
+      block: TextRow[],
+    ): "rejected" | "begun" | "complete" => {
+      if (!block.length) return list ? "complete" : "rejected";
+      let part = block;
       // A bibliography may have an explanatory preface. Keep the verified
       // numbered sequence, without borrowing paragraphs preceding entry 1.
       const numberedStart = findNumberedStart(part, part.length);
-      if (numberedStart > 0) part = part.slice(numberedStart);
+      const preface = part.slice(0, Math.max(0, numberedStart));
+      const years = preface.filter((row) =>
+        /\b(?:19|20)\d{2}\b/.test(row.text),
+      );
+      if (preface.length && years.length < 0.15 * preface.length)
+        part = part.slice(numberedStart);
       // false heading (Science's supplementary list says "References
       // (160–200)", box titles mention "reference"…): the block under a
       // real heading looks like references
-      const refLike =
-        part.filter((l) => getRefType(l.text) != -1).length / part.length;
+      const refLike = entryShare(part);
       const startsAtOne = part.some((l) => numAtStart(l.text) === 1);
       const dated = part.some((line) =>
         /\b(?:1\d|20)\d{2}\b/.test(
@@ -3045,123 +2262,91 @@ async function getRefLines(
         part.length < 3 && numAtStart(part[0].text) === 1;
       if (
         (part.length < 3 && !startsAtOne) ||
-        refLike < 0.25 ||
+        (refLike < 0.25 && !(numberedStart >= 0 && citationAt(part, 0))) ||
         (!dated && !linkedUndated && numberedStart < 0 && !shortNumberedStart)
       ) {
         ztoolkit.log(
           `[pdfparser] ignoring heading: block below is not references (n=${part.length}, refLike=${refLike.toFixed(2)}, dated=${dated})`,
         );
-        return;
+        return "rejected";
       }
-      _refPart.parts.push(part);
+      list = { rows: [...part, ...(list?.rows ?? [])], heading };
       const firstNumber = numAtStart(part[0].text);
-      _refPart.done = firstNumber === 0 || firstNumber === 1;
+      // Numbers that never follow each other, such as "40 CFR 51", do not
+      // count the entries of a longer list.
+      const numbers = new Set(part.map((row) => numAtStart(row.text)));
+      const counted =
+        part.length < 8 ||
+        [...numbers].some((number) => number && numbers.has(number + 1));
+      const complete = firstNumber <= 1 || !counted;
       ztoolkit.log(
-        `[pdfparser] refPart p${part[0].pageNum} n=${part.length} done=${_refPart.done}`,
+        `[pdfparser] list p${part[0].pageNum} n=${part.length} complete=${complete}`,
       );
+      return complete ? "complete" : "begun";
     };
 
-    // bottom-right-most element(s): every other line is up/left of it —
-    // body text of a page (read bottom-up) should start there, anything
-    // before it is a trailing figure/table
-    const endLines = lines.filter((line) =>
-      lines.every((_line) => {
-        if (_line == line) {
-          return true;
-        }
-        return _line.x + _line.width < line.x + line.width || _line.y > line.y;
-      }),
-    );
-    const heightOverlap = (hh1: number[], hh2: number[]) =>
-      hh1.some((h1) =>
-        // with tolerance
-        hh2.some((h2) => h1 - h2 < (h1 > h2 ? h2 : h1) * 0.3),
-      );
-    const endLine = endLines[endLines.length - 1];
-    // The "skip until the bottom-right body line" heuristic assumes the
-    // content stream ends with the body text. Many journals draw the
-    // running footer FIRST, so endLine sits at the start of the array and
-    // walking backwards would skip the entire page (JITC lost pages of
-    // references this way). Only skip when endLine is late in the stream.
-    const endIdx = lines.indexOf(endLine);
-    if (endIdx >= 0 && endIdx < lines.length * 0.5) {
-      isStart = true;
-    }
+    // Some pages draw the heading after the entries below it. The missing
+    // beginning is then among the rows drawn before the heading.
+    const prependStart = (earlier: TextRow[]) => {
+      if (!list) return false;
+      const start = findNumberedStart(earlier, earlier.length);
+      const wanted = numAtStart(list.rows[0].text) - 1;
+      const begin = start < 0 ? [] : earlier.slice(start);
+      if (!begin.some((row) => numAtStart(row.text) === wanted)) return false;
+      alignToMargins(begin);
+      list = { ...list, rows: [...begin, ...list.rows] };
+      return true;
+    };
 
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i];
-      if (
-        // some PDFs end their last page with figures/tables — skip them
-        // until the true bottom-right body line is reached
-        !isStart &&
-        (line != endLine ||
-          /(图|fig|Fig|Figure).*\d+/.test(line.text.replace(/\s+/g, "")))
-      ) {
-        // a figure may come first: pack and drop the part collected so far
-        // (e.g. 10.1016/j.scitotenv.2018.03.202)
-        if (part.length && pageNum == totalPageNum - 1) {
-          donePart(part);
-          part = [];
-        }
-        continue;
-      } else {
-        isStart = true;
+    let complete = false;
+    let rest = withoutTrailingArt(lines);
+    for (;;) {
+      const at = rest.findLastIndex((line) => isRefBreak(line.text));
+      const blocks = splitBlocks(rest.slice(at + 1));
+      if (at >= 0 && blocks.length === 1) {
+        const column = columnDrawnEarly(rest.slice(0, at), blocks[0]);
+        blocks[0].push(...column);
+        if (column.length) rest = rest.filter((row) => !column.includes(row));
       }
-      // previous page's first line vs this page's last line: font-height
-      // mismatch means a different block
-      if (
-        part.length > 0 &&
-        !heightOverlap(part[part.length - 1]._height, line._height)
-      ) {
-        donePart(part);
-        part = [line];
-        continue;
+      // Text runs on over the page break when the type stays the same.
+      if (pending) {
+        const last = blocks.at(-1);
+        if (
+          !opensSection(pending[0].text) &&
+          (last ? sameType(last.at(-1)!, pending[0]) : at >= 0)
+        )
+          blocks.splice(-1, 1, [...(last ?? []), ...pending]);
+        else setAside([pending]);
+        pending = null;
       }
-      // check before pushing
-      if (isRefBreak(line.text)) {
-        if (!standaloneRefHeadings.includes(line))
-          standaloneRefHeadings.push(line);
-        _refPart.heading = line;
-        doneRefPart(part);
-        part = [];
+      if (at < 0) {
+        // The page before this one, or no page, decides about the first block.
+        if (pageNum > 0) pending = blocks.shift() ?? null;
+        setAside(blocks);
         break;
       }
-      part.push(line);
-      if (
-        // break inside the page when any of these hold
-        lines[i - 1] &&
-        (!heightOverlap(line._height, lines[i - 1]._height) ||
-          (lines[i].column as number) < (lines[i - 1].column as number) ||
-          (line.pageNum == lines[i - 1].pageNum &&
-            line.column == lines[i - 1].column &&
-            // enlarged line-gap threshold
-            abs(line.y - lines[i - 1].y) > line.height * 3))
-      ) {
-        if (isRefBreak(lines[i - 1].text)) {
-          if (!standaloneRefHeadings.includes(lines[i - 1]))
-            standaloneRefHeadings.push(lines[i - 1]);
-          _refPart.heading = lines[i - 1];
-          doneRefPart(part);
-          part = [];
-          break;
-        }
-        donePart(part);
-        part = [];
-      }
+      const heading = rest.findLast((line) => isRefBreak(line.text))!;
+      if (!standaloneRefHeadings.includes(heading))
+        standaloneRefHeadings.push(heading);
+      const [below = [], ...others] = blocks;
+      setAside(others);
+      setAside([below].filter((block) => block.length));
+      const verdict = judge(heading, below);
+      complete =
+        verdict === "complete" ||
+        (verdict === "begun" &&
+          prependStart(rest.slice(0, rest.indexOf(heading))));
+      if (verdict !== "rejected") break;
+      // Not a bibliography: an earlier heading of the page can still be one.
+      rest = rest.slice(0, rest.indexOf(heading));
     }
-    // An unbroken block on page zero has no following page/gap to commit
-    // it. Preserve it for the existing no-heading/year-gated fallback.
-    if (pageNum === 0 && part.length && !_refPart.done) {
-      donePart(part);
-      part = [];
-    }
-    if (_refPart.done) {
-      let lines: PDFLine[] = [];
-      _refPart.parts.reverse().forEach((p) => {
-        lines = [...lines, ...p];
-      });
-      const headingText = headingTextOf(_refPart.heading?.text ?? "");
-      const qualified = !!_refPart.heading && !PLAIN_HEADING.test(headingText);
+    if (complete && list) {
+      const { rows: lines, heading } = list as {
+        rows: TextRow[];
+        heading?: TextRow;
+      };
+      const headingText = headingTextOf(heading?.text ?? "");
+      const qualified = !!heading && !PLAIN_HEADING.test(headingText);
       const starts = lines.filter((l) => numAtStart(l.text) > 0).length;
       const dated = lines.filter((l) =>
         /\b(1[89]|20)\d{2}\b/.test(l.text),
@@ -3170,17 +2355,19 @@ async function getRefLines(
         // "tiny" is judged on numbered entry starts, not lines: the walk
         // may have split a double-spaced heading page into parts that the
         // completion step only adds later
-        if ((qualified || (starts < 6 && lines.length < 40)) && pageNum > 0) {
+        // A table column titled "References" can be longer, but has few dates.
+        const undated = dated < 0.1 * lines.length;
+        const tiny = starts < 6 && (lines.length < 40 || undated);
+        if ((qualified || tiny) && pageNum > 0) {
           ztoolkit.log(
             `[pdfparser] bibliography on p${pageNum} is ${qualified ? `"${headingText}"` : "tiny"} (${lines.length} lines, ${starts} numbered) — looking for an earlier one`,
           );
-          stash = { lines, heading: _refPart.heading, qualified };
-          _refPart.done = false;
-          _refPart.parts = [];
-          _refPart.heading = undefined;
+          stash = { lines, heading, qualified: qualified || undated };
+          list = null;
           continue;
         }
         refPart = lines;
+        refHeading = heading;
         break;
       }
       // second list: the earlier one wins when it is the plain bibliography
@@ -3197,16 +2384,17 @@ async function getRefLines(
           `[pdfparser] using the earlier bibliography on p${pageNum} (${lines.length} lines)`,
         );
         refPart = lines;
+        refHeading = heading;
       } else {
         refPart = stash.lines;
-        _refPart.heading = stash.heading;
+        refHeading = stash.heading;
       }
       break;
     }
   }
-  if (refPart.length == 0 && stash) {
+  if (!refPart.length && stash) {
     refPart = stash.lines;
-    _refPart.heading = stash.heading;
+    refHeading = stash.heading;
   }
 
   // The bibliography may CONTINUE past the page that carries the heading
@@ -3221,11 +2409,9 @@ async function getRefLines(
     const lastRefPage = Math.min(
       ...refPart.map((l) => l.pageNum ?? Number.MAX_SAFE_INTEGER),
     );
-    const refScore = (p: PDFLine[]) =>
-      p.filter((l) => getRefType(l.text) != -1).length / p.length;
-    const unnumberedContinuation = (lines: PDFLine[]) => {
-      if (refScore(lines) < 0.5) return false;
-      const entries = mergeSameRef(lines.map((line) => ({ ...line })));
+    const unnumberedContinuation = (lines: TextRow[]) => {
+      if (entryShare(lines) < 0.25) return false;
+      const entries = splitEntries(lines.map((line) => ({ ...line })));
       // An uppercase word opens both an author name and an ordinary
       // paragraph. Demand the publication years of a bibliography too.
       return (
@@ -3243,7 +2429,7 @@ async function getRefLines(
     // turn its next page into a numbered continuation starting at footnote+1.
     let numberedBibliography = findNumberedStart(refPart, refPart.length) >= 0;
     const bibliographyHeight = refPart[0].height;
-    const smallNumberedFootnote = (line: PDFLine) =>
+    const smallNumberedFootnote = (line: TextRow) =>
       !numberedBibliography &&
       /^\d{1,3}\s+https?:\/\/\S+\s*$/i.test(line.text.trim()) &&
       !refPart.some(
@@ -3257,7 +2443,7 @@ async function getRefLines(
     refPart = refPart.filter((line) => !smallNumberedFootnote(line));
     // A bare number may open a wrapped title or a volume fragment. Advance
     // only the established entry sequence, rather than taking its maximum.
-    const sequenceEnd = (lines: PDFLine[], first = 0) => {
+    const sequenceEnd = (lines: TextRow[], first = 0) => {
       const nums = lines.map((line) => numOf(line.text));
       const positions = new Map<number, number>();
       nums.forEach((n, i) => {
@@ -3278,16 +2464,16 @@ async function getRefLines(
       return current;
     };
     let lastNum = numberedBibliography ? sequenceEnd(refPart) : 0;
-    const numberedCount = (p: PDFLine[]) =>
+    const numberedCount = (p: TextRow[]) =>
       p.filter((l) => numOf(l.text) > 0).length;
-    const picksUp = (p: PDFLine[]) =>
+    const picksUp = (p: TextRow[]) =>
       lastNum > 0 &&
       numberedCount(p) >= 2 &&
       p.some((l) => numOf(l.text) === lastNum + 1);
     // The final page may contain just one entry. Require the exact next
     // number, a publication year and a complete citation ending before
     // accepting this weaker continuation signal.
-    const singleContinuation = (p: PDFLine[]) => {
+    const singleContinuation = (p: TextRow[]) => {
       if (lastNum < 3 || numberedCount(p) !== 1) return false;
       const start = p.findIndex((line) => numOf(line.text) === lastNum + 1);
       if (start < 0) return false;
@@ -3316,25 +2502,25 @@ async function getRefLines(
     // right-hand block really continues the bibliography — it picks up
     // the numbering, or (unnumbered lists) its entries carry publication
     // years. Axis labels, legends and captions fail both.
-    const heading = _refPart.heading;
+    const heading = refHeading;
     if (heading && heading.pageNum === lastRefPage) {
       const have = new Set(refPart);
-      const onPage = (l: PDFLine) => l.pageNum === lastRefPage;
+      const onPage = (l: TextRow) => l.pageNum === lastRefPage;
       const pageLinesAll = [
         ...refPart.filter(onPage),
         ...parts.flat().filter((l) => onPage(l) && !have.has(l)),
       ];
       const colLines = pageLinesAll.filter((l) => l.column === heading.column);
-      const spanL = Math.min(absX(heading), ...colLines.map(absX));
+      const spanL = Math.min(pageLeft(heading), ...colLines.map(pageLeft));
       const spanR = Math.max(
-        absX(heading) + heading.width,
-        ...colLines.map((l) => absX(l) + l.width),
+        pageLeft(heading) + heading.width,
+        ...colLines.map((l) => pageLeft(l) + l.width),
       );
       const hh = Math.max(heading.height, 6);
-      const inSpan = (l: PDFLine) =>
-        absX(l) < spanR - hh && absX(l) + l.width > spanL + hh;
+      const inSpan = (l: TextRow) =>
+        pageLeft(l) < spanR - hh && pageLeft(l) + l.width > spanL + hh;
       const candidates = pageLinesAll.filter((l) => !have.has(l));
-      const extra: PDFLine[] = [];
+      const extra: TextRow[] = [];
       // (1) below the heading, in its column band, chained downward
       let floorY = Math.min(
         heading.y,
@@ -3381,11 +2567,11 @@ async function getRefLines(
       }
       // (2) columns to the right of the heading's column
       const right = candidates
-        .filter((l) => absX(l) >= spanR - hh)
+        .filter((l) => pageLeft(l) >= spanR - hh)
         .sort((a, b) => (a.column ?? 0) - (b.column ?? 0) || b.y - a.y);
       if (right.length >= 2) {
         const YEAR = /\b(1[89]|20)\d{2}\b/;
-        const probe = mergeSameRef(right.map((l) => ({ ...l })));
+        const probe = splitEntries(right.map((l) => ({ ...l })));
         const dated = probe.filter((e) => YEAR.test(e.text)).length;
         // the merge may over-split a block whose entry numbers are set as
         // separate runs (NEJM 2006: 48 "entries" for 14 references), so
@@ -3439,12 +2625,12 @@ async function getRefLines(
     const recoveryBaseLastNum = numberedBibliography
       ? sequenceEnd(refPart.filter((line) => line.pageNum === lastRefPage))
       : 0;
-    const advanceRecoveryCursor = (cursor: number, lines: PDFLine[]) => {
+    const advanceRecoveryCursor = (cursor: number, lines: TextRow[]) => {
       if (cursor < 1 || !lines.some((line) => numOf(line.text) === cursor + 1))
         return cursor;
       const end = sequenceEnd(lines, cursor);
       if (end <= cursor) return cursor;
-      const entries = mergeSameRef(lines.map((line) => ({ ...line })));
+      const entries = splitEntries(lines.map((line) => ({ ...line })));
       const entriesByNumber = new Map(
         entries.map((line) => [numOf(line.text), line]),
       );
@@ -3459,7 +2645,7 @@ async function getRefLines(
     // page N+1 into page N) and double-spaced manuscripts split every
     // entry into its own part — so judge per PAGE: the union of all lines
     // on each later page, restored to reading order (column, then top→down).
-    const byPage = new Map<number, PDFLine[]>();
+    const byPage = new Map<number, TextRow[]>();
     for (const p of parts) {
       for (const l of p) {
         const pg = l.pageNum ?? -1;
@@ -3469,16 +2655,16 @@ async function getRefLines(
         }
       }
     }
-    const continuation: PDFLine[][] = [];
-    const supportedRestart = (lines: PDFLine[]) => {
+    const continuation: TextRow[][] = [];
+    const supportedRestart = (lines: TextRow[]) => {
       if (sequenceEnd(lines) < 2) return false;
-      const entries = mergeSameRef(lines.map((line) => ({ ...line })));
+      const entries = splitEntries(lines.map((line) => ({ ...line })));
       const supported = entries.filter((entry) =>
         hasCitationEvidence(entry.text),
       ).length;
       return supported >= 2 && supported >= entries.length * 0.5;
     };
-    const restartedBibliography = (page: number, pageLines: PDFLine[]) => {
+    const restartedBibliography = (page: number, pageLines: TextRow[]) => {
       if (!numberedBibliography || lastNum < 1) return false;
       const headings = standaloneRefHeadings.filter(
         (heading) => heading.pageNum === page,
@@ -3518,7 +2704,7 @@ async function getRefLines(
     const recoverSamePagePrefix = (page: number) => {
       const snapshot = standaloneHeadingPages.get(page);
       if (!snapshot) return null;
-      const priorByPage = new Map<number, PDFLine[]>();
+      const priorByPage = new Map<number, TextRow[]>();
       for (const line of refPart) {
         const priorPage = line.pageNum ?? -1;
         if (priorPage <= lastRefPage || priorPage >= page) continue;
@@ -3545,9 +2731,9 @@ async function getRefLines(
       const expected = recoveryLastNum + 1;
       for (const heading of [...snapshot.headings].sort((a, b) => b.y - a.y)) {
         const tolerance = 3 * Math.max(heading.height, 6);
-        const headingX = absX(heading);
-        const sameLane = (line: PDFLine) =>
-          Math.abs(absX(line) - headingX) <=
+        const headingX = pageLeft(heading);
+        const sameLane = (line: TextRow) =>
+          Math.abs(pageLeft(line) - headingX) <=
           Math.max(tolerance, 3 * Math.max(line.height, 6));
         const above = snapshot.lines.filter(
           (line) => !headingSet.has(line) && line.y > heading.y,
@@ -3629,15 +2815,15 @@ async function getRefLines(
             continue;
         } else if (next <= expected + 1) continue;
 
-        const laneOffset = Math.min(...recovered.map(absX));
+        const laneOffset = Math.min(...recovered.map(pageLeft));
         const normalized = recovered.map((line) => ({
           ...line,
-          _height: [...line._height],
+          sizes: [...line.sizes],
         }));
         normalized.forEach((line) => {
-          line._x = absX(line);
-          line._offset = laneOffset;
-          line.x = parseInt((line._x - laneOffset).toFixed(1));
+          line.pageX = pageLeft(line);
+          line.laneX = laneOffset;
+          line.x = parseInt((line.pageX - laneOffset).toFixed(1));
           line.column = 0;
         });
         return normalized;
@@ -3741,7 +2927,7 @@ async function getRefLines(
           (next) =>
             next.y < line.y &&
             line.y - next.y <= 30 * bodyHeight &&
-            Math.abs(absX(next) - absX(line)) <= 2 * bodyHeight,
+            Math.abs(pageLeft(next) - pageLeft(line)) <= 2 * bodyHeight,
         )
         .sort((a, b) => b.y - a.y)
         .slice(0, 32);
@@ -3763,7 +2949,8 @@ async function getRefLines(
           new Set(
             fields
               .filter(
-                (next) => Math.abs(absX(next) - absX(first)) <= bodyHeight,
+                (next) =>
+                  Math.abs(pageLeft(next) - pageLeft(first)) <= bodyHeight,
               )
               .map((next) => next.text.trim().toLowerCase()),
           ).size >= 2,
@@ -3797,38 +2984,33 @@ async function getRefLines(
     };
   };
   onProgress(getString("parser-analyze"), 95);
-  if (refPart.length == 0) {
-    // no explicit References heading found — fall back to the part with
-    // the most reference-typed lines
-    if (parts.length == 0) {
+  if (!refPart.length) {
+    // Without a heading the blocks compete: a list numbered from 1 first, by
+    // the number of its labels, then the one with most rows like entries.
+    if (!parts.length) {
       ztoolkit.log("[pdfparser] no text parts found");
       return recover();
     }
-    // prefer a numbered list starting at 1 (score = numbered lines), else
-    // the part with the most reference-typed lines
-    const partRefNum: [number, number, number][] = [];
-    for (let i = 0; i < parts.length; i++) {
-      const p = parts[i];
-      const start = findNumberedStart(p, p.length);
-      const numbered =
-        start >= 0
-          ? p.slice(start).filter((l) => numAtStart(l.text) > 0).length
-          : 0;
-      const isRefs = p.filter((line) => getRefType(line.text) != -1).length;
-      partRefNum.push([i, numbered, isRefs]);
-    }
-    partRefNum.sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+    const ranking = parts
+      .map((block) => {
+        const first = findNumberedStart(block, block.length);
+        const numbered =
+          first < 0
+            ? 0
+            : block.slice(first).filter((row) => numAtStart(row.text)).length;
+        return { block, numbered, share: entryShare(block) };
+      })
+      .sort(
+        (a, b) =>
+          b.numbered - a.numbered ||
+          b.share * b.block.length - a.share * a.block.length,
+      );
     let foundFallback = false;
-    for (const [index, numbered, refLike] of partRefNum) {
-      const rawPart = parts[index];
+    for (const { block: rawPart, numbered, share } of ranking) {
       // Conference abstracts, posters and letters may contain isolated
       // reference-like lines. Keep the existing eligibility gate, but let a
       // higher-ranked junk block yield to the next candidate.
-      if (
-        numbered < 3 &&
-        (rawPart.length < 3 || refLike / rawPart.length < 0.5)
-      )
-        continue;
+      if (numbered < 3 && (rawPart.length < 3 || share < 0.5)) continue;
       let candidate = rawPart;
       if (numbered >= 3) {
         const start = findNumberedStart(candidate, candidate.length);
@@ -3838,7 +3020,7 @@ async function getRefLines(
       // affiliation lists, statistics tables, search strategies and section
       // headings all number their lines too. Apply the established merged
       // entry gates once per candidate, in the established rank order.
-      const probe = mergeSameRef(candidate.map((line) => ({ ...line })));
+      const probe = splitEntries(candidate.map((line) => ({ ...line })));
       const dated = probe.filter((entry) =>
         /\b(1[89]|20)\d{2}\b/.test(entry.text),
       ).length;
@@ -3888,10 +3070,10 @@ async function getRefLines(
   return refPart;
 }
 
-function boundaryLine(line: PDFLine) {
+function boundaryLine(line: TextRow) {
   return {
     text: line.text,
-    x: absX(line),
+    x: pageLeft(line),
     y: line.y,
     height: line.height,
     width: line.width,
@@ -3901,8 +3083,8 @@ function boundaryLine(line: PDFLine) {
   };
 }
 
-function joinSpan(lines: PDFLine[]) {
-  const head = { ...lines[0], _x: absX(lines[0]) };
+function joinSpan(lines: TextRow[]) {
+  const head = { ...lines[0], pageX: pageLeft(lines[0]) };
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
     head.text = joinReferenceText(head.text, line.text, head.url, line.url);
@@ -3914,11 +3096,11 @@ function joinSpan(lines: PDFLine[]) {
 /** Only the final selected layout is eligible for inference. Probes and
  * protected, explicitly structured bibliographies never invoke a reviewer. */
 async function segmentRegion(
-  region: Awaited<ReturnType<typeof getRefLines>>,
+  region: Awaited<ReturnType<typeof findBibliography>>,
   options: PDFParseOptions,
   diagnostics: PDFParseDiagnostics,
   session: PDFReadSession,
-): Promise<PDFLine[]> {
+): Promise<TextRow[]> {
   if (!Array.isArray(region)) {
     diagnostics.segmentation = {
       strategy: "recovered-numbering",
@@ -3943,7 +3125,7 @@ async function segmentRegion(
         lineIndex,
         page: line.pageNum!,
         column: line.column!,
-        x: absX(line),
+        x: pageLeft(line),
         y: line.y,
       })),
     };
@@ -3955,7 +3137,7 @@ async function segmentRegion(
   };
   diagnostics.segmentation = summary;
   const layout = { starts: [] as number[], end: 0 };
-  const merged = mergeSameRef(refLines, diagnostics, "final", layout);
+  const merged = splitEntries(refLines, diagnostics, "final", layout);
   if (diagnostics.status !== "not-found") return merged;
   const end = marginStart(merged.map(boundaryLine));
   if (end < merged.length) {
@@ -4034,7 +3216,7 @@ async function parsePDFReferencesImpl(
       ztoolkit.log("[pdfparser] PDFViewerApplication unavailable");
       return [];
     }
-    const region = await getRefLines(
+    const region = await findBibliography(
       viewer.app,
       !!options.fromCurrentPage,
       viewer.manualPage,
@@ -4081,7 +3263,7 @@ async function parsePDFReferencesImpl(
       const item: RefItem = {
         text,
         ...refTextToInfo(text),
-        x: line._x,
+        x: line.pageX,
         y: line.y + line.height,
         page: line.pageNum,
         number: numMatch ? Number(numMatch[1]) : i + 1,
@@ -4095,7 +3277,7 @@ async function parsePDFReferencesImpl(
           numAtStart(raw) || (sequentialNumbers ? yearFirstNumber(raw) : 0);
         const sourceStart = {
           page: Number.isInteger(line.pageNum) ? line.pageNum! : null,
-          x: Number.isFinite(line._x) ? line._x! : null,
+          x: Number.isFinite(line.pageX) ? line.pageX! : null,
           y: Number.isFinite(item.y) ? item.y! : null,
         };
         diagnostics.entries.push({

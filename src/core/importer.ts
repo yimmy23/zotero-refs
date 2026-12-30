@@ -141,23 +141,24 @@ function shareImport(
   return pending.promise;
 }
 
-/** create an item through Zotero's search translators (DOI / arXiv / PMID) */
+/** Lets Zotero look the paper up, as its own "Add Item by Identifier" does. */
 export async function createItemByIdentifier(
   identifiers: { DOI?: string; arXiv?: string; PMID?: string },
   collections: number[],
-  libraryID?: number,
+  libraryID: number = Zotero.Libraries.userLibraryID,
 ): Promise<Zotero.Item | null> {
-  const translate = new Zotero.Translate.Search();
-  translate.setIdentifier(identifiers as any);
-  const translators = await translate.getTranslators();
-  if (!translators?.length) return null;
-  translate.setTranslator(translators);
-  const items = await translate.translate({
-    libraryID: libraryID ?? Zotero.Libraries.userLibraryID,
-    collections,
-    saveAttachments: true,
-  });
-  return items?.[0] ?? null;
+  const search = new Zotero.Translate.Search();
+  search.setIdentifier(identifiers as any);
+  const able = await search.getTranslators();
+  if (!able?.length) return null;
+  search.setTranslator(able);
+  const [found = null] =
+    (await search.translate({
+      libraryID,
+      collections,
+      saveAttachments: true,
+    })) ?? [];
+  return found;
 }
 
 /** create an item by directly filling fields from source metadata */

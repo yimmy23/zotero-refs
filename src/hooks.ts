@@ -3,7 +3,6 @@ import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
 import { initLocale } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { migrateCNKIPassword } from "./utils/credentials";
-import { createZToolkit } from "./utils/ztoolkit";
 import { config } from "../package.json";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
@@ -33,102 +32,87 @@ import {
   sweepReaders,
 } from "./pdf/readerHook";
 
-let notifierID: string | undefined;
+let observer: string | undefined;
+
+/** Runs one part of startup; a part that fails must not stop the others. */
+function attempt(part: string, run: () => unknown) {
+  const report = (error: unknown) => {
+    ztoolkit.log(`[startup] ${part} failed`, error);
+    Zotero.logError(error as Error);
+  };
+  try {
+    const result = run();
+    if (result instanceof Promise) result.catch(report);
+  } catch (error) {
+    report(error);
+  }
+}
+
+/** Everything Refs adds to Zotero once, in this order. */
+const parts: Record<string, () => unknown> = {
+  messages: initLocale,
+  settings: () =>
+    Zotero.PreferencePanes.register({
+      pluginID: config.addonID,
+      label: config.addonName,
+      image: `chrome://${config.addonRef}/content/icons/favicon.png`,
+      src: `${rootURI}content/preferences.xhtml`,
+    }),
+  "library index": () => libraryIndex.register(),
+  "CNKI password": migrateCNKIPassword,
+  // Readers left open during an update still hold the old copy's callbacks.
+  // They have to go before the same section IDs are registered again.
+  "old sections": unregisterItemPaneSections,
+  references: registerReferencesSection,
+  "cited by": registerCitationsSection,
+  related: registerRelatedSection,
+  graph: registerGraphSection,
+  "item menu": registerItemMenus,
+};
 
 async function onStartup() {
-  await Promise.all([
-    Zotero.initializationPromise,
-    Zotero.unlockPromise,
-    Zotero.uiReadyPromise,
-  ]);
+  const { initializationPromise, unlockPromise, uiReadyPromise } = Zotero;
+  await Promise.all([initializationPromise, unlockPromise, uiReadyPromise]);
+  // Switched off again while Zotero was still starting.
   if (!addon.data.alive) return;
 
   registerDevEval();
+  for (const [part, run] of Object.entries(parts)) attempt(part, run);
 
-  // every startup step individually guarded: one failing registration must
-  // not take the whole plugin down
-  const step = (name: string, fn: () => void) => {
+  const notify = (event: string, type: string, ids: any[], extra: any) => {
+    if (!addon.data.alive) return;
     try {
-      fn();
-    } catch (e) {
-      ztoolkit.log(`[startup] ${name} failed`, e);
-      try {
-        Zotero.logError(e as any);
-      } catch {
-        // ignore
-      }
+      onNotify(event, type, ids, extra);
+    } catch (error) {
+      ztoolkit.log("[notify] failed", error);
     }
   };
+  observer = Zotero.Notifier.registerObserver({ notify }, ["tab", "item"]);
 
-  step("locale", () => initLocale());
-  step("prefsPane", () =>
-    Zotero.PreferencePanes.register({
-      pluginID: config.addonID,
-      src: rootURI + "content/preferences.xhtml",
-      label: config.addonName,
-      image: `chrome://${config.addonRef}/content/icons/favicon.png`,
-    }),
-  );
-  // library index for O(1) in-library matching
-  step("libraryIndex", () => libraryIndex.register());
-  step("cnkiPassword", () => {
-    void migrateCNKIPassword().catch((e) =>
-      ztoolkit.log("[startup] CNKI password migration failed", e),
-    );
-  });
-  // Remove old reader callbacks before registering the same pane IDs.
-  // This also repairs readers left open while upgrading an older version.
-  step("itemPaneCleanup", () => unregisterItemPaneSections());
-  // item pane sections
-  step("referencesSection", () => registerReferencesSection());
-  step("citationsSection", () => registerCitationsSection());
-  step("relatedSection", () => registerRelatedSection());
-  step("graphSection", () => registerGraphSection());
-  step("itemMenus", () => registerItemMenus());
-
-  // notifier: reader tabs + item changes
-  notifierID = Zotero.Notifier.registerObserver(
-    {
-      notify: (event: string, type: string, ids: any[], extraData: any) => {
-        if (!addon?.data.alive) return;
-        void addon.hooks
-          .onNotify(event, type, ids, extraData)
-          .catch((error: unknown) => ztoolkit.log("[notify] failed", error));
-      },
-    },
-    ["tab", "item"],
-  );
-
-  await Promise.all(
-    Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
-  );
-
-  // readers already open at startup
+  Zotero.getMainWindows().forEach(onMainWindowLoad);
+  // Zotero may have restored readers before this copy started.
   void attachAllReaders();
-
   addon.data.initialized = true;
 }
 
-async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
+function onMainWindowLoad(win: _ZoteroTypes.MainWindow) {
   win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-addon.ftl`);
   registerStyles(win as unknown as Window);
   registerWindowMenus(win);
 }
 
-async function onMainWindowUnload(win: Window): Promise<void> {
+function onMainWindowUnload(win: Window) {
   closePopup(win);
   destroyAllGraphViews(win);
   unregisterStyles(win);
-  addon.data.dialog?.window?.close();
 }
 
-async function onShutdown(): Promise<void> {
+async function onShutdown() {
   addon.data.alive = false;
   unregisterDevEval();
-  if (notifierID) {
-    Zotero.Notifier.unregisterObserver(notifierID);
-    notifierID = undefined;
-  }
+  if (observer) Zotero.Notifier.unregisterObserver(observer);
+  observer = undefined;
+  // What is on screen goes first, then what could draw it again.
   closePopup();
   clearPopupTranslations();
   destroyAllGraphViews();
@@ -138,55 +122,49 @@ async function onShutdown(): Promise<void> {
   detachAllReaders();
   libraryIndex.unregister();
   cancelAllTimers();
-  await refStorage
-    .flush()
-    .catch((error) => ztoolkit.log("[shutdown] cache flush failed", error));
-  for (const win of Zotero.getMainWindows()) {
-    unregisterStyles(win as unknown as Window);
+  try {
+    await refStorage.flush();
+  } catch (error) {
+    ztoolkit.log("[shutdown] saved lists could not be written", error);
   }
+  for (const win of Zotero.getMainWindows())
+    unregisterStyles(win as unknown as Window);
   ztoolkit.unregisterAll();
-  addon.data.dialog?.window?.close();
-  addon.data.alive = false;
-  // @ts-expect-error - Plugin instance is not typed
-  delete Zotero[config.addonInstance];
+  // During an update the name may belong to the new copy already.
+  const shared = Zotero as unknown as Record<string, unknown>;
+  if (shared[config.addonInstance] === addon)
+    delete shared[config.addonInstance];
 }
 
-async function onNotify(
+function onTabs(event: string, ids: Array<string | number>, extra: any) {
+  if (event === "close") sweepReaders();
+  // A new tab says what it is; a selected one is looked up by its ID.
+  const opened = ids.filter(
+    (id) =>
+      event === "select" || (event === "add" && extra?.[id]?.type === "reader"),
+  );
+  for (const id of opened) onReaderTabSelect(String(id));
+}
+
+function onItems(event: string, ids: Array<string | number>) {
+  const gone = event === "delete" || event === "trash";
+  // Items can enter, leave or become related from anywhere in Zotero.
+  if (gone || event === "add" || event === "modify") refreshRowStates();
+  if (!gone) return;
+  // Other tabs keep their lists. A deleted item can no longer be asked for,
+  // so only the IDs are passed on.
+  forgetPapers(new Set(ids.map(Number)));
+  invalidateGraph();
+}
+
+function onNotify(
   event: string,
   type: string,
   ids: Array<string | number>,
-  extraData: { [key: string]: any },
+  extra: any,
 ) {
-  if (type === "tab" && (event === "add" || event === "select")) {
-    for (const id of ids) {
-      const data = extraData?.[id];
-      if (data?.type === "reader" || event === "select") {
-        onReaderTabSelect(String(id));
-      }
-    }
-  }
-  if (type === "tab" && event === "close") {
-    sweepReaders();
-  }
-  // Items can enter, leave or become related from anywhere in Zotero.
-  if (type === "item" && /^(?:add|modify|trash|delete)$/.test(event))
-    refreshRowStates();
-  if (type === "item" && (event === "delete" || event === "trash")) {
-    // Preserve live subscriptions in other tabs. Deleted items need not be
-    // retrievable via Items.get() when their notification arrives.
-    forgetPapers(new Set(ids.map(Number)));
-    invalidateGraph();
-  }
-}
-
-async function onPrefsEvent(type: string, data: { [key: string]: any }) {
-  switch (type) {
-    case "load":
-      registerPrefsScripts(data.window);
-      break;
-    default:
-      return;
-  }
+  if (type === "tab") onTabs(event, ids, extra);
+  if (type === "item") onItems(event, ids);
 }
 
 export default {
@@ -194,6 +172,6 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
-  onNotify,
-  onPrefsEvent,
+  /** called by addon/content/preferences.xhtml when it is shown */
+  onSettingsLoad: registerPrefsScripts,
 };

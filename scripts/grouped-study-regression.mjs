@@ -41,13 +41,13 @@ const lines = (values = spec) =>
   values.map(([text, x], i) => ({
     text,
     x,
-    _x: x + 80,
+    pageX: x + 80,
     y: 740 - i * 12,
     height: 8,
     width: 250,
     pageNum: 2,
     column: 0,
-    _height: [8],
+    sizes: [8],
   }));
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -284,7 +284,7 @@ test("finite coordinates and monotonic adjacent page-column flow are mandatory",
     ["pageNum", 4],
     ["column", 2],
     ["column", -1],
-    ["_x", NaN],
+    ["pageX", NaN],
   ]) {
     const input = clone();
     input[3][key] = value;
@@ -296,14 +296,14 @@ test("finite coordinates and monotonic adjacent page-column flow are mandatory",
   input = clone();
   for (let i = 3; i < input.length; i++) {
     input[i].column = 1;
-    input[i]._x += 300;
+    input[i].pageX += 300;
     input[i].y = 750 - (i - 3) * 12;
   }
   assert(segment(input));
   for (let i = 7; i < input.length; i++) {
     input[i].pageNum = 3;
     input[i].column = 0;
-    input[i]._x -= 300;
+    input[i].pageX -= 300;
     input[i].y = 750 - (i - 7) * 12;
   }
   assert(segment(input));

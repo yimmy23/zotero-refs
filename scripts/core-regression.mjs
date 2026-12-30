@@ -543,7 +543,7 @@ test("CNKI bibliography matching rejects short-title and ambiguous candidates", 
       dbSource: "CJFD",
     },
   ];
-  const { fetchFileInfo } = await load(
+  const { fetchReaderList } = await load(
     "src/sources/cnki.ts",
     {
       HTTP: {
@@ -567,20 +567,22 @@ test("CNKI bibliography matching rejects short-title and ambiguous candidates", 
         }),
       },
     },
-    "\nexport {fetchFileInfo};\n",
+    "\nexport {fetchReaderList};\n",
   );
-  const result = await fetchFileInfo("HOST", "synthetic", "synthetic");
+  const result = await fetchReaderList("HOST", "synthetic", "synthetic");
   assert.ok(result[0].identifiers.CNKI.includes("FileName=RIGHT"));
   assert.deepEqual([...result[0].authors], ["张三"]);
   assert.equal(result[0].year, "2020");
   candidates = [...candidates, { ...candidates[1], fileName: "DUPLICATE" }];
   assert.equal(
-    (await fetchFileInfo("HOST", "synthetic", "synthetic"))[0].identifiers.CNKI,
+    (await fetchReaderList("HOST", "synthetic", "synthetic"))[0].identifiers
+      .CNKI,
     undefined,
   );
   candidates = candidates.slice(0, 1);
   assert.equal(
-    (await fetchFileInfo("HOST", "synthetic", "synthetic"))[0].identifiers.CNKI,
+    (await fetchReaderList("HOST", "synthetic", "synthetic"))[0].identifiers
+      .CNKI,
     undefined,
   );
 });

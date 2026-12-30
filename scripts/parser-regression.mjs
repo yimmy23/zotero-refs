@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Deterministic synthetic PDF text layers; no Zotero profile or PDF corpus. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -53,6 +54,7 @@ const parser = compile(
   "src/pdf/parser.ts",
   {
     "../core/text": text,
+    ...parserParts(compile, text),
     "./groupedReferences": grouped,
     "./taggedText": compile("src/pdf/taggedText.ts"),
     "./boundaryEngine": boundaries,
@@ -61,8 +63,10 @@ const parser = compile(
     "../utils/locale": { getString: (key) => key },
     "./parserSession": session,
   },
-  "\nexport { mergeSameLine, mergeSameRef, mergeNumberedRefs, numAtStart, findLineNumbers, restoreNumberedColumnOrder, readPdfPage, restoreGutterNumberItems, hasLineNumbers, updateItemsAnnotions };\n",
+  "\nexport { splitEntries, mergeNumberedRefs, numAtStart, findLineNumbers, restoreNumberedColumnOrder, readPage, restoreGutterNumberItems, hasLineNumbers };\n",
 );
+
+const { buildRows, attachLinks } = parserParts(compile, text)["./textRows"];
 
 const item = (str, x, y, height = 10, width = 350) => ({
   str,
@@ -344,7 +348,7 @@ for (const rowMajor of [true, false]) {
 }
 await check("widely separated unnumbered columns never join", () => {
   assert.equal(
-    parser.mergeSameLine([
+    buildRows([
       item("Left column", 50, 650, 10, 240),
       item("Right column", 330, 650, 10, 240),
     ]).length,
@@ -353,7 +357,7 @@ await check("widely separated unnumbered columns never join", () => {
 });
 await check("superscripts retain same-line merge", () => {
   assert.equal(
-    parser.mergeSameLine([
+    buildRows([
       item("Author", 50, 650, 10, 50),
       item("2", 100, 656, 6, 4),
       item("Study", 105, 650, 10, 80),
@@ -364,7 +368,7 @@ await check("superscripts retain same-line merge", () => {
 await check(
   "close leading does not merge two adjacent full-height lines",
   () => {
-    const lines = parser.mergeSameLine([
+    const lines = buildRows([
       item("Synthetic wrapped citation ends here.", 74, 154.9, 10, 220),
       item("Beta B. (1981). Separate synthetic book.", 56, 145.2, 10, 350),
     ]);
@@ -473,7 +477,7 @@ await check(
         y: 650 - 15 * i,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -482,7 +486,7 @@ await check(
         y: 710,
         height: 10,
         width: 60,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
       {
@@ -491,11 +495,11 @@ await check(
         y: 690,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
-    const refs = parser.mergeSameRef(lines);
+    const refs = parser.splitEntries(lines);
     assert.equal(refs.length, 3);
     assert.ok(refs.every((ref) => !/APPENDIX|equation/.test(ref.text)));
   },
@@ -534,7 +538,7 @@ await check(
         y: 650 - 15 * i,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -543,7 +547,7 @@ await check(
         y: 590,
         height: 10,
         width: 180,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       },
       {
@@ -552,11 +556,11 @@ await check(
         y: 710,
         height: 10,
         width: 250,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
-    const refs = parser.mergeSameRef(lines);
+    const refs = parser.splitEntries(lines);
     assert.equal(refs.length, 3);
     assert.match(refs[2].text, /Example Press\.$/);
     assert.ok(refs.every((ref) => !/Received|header/.test(ref.text)));
@@ -596,7 +600,7 @@ await check(
         y: 150 - 15 * n,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -605,7 +609,7 @@ await check(
         y: 760,
         height: 10,
         width: 220,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
       {
@@ -614,7 +618,7 @@ await check(
         y: 746,
         height: 10,
         width: 220,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
@@ -632,7 +636,7 @@ await check(
       y: 180 - 15 * n,
       height: 10,
       width: 350,
-      _height: [10],
+      sizes: [10],
       pageNum: 0,
     }));
     for (const complete of [true, false]) {
@@ -648,7 +652,7 @@ await check(
           y: 130,
           height: 10,
           width: 350,
-          _height: [10],
+          sizes: [10],
           pageNum: 0,
         },
         {
@@ -657,7 +661,7 @@ await check(
           y: 650,
           height: 10,
           width: 250,
-          _height: [10],
+          sizes: [10],
           pageNum: 1,
         },
       ]);
@@ -710,7 +714,7 @@ await check("ambiguous column sequences retain stream order", () => {
       y: 650 - Math.floor(i / 2) * 20,
       width: 240,
       height: 10,
-      _height: [10],
+      sizes: [10],
     }));
     assert.equal(parser.restoreNumberedColumnOrder(lines), lines);
   }
@@ -920,15 +924,15 @@ await check(
       item("1", 120, 600, 10, 5),
       item("2", 125, 600, 10, 5),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
     });
     assert.equal(lines[0].text, "5 8");
-    assert.equal(lines[0]._folio, 85);
+    assert.equal(lines[0].folio, 85);
     assert.equal(lines[1].text, "1 2");
-    assert.equal(lines[1]._folio, undefined);
+    assert.equal(lines[1].folio, undefined);
   },
 );
 
@@ -1572,7 +1576,7 @@ await check(
         y: 650 - Math.floor(i / 2) * 20,
         width: 225,
         height: 10,
-        _height: [10],
+        sizes: [10],
       }));
       assert.equal(parser.restoreNumberedColumnOrder(lines), lines);
     }
@@ -1732,13 +1736,13 @@ for (const shiftedEntries of [false, true]) {
         text,
         pageNum,
         column,
-        _offset: offset,
-        _x: offset + x,
+        laneX: offset,
+        pageX: offset + x,
         x,
         y,
         height: 10,
         width: 225,
-        _height: [10],
+        sizes: [10],
       });
       const lines = [
         line(
@@ -1782,12 +1786,12 @@ for (const shiftedEntries of [false, true]) {
           622,
         ),
       ];
-      const refs = parser.mergeSameRef(lines);
+      const refs = parser.splitEntries(lines);
       assert.equal(refs.length, shiftedEntries ? 5 : 4);
       const last = refs.at(-1);
       assert.ok(last.text.includes("Author G"));
       assert.ok(last.text.endsWith("https://doi.org/10.1000/tail"));
-      assert.equal(last._x, shiftedEntries ? 342 : 100);
+      assert.equal(last.pageX, shiftedEntries ? 342 : 100);
     },
   );
 }
@@ -1987,15 +1991,15 @@ await check(
       text,
       pageNum,
       column,
-      _offset: offset,
-      _x: offset + x,
+      laneX: offset,
+      pageX: offset + x,
       x,
       y,
       height: 10,
       width: 225,
-      _height: [10],
+      sizes: [10],
     });
-    const refs = parser.mergeSameRef([
+    const refs = parser.splitEntries([
       line("Smith A. A neutral study", 0, 0, 100, 0, 650),
       line("Journal. 2020; 1:11-21.", 0, 0, 100, 12, 636),
       line("Brown A. A second study", 0, 1, 330, 0, 650),
@@ -2026,7 +2030,7 @@ await check(
       ),
     ]);
     assert.equal(refs.length, 5);
-    assert.equal(refs[3]._x, 342);
+    assert.equal(refs[3].pageX, 342);
     assert.ok(refs[3].text.startsWith("Davis"));
   },
 );
@@ -2252,7 +2256,7 @@ await check(
   "diagonal filtering preserves normal large headings and fully rotated documents",
   async () => {
     const read = (items) =>
-      parser.readPdfPage({
+      parser.readPage({
         getTextContent: async () => ({ items }),
         getAnnotations: async () => [],
         _pageInfo: { view: [0, 0, 612, 792] },
@@ -2473,7 +2477,7 @@ const continuationLine = (text, y, x = 100, pageNum = 0, width = 350) => ({
   pageNum,
   width,
   height: 10,
-  _height: [10],
+  sizes: [10],
 });
 await check(
   "a gap before a verified run keeps the printed labels and complete text without DOI hints",
@@ -2626,7 +2630,7 @@ await check(
           lines[0].url = "https://doi.org/10.1000/neutral-title";
           lines[1].url = lines[0].url;
         }
-        const refs = parser.mergeSameRef(lines);
+        const refs = parser.splitEntries(lines);
         assert.equal(refs.length, 3);
         assert.ok(refs[0].text.includes(joined), refs[0].text);
       }
@@ -2690,7 +2694,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 650 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -2969,7 +2973,7 @@ await check(
     };
     const cache = new Map([[pdfPage, { items: oneColumn(6) }]]);
     await assert.rejects(
-      parser.readPdfPage(pdfPage, false, cache),
+      parser.readPage(pdfPage, false, cache),
       /Annotation failure/,
     );
     assert.equal(cache.size, 0);
@@ -3000,6 +3004,7 @@ await check(
       "src/pdf/parser.ts",
       {
         "../core/text": text,
+        ...parserParts(compile, text),
         "./groupedReferences": grouped,
         "./taggedText": compile("src/pdf/taggedText.ts"),
         "./boundaryEngine": boundaries,
@@ -3163,7 +3168,7 @@ for (const [name, word, rect, expected] of [
     () => {
       const url = "https://doi.org/10.1000/correct";
       const original = globalThis.structuredClone(word);
-      parser.updateItemsAnnotions([word], [{ rect, url }]);
+      attachLinks([word], [{ rect, url }]);
       assert.equal(word.url, expected ? url : undefined);
       const { url: attachedURL, ...rest } = word;
       assert.equal(Boolean(attachedURL), expected);
@@ -3172,7 +3177,7 @@ for (const [name, word, rect, expected] of [
   );
 await check("an overlapping unsafe annotation URL remains rejected", () => {
   const word = item("Unsafe", 100, 500, 8.5, 50);
-  parser.updateItemsAnnotions(
+  attachLinks(
     [word],
     [{ rect: [100, 500, 150, 509], unsafeUrl: "file:///private" }],
   );
@@ -3341,7 +3346,7 @@ await check(
         transform: [30, 30, -30, 30, 200, 350],
       },
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -3372,7 +3377,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 650 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -3528,7 +3533,7 @@ await check(
         transform: [30, 30, -30, 30, 200, 400],
       },
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
@@ -3550,7 +3555,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 540 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await parser.readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
@@ -3673,9 +3678,17 @@ for (const labels of [false, true]) {
       const refs = await parse(pages);
       assert.deepEqual(
         groupedPublicationCoverage(refs),
-        labels ? ["Alpha", "Foxtrot"] : ["Foxtrot"],
+        // The plain list on the first page wins over the additional one, and
+        // goes on through both columns of the next page.
+        labels
+          ? ["Alpha", "Foxtrot"]
+          : ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"],
       );
-      assert.equal(refs.length, labels ? 2 : 3);
+      assert.equal(
+        refs.length,
+        labels ? 2 : 6,
+        JSON.stringify(refs.map((r) => r.text)),
+      );
     },
   );
 }
@@ -3905,7 +3918,7 @@ for (const [name, left, right, expected, leftURL, rightURL] of [
           590,
         ),
       ];
-      const refs = parser.mergeSameRef(lines);
+      const refs = parser.splitEntries(lines);
       assert.equal(refs.length, 3);
       assert.ok(refs[0].text.includes(expected), refs[0].text);
     }

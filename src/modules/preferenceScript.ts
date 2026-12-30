@@ -120,13 +120,8 @@ function wireReviewSettings(root: HTMLElement) {
 }
 
 /** Keep Zotero's declarative preference bindings; wire only UI behavior. */
-export async function registerPrefsScripts(_window: Window) {
-  if (!addon.data.prefs) {
-    addon.data.prefs = { window: _window } as any;
-  } else {
-    addon.data.prefs.window = _window;
-  }
-  const root = _window.document.getElementById(
+export async function registerPrefsScripts(win: Window) {
+  const root = win.document.getElementById(
     "refs-preferences",
   ) as HTMLElement | null;
   if (!root || root.hasAttribute("data-wired")) return;

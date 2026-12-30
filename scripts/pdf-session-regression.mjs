@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Production parser/session tests against reader-owned in-memory doubles only. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -83,6 +84,7 @@ function environment(engine = boundaries) {
     "src/pdf/parser.ts",
     {
       "../core/text": text,
+      ...parserParts(compile, text),
       "./groupedReferences": grouped,
       "./taggedText": compile("src/pdf/taggedText.ts"),
       "./boundaryEngine": engine,

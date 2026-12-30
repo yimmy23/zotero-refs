@@ -1,33 +1,33 @@
 name: CI
 
-# Lint + build on every push / PR. Releases are cut locally with the gh CLI
-# (see AGENTS.md → Releasing) — no release workflow here on purpose: the
-# template's release-plugin workflow would re-run `npm run release` on tag
-# push and collide with the manually created release + update manifest.
-
+# Checks only. Releases are made by hand, see AGENTS.md.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  lint-and-build:
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Setup JS
-        # pinned to a commit of zotero-plugin-dev/workflows (main as of 2026-08-17)
-        uses: zotero-plugin-dev/workflows/setup-js@b7aa408f6edee769dd16fab177b99eabbc71bc79
-      - name: Lint
-        run: npm run lint:check
-      - name: Build
-        run: npm run build
-      - name: Offline regressions
-        run: npm run test:offline
-      - name: Development client regressions
-        run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/parser-corpus/dev_client_regression.py
-      - name: Upload build result
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: build-result
-          path: .scaffold/build
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint:check
+      - run: npm run check
+      - name: Test the client of the development build
+        env:
+          PYTHONDONTWRITEBYTECODE: 1
+        run: python3 scripts/parser-corpus/dev_client_regression.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refs
+          path: .scaffold/build/*.xpi
+          if-no-files-found: error
