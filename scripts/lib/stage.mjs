@@ -86,8 +86,12 @@ export function stage(window, options = {}) {
       [...items.values()]
         .filter((item) => item.parentItemID === this.id)
         .map((item) => item.id);
+    getBestAttachments = async () =>
+      this.getAttachments().map((id) => items.get(id));
     getBestAttachment = async () =>
-      items.get(this.getAttachments()[0]) ?? false;
+      (await this.getBestAttachments())[0] ?? false;
+    /** The file is not on this computer. */
+    getFilePathAsync = async () => false;
     getCollections = () => [...this.collections];
     addToCollection(id) {
       if (!this.collections.includes(id)) this.collections.push(id);

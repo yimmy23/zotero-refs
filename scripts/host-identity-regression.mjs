@@ -292,6 +292,8 @@ function fixture(options = {}) {
           }),
         },
         "../pdf/parser": { parsePDFReferences: async () => [] },
+        // The PDF is not there unless a test says otherwise.
+        "../pdf/closedPDF": { readClosedPDF: async () => undefined },
         "../pdf/reviewProvider": {},
         "./citations": { noteCitedPaper: () => {} },
         ...overrides,
@@ -2572,6 +2574,260 @@ test("opening the PDF loads a list that could not be found without it", async ()
     assert.equal(parsed, 1);
     assert.equal(panel.refs.length, 1);
   }
+});
+
+/** An entry with its place in the PDF. */
+const printed = (title, page = 7) => ({
+  ...reference(title),
+  page,
+  x: 1,
+  y: 2,
+});
+const settled = async () => {
+  for (let i = 0; i < 6; i++) await tick();
+};
+/** A parser that knows what is in the PDF, however it gets to see it. */
+const parserFor = (seen, answer, status = "extracted") => ({
+  parsePDFReferences: async (reader, options) => {
+    seen.push({ reader, ...options });
+    options.onDiagnostics({ status });
+    return answer();
+  },
+});
+
+test("a closed PDF is read for someone who asks, never for someone who looks", async () => {
+  const env = fixture(),
+    item = host();
+  const parsed = [],
+    opened = [];
+  let requests = 0;
+  const model = env.references({
+    "../pdf/closedPDF": {
+      readClosedPDF: async (paper, read, stopped) => {
+        opened.push(paper);
+        assert.equal(stopped(), false);
+        return read({ itemID: 9 });
+      },
+    },
+    "../pdf/parser": parserFor(parsed, () => [printed("In the PDF")]),
+    "../sources": {
+      getReferencesByAPI: async () => {
+        requests++;
+        return { refs: [], status: "ok" };
+      },
+    },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  await settled();
+  assert.deepEqual([requests, opened.length], [1, 0]);
+  assert.equal(panel.list.absence, "unlisted");
+  assert.equal(panel.list.needsOpening, undefined);
+  await model.loadReferences(panel.list, {
+    useCache: true,
+    fromCurrentPage: false,
+    closedPDF: true,
+  });
+  assert.deepEqual(opened, [item]);
+  assert.equal(parsed[0].reader.itemID, 9);
+  assert.deepEqual(panel.titles(), ["In the PDF"]);
+  assert.equal(panel.list.needsOpening, false);
+  await env.storage.refStorage.flush();
+  assert.deepEqual(Object.keys(env.saved()).sort(), ["FUSED", "PDF"]);
+  // Another plugin asks for papers that nobody looks at.
+  const other = host(5);
+  other.key = "OTHERKEY";
+  const read = await model.readReferences(other, () => false);
+  assert.deepEqual(opened, [item, other]);
+  assert.equal(read.refs[0].page, 7);
+  assert.equal(read.complete, true);
+});
+
+test("a closed PDF has its own time, however long it waited", async (t) => {
+  const env = fixture(),
+    item = host();
+  const now = Date.now();
+  const clock = t.mock.method(Date, "now", () => now);
+  const parsed = [];
+  let lookedUp;
+  const model = env.references({
+    "../pdf/closedPDF": {
+      readClosedPDF: async (_item, read) => {
+        clock.mock.mockImplementation(() => now + 300_000);
+        return read({});
+      },
+    },
+    "../pdf/parser": parserFor(parsed, () => [printed("In the PDF")]),
+    "../core/fuse": {
+      fuseReferences: async (pdf, _api, _source, lookUp) => {
+        await lookUp("10.1000/x");
+        return { refs: pdf, tailStart: pdf.length, stats: {} };
+      },
+    },
+    "../sources": {
+      sources: {
+        crossref: {
+          getInfoByDOI: async (_doi, options) => (lookedUp = options),
+        },
+      },
+    },
+  });
+  await model.loadReferences(model.listOf(item), {
+    useCache: false,
+    fromCurrentPage: false,
+    closedPDF: true,
+  });
+  assert.equal(parsed[0].deadline, now + 330_000);
+  assert.equal(lookedUp.deadline, now + 330_000);
+  assert.equal(lookedUp.cachePolicy, "refresh");
+});
+
+test("a closed PDF that has to be opened first takes nothing from the online list", async () => {
+  for (const [readClosedPDF, answer] of [
+    [async () => undefined, "online"],
+    [async () => Promise.reject(new Error("password")), "online"],
+    [async () => undefined, "none"],
+  ]) {
+    const env = fixture(),
+      item = host();
+    const model = env.references({
+      "../pdf/closedPDF": { readClosedPDF },
+      "../sources": {
+        getReferencesByAPI: async () => ({
+          refs: answer === "none" ? [] : [reference("Online")],
+          source: "crossref",
+          status: "ok",
+        }),
+      },
+    });
+    const list = model.listOf(item);
+    await model.loadReferences(list, {
+      useCache: false,
+      fromCurrentPage: false,
+      closedPDF: true,
+    });
+    assert.equal(list.needsOpening, true);
+    if (answer === "none") {
+      assert.equal(list.absence, "unlisted");
+      continue;
+    }
+    assert.deepEqual(
+      list.refs.map((ref) => ref.title),
+      ["Online"],
+    );
+    assert.equal(list.partial, false);
+    assert.deepEqual(list.notes, []);
+    await env.storage.refStorage.flush();
+    assert.equal(env.saved().FUSED.refs.length, 1);
+  }
+});
+
+/** A paper whose saved list came from the web, and whose PDF is open now. */
+async function openedLater(answer, { status, change, prefs = {} } = {}) {
+  const env = fixture(),
+    item = host();
+  for (const [key, value] of Object.entries(prefs)) env.prefs.set(key, value);
+  const online = { ...reference("Online"), source: "crossref" };
+  await env.storage.refStorage.set(item, "API", [online]);
+  await env.storage.refStorage.set(item, "FUSED", [
+    { ...online, ...change, onlineOnly: true },
+  ]);
+  attachSyntheticReader(env, item);
+  const parsed = [];
+  const model = env.references({
+    "../pdf/parser": parserFor(parsed, answer, status),
+    "../sources": { getReferencesByAPI: () => assert.fail("asked online") },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.deepEqual(panel.titles(), ["Online"], "there without any waiting");
+  assert.equal(parsed.length, 0);
+  await env.fire();
+  await settled();
+  await env.storage.refStorage.flush();
+  return { env, item, model, panel, parsed };
+}
+
+test("a PDF that is opened later completes a list from the web, once", async () => {
+  const entries = () => [printed("Online"), printed("Only in the PDF", 8)];
+  const { env, item, panel, parsed } = await openedLater(entries);
+  assert.equal(parsed.length, 1);
+  assert.deepEqual(panel.titles(), ["Online", "Only in the PDF"]);
+  assert.equal(panel.refs[0].page, 7);
+  assert.equal(env.saved().FUSED.refs.length, 2);
+  assert.equal(env.saved().PDF.refs.length, 2);
+  await panel.visit(item);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 1);
+});
+
+test("a PDF that adds nothing for certain leaves the list from the web alone", async () => {
+  for (const [answer, options, tried] of [
+    [() => [], {}, 1],
+    [() => [printed("Half a list")], { status: "partial" }, 1],
+    [() => Promise.reject(new Error("unreadable")), {}, 1],
+    // What the user corrected is not read again behind their back.
+    [() => [printed("Other")], { change: { editBase: ["text:x"] } }, 0],
+    [() => [printed("Other")], { prefs: { autoRefresh: false } }, 0],
+  ]) {
+    const { env, item, model, panel, parsed } = await openedLater(
+      answer,
+      options,
+    );
+    assert.equal(parsed.length, tried);
+    assert.deepEqual(panel.titles(), ["Online"]);
+    assert.equal(panel.busy, false);
+    assert.deepEqual(panel.list.notes, []);
+    assert.equal(model.isEditable(panel.list), true);
+    assert.equal(env.saved().FUSED.refs[0].title, "Online");
+    // Nor is it tried again each time someone looks.
+    await panel.visit(item);
+    await env.fire();
+    await settled();
+    assert.equal(parsed.length, tried);
+  }
+});
+
+test("a PDF opened while the web answered, or left too early, is still read", async () => {
+  const env = fixture(),
+    item = host(),
+    online = deferred();
+  const parsed = [];
+  let reading = deferred();
+  const model = env.references({
+    "../pdf/parser": parserFor(parsed, () => reading.promise),
+    "../sources": { getReferencesByAPI: () => online.promise },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  attachSyntheticReader(env, item);
+  online.resolve({
+    refs: [reference("Online")],
+    source: "crossref",
+    status: "ok",
+  });
+  await settled();
+  assert.deepEqual(panel.titles(), ["Online"]);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 1);
+  // The user goes on to another paper before it is done.
+  panel.leave();
+  assert.equal(parsed[0].shouldCancel(), true);
+  reading.resolve([printed("Too late")]);
+  await settled();
+  reading = deferred();
+  await panel.visit(item);
+  assert.deepEqual(panel.titles(), ["Online"]);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 2);
+  reading.resolve([printed("In the PDF")]);
+  await settled();
+  assert.deepEqual(panel.titles(), ["In the PDF"]);
 });
 
 /** A place that shows a list, reduced to what the model needs from it. */

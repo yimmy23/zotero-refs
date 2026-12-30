@@ -12,6 +12,7 @@
 import { libraryIndex } from "../core/libmatch";
 import { refStorage } from "../core/storage";
 import { semanticscholar } from "../sources/semanticscholar";
+import { readClosedPDF } from "../pdf/closedPDF";
 import { parsePDFReferences, parsePDFReferencesDetailed } from "../pdf/parser";
 import { parseSequencePDFReferences } from "../pdf/sequenceReader";
 import { openalex } from "../sources/openalex";
@@ -130,6 +131,7 @@ async function registerWhenReady(generation: number) {
             semanticscholar,
             parsePDFReferences,
             parsePDFReferencesDetailed,
+            readClosedPDF,
             parseSequencePDFReferences,
             openalex,
             crossref,

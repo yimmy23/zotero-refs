@@ -102,6 +102,7 @@ do-add-linked =
     }
 do-collection = 加入到分类
 do-open-pdf = 打开 PDF
+do-read-pdf = 读取 PDF
 do-reveal = 在文库中显示
 do-unlink =
     { $count ->
@@ -275,15 +276,15 @@ blank-only-held = 这 { $count } 条都还没有收进文库。
 blank-only-absent = 这 { $count } 条都已在文库。
 blank-only-reviews = 引用本文的文献里没有查到综述。
 blank-references = 还没有读取参考文献
-blank-references-hint = 先读打开着的 PDF，再查网上的来源。
+blank-references-hint = 先读 PDF，再查网上的来源。
 blank-offline = 连不上网上的来源
 blank-offline-hint = 请检查网络，再试一次。
-blank-offline-pdf = 不联网也可以：打开 PDF，会从原文里读出来。
 blank-nowhere = 没找到参考文献
 blank-nowhere-hint = PDF 和网上都没有。如果每章后面各有一份，先翻到那一份的最后一页。
 blank-not-online = 网上没有这篇的参考文献
 blank-open-pdf = 打开 PDF，可以从原文里读出来。
-blank-add-pdf = 给它加上 PDF 并打开，可以从原文里读出来。
+blank-read-pdf = 可以从 PDF 里读出来，不用打开。
+blank-add-pdf = 给它加上 PDF，就可以从原文里读出来。
 blank-no-id-references = 还查不到它的参考文献
 blank-no-id-or-pdf = 填上 DOI、PMID 或 arXiv 编号，或者加上 PDF。
 blank-no-id = 填上 DOI、PMID 或 arXiv 编号就能查。

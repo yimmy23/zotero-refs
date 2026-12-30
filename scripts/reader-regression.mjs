@@ -662,6 +662,7 @@ function devFixture(environment = "development") {
       [
         "../core/libmatch",
         "../core/storage",
+        "../pdf/closedPDF",
         "../pdf/parser",
         "../pdf/sequenceReader",
         "../sources/openalex",
@@ -1003,6 +1004,7 @@ function addonLifecycleFixture() {
       unregisterItemMenus: noop,
     },
     "./modules/devEval": { registerDevEval: noop, unregisterDevEval: noop },
+    "./pdf/closedPDF": { closePage: record("hidden page closed") },
     "./pdf/readerHook": {
       attachAllReaders: async () => {},
       detachAllReaders: noop,
@@ -1052,7 +1054,7 @@ await check(
     assert.equal(f.addon.data.alive, false);
     assert.equal(f.reader.panes.size, 1);
     order("others are refused", "screen cleared", "shutdown pane cleanup");
-    order("shutdown pane cleanup", "flush");
+    order("others are refused", "hidden page closed", "flush");
     assert.equal(
       f.registry.size,
       1,

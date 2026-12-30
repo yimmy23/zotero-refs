@@ -16,6 +16,7 @@ import {
   unregisterItemMenus,
 } from "./modules/menus";
 import { registerDevEval, unregisterDevEval } from "./modules/devEval";
+import { closePage } from "./pdf/closedPDF";
 import {
   attachAllReaders,
   detachAllReaders,
@@ -91,6 +92,7 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow) {
 }
 
 function onMainWindowUnload(win: Window) {
+  closePage(win);
   closeWindow(win);
 }
 
@@ -105,6 +107,7 @@ async function onShutdown() {
   unregisterItemPaneSections();
   unregisterItemMenus();
   detachAllReaders();
+  closePage();
   libraryIndex.unregister();
   cancelAllTimers();
   try {

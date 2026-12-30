@@ -19,6 +19,7 @@ import {
 } from "../core/subject";
 import type { Subject } from "../core/subject";
 import { getReferencesByAPI, lookUpWorks, sources } from "../sources";
+import { readClosedPDF } from "../pdf/closedPDF";
 import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
 import { noteCitedPaper } from "./citations";
@@ -41,10 +42,11 @@ import type { ListView, PaperList } from "./list";
  * ONE list, two readings fused behind it (core/fuse.ts): the PDF parse is
  * the skeleton — order, numbering, raw text, in-page anchors — and the
  * API result (Crossref → S2 → OpenAlex → CNKI) fills in the metadata each
- * entry lacks, above all the DOI. Whichever side is unavailable (no open
- * reader / no identifiers / offline), the other one alone still answers.
- * Once the list is there, one lookup tells how often its papers are cited
- * and whether any was retracted.
+ * entry lacks, above all the DOI. Whichever side is unavailable (no PDF /
+ * no identifiers / offline), the other one alone still answers. A PDF that
+ * isn't open is read only when someone asks for it. Once the list is there,
+ * one lookup tells how often its papers are cited and whether any was
+ * retracted.
  *
  * A paper outside the library has no PDF and nothing saved: its list comes
  * from the online sources and lives as long as the session.
@@ -53,8 +55,8 @@ import type { ListView, PaperList } from "./list";
 /**
  * Why a list is empty. "offline": the online sources could not be reached.
  * "nowhere": neither they nor the PDF have it. "unlisted": they don't have
- * it, and no PDF was open. "unknown": the paper has nothing to ask them by,
- * and no PDF was open.
+ * it, and no PDF was read. "unknown": the paper has nothing to ask them by,
+ * and no PDF was read.
  */
 export type Absence = "offline" | "nowhere" | "unlisted" | "unknown";
 
@@ -76,8 +78,10 @@ export interface ReferenceList extends PaperList {
   absence?: Absence;
   /** The last attempt brought nothing new; an older list is still shown. */
   failed?: boolean;
-  /** the last attempt had no open PDF to read */
+  /** The last attempt could not read a PDF; not set before the first one. */
   withoutPDF?: boolean;
+  /** Someone asked for the closed PDF, but it has to be opened first. */
+  needsOpening?: boolean;
   needsPDFRefresh: boolean;
   pdfRepairAttempted: boolean;
   /** Never save a provisional/partial list as a complete fused snapshot. */
@@ -97,6 +101,10 @@ export interface LoadOptions {
   useCache: boolean;
   /** Read the PDF backwards from the page that is open (theses). */
   fromCurrentPage: boolean;
+  /** Read the PDF even if it isn't open: for someone who asked for it. */
+  closedPDF?: boolean;
+  /** Add the PDF to a list that came from the online sources alone. */
+  completing?: boolean;
   /** Whoever asked no longer waits. */
   stopped?: () => boolean;
 }
@@ -218,21 +226,23 @@ export function findReaderForItem(item?: Zotero.Item): any {
   return null;
 }
 
+/** Is the PDF open by now, and nobody has read it for this list? */
+function missesPDF(list: ReferenceList): boolean {
+  return (
+    !list.loading &&
+    list.withoutPDF !== false &&
+    list.refs.every((ref) => ref.page === undefined && !ref.editBase) &&
+    !!findReaderForItem(list.subject.item)
+  );
+}
+
 /**
  * An attempt that found nothing asked for the PDF. Once it is open, load
  * again without waiting for a click.
  */
 function retryWithPDF(list: ReferenceList): boolean {
-  if (
-    list.loading ||
-    list.refs.length ||
-    !list.loadedOnce ||
-    !list.withoutPDF ||
-    !findReaderForItem(list.subject.item)
-  )
-    return false;
+  if (list.refs.length || !list.loadedOnce || !missesPDF(list)) return false;
   list.loadedOnce = false;
-  list.withoutPDF = false;
   return true;
 }
 
@@ -439,7 +449,7 @@ async function fetchReferences(
   if (!current()) return [];
   // fused fast path (plain click); Ctrl = re-parse from the current page,
   // which must not be answered from cache
-  if (options.useCache && !options.fromCurrentPage) {
+  if (options.useCache && !options.fromCurrentPage && !options.completing) {
     const fused = await saved(list, "FUSED");
     if (!current() || !unedited()) return [];
     if (fused?.refs.length) {
@@ -447,15 +457,49 @@ async function fetchReferences(
       return fused.refs;
     }
   }
-  const reader = findReaderForItem(list.subject.item);
-  list.withoutPDF = !reader;
+  const { item } = list.subject;
+  const reader = findReaderForItem(item);
+  let hadPDF = !!reader;
+  let deadline = request.deadline!;
   if (reader) report("pdf", getString("panel-parsing"));
-  report("online", getString("panel-requesting"));
+  if (!options.completing) report("online", getString("panel-requesting"));
 
   let pdfIncomplete = false;
   let onlineDown = false;
   let reviewFailed = false;
   let inferred = false;
+  const parse = (pdf: object) => {
+    const provider = !options.useCache && getPref("reviewProvider");
+    return parsePDFReferences(pdf, {
+      review: provider && provider !== "off" ? requestReview : undefined,
+      fromCurrentPage: options.fromCurrentPage,
+      deadline,
+      shouldCancel: () => !current() || !unedited(),
+      onDiagnostics: (diagnostics) => {
+        const segmentation = diagnostics.segmentation;
+        reviewFailed = !!segmentation?.reviewFailed;
+        inferred =
+          segmentation?.strategy === "recovered-numbering" ||
+          segmentation?.strategy === "refined-layout" ||
+          !!diagnostics.warnings?.includes("tagged-reference-text");
+        pdfIncomplete = [
+          "partial",
+          "ambiguous",
+          "limited",
+          "cancelled",
+          "error",
+        ].includes(diagnostics.status);
+      },
+      onProgress: (message) => report("pdf", message),
+    });
+  };
+  /** It may have had to wait for others, and that is not its own time. */
+  const parseClosed = (pdf: object) => {
+    hadPDF = true;
+    deadline = Date.now() + 30_000;
+    report("pdf", getString("panel-parsing"));
+    return parse(pdf);
+  };
   const pdfPromise = (async (): Promise<RefItem[]> => {
     if (options.useCache && !options.fromCurrentPage) {
       const cached = (await saved(list, "PDF"))?.refs;
@@ -465,32 +509,14 @@ async function fetchReferences(
         return cached;
       }
     }
-    if (!reader || !current()) return [];
-    if (list.needsPDFRefresh) list.pdfRepairAttempted = true;
+    if (!current()) return [];
+    if (list.needsPDFRefresh && reader) list.pdfRepairAttempted = true;
     try {
-      const provider = !options.useCache && getPref("reviewProvider");
-      const refs = await parsePDFReferences(reader, {
-        review: provider && provider !== "off" ? requestReview : undefined,
-        fromCurrentPage: options.fromCurrentPage,
-        deadline: request.deadline,
-        shouldCancel: () => !current() || !unedited(),
-        onDiagnostics: (diagnostics) => {
-          const segmentation = diagnostics.segmentation;
-          reviewFailed = !!segmentation?.reviewFailed;
-          inferred =
-            segmentation?.strategy === "recovered-numbering" ||
-            segmentation?.strategy === "refined-layout" ||
-            !!diagnostics.warnings?.includes("tagged-reference-text");
-          pdfIncomplete = [
-            "partial",
-            "ambiguous",
-            "limited",
-            "cancelled",
-            "error",
-          ].includes(diagnostics.status);
-        },
-        onProgress: (message) => report("pdf", message),
-      });
+      const refs = reader
+        ? await parse(reader)
+        : item && options.closedPDF
+          ? ((await readClosedPDF(item, parseClosed, () => !current())) ?? [])
+          : [];
       if (!current()) return [];
       if (
         refs.length &&
@@ -502,7 +528,8 @@ async function fetchReferences(
       }
       return refs;
     } catch (e) {
-      pdfIncomplete = true;
+      // One that could not be opened is as good as none.
+      pdfIncomplete = hadPDF;
       if (!current()) return [];
       ztoolkit.log("[references] PDF parse failed", e);
       return [];
@@ -516,6 +543,8 @@ async function fetchReferences(
     source: string | null;
     status?: string;
   } | null> => {
+    // Without anything from the PDF the list stays as it is.
+    if (options.completing && !(await pdfPromise).length) return null;
     if (options.useCache) {
       const cached = (await saved(list, "API"))?.refs;
       if (!current()) return null;
@@ -585,11 +614,15 @@ async function fetchReferences(
 
   const [pdfRefs, api] = await Promise.all([pdfPromise, apiPromise]);
   if (!current()) return [];
+  list.withoutPDF = !hadPDF;
+  if (options.closedPDF) list.needsOpening = !hadPDF;
+  const partial = pdfIncomplete || api?.status === "partial";
+  if (options.completing && (partial || !pdfRefs.length)) return [];
   if (!pdfRefs.length && !api?.refs.length) {
     list.failed = true;
     list.absence = onlineDown
       ? "offline"
-      : reader
+      : hadPDF
         ? "nowhere"
         : Object.values(subjectIdentifiers(list.subject)).some(Boolean)
           ? "unlisted"
@@ -602,13 +635,12 @@ async function fetchReferences(
     api?.refs ?? [],
     api?.source ?? null,
     (doi) =>
-      current() && Date.now() < request.deadline!
-        ? sources.crossref.getInfoByDOI!(doi, request)
+      current() && Date.now() < deadline
+        ? sources.crossref.getInfoByDOI!(doi, { ...request, deadline })
         : Promise.resolve(null),
   );
   if (!current()) return [];
   const { stats } = fused;
-  const partial = pdfIncomplete || api?.status === "partial";
   ztoolkit.log(
     `[references] fused pdf=${pdfRefs.length} api=${api?.refs.length ?? 0} -> ${fused.refs.length} (id=${stats.id} title=${stats.title} volPage=${stats.volPage} pos=${stats.positional} [${stats.posMode}] unmatched=${stats.unmatched} appended=${stats.appended})`,
   );
@@ -713,6 +745,8 @@ async function load(list: ReferenceList, options: LoadOptions) {
     list.loading = false;
     list.cancel = undefined;
     list.progress = undefined;
+    // Nobody waited for it. The next one who comes may.
+    if (cancelled && options.completing) list.withoutPDF = undefined;
     if (cancelled && list.provisional) {
       Object.assign(list, previous);
       list.provisional = false;
@@ -732,7 +766,10 @@ async function load(list: ReferenceList, options: LoadOptions) {
     // while the online sources answered.
     const retry = (cancelled && !list.loadedOnce) || retryWithPDF(list);
     const view = shownView(list);
-    if (retry && view && getPref("autoRefresh")) loadSoon(list, view);
+    if (view && getPref("autoRefresh")) {
+      if (retry) loadSoon(list, view);
+      else if (list.refs.length && missesPDF(list)) completeSoon(list, view);
+    }
   }
 }
 
@@ -744,6 +781,19 @@ function loadSoon(list: ReferenceList, view: ListView) {
     if (list.needsPDFRefresh ? list.pdfRepairAttempted : list.loadedOnce)
       return;
     void loadReferences(list, { useCache: true, fromCurrentPage: false });
+  });
+}
+
+/** The PDF was opened after its list had come from elsewhere: once. */
+function completeSoon(list: ReferenceList, view: ListView) {
+  soon(list, view, "references.complete", () => {
+    if (!missesPDF(list)) return;
+    list.withoutPDF = false;
+    void loadReferences(list, {
+      useCache: true,
+      fromCurrentPage: false,
+      completing: true,
+    });
   });
 }
 
@@ -816,7 +866,8 @@ export async function showReferences(list: ReferenceList, view: ListView) {
     await recall(list, () => isShown(list, view));
   if (!isShown(list, view) || !mayAsk(list.subject)) return;
   if (known() && !repairable()) {
-    if (!list.described)
+    if (list.refs.length && missesPDF(list)) completeSoon(list, view);
+    else if (!list.described)
       soon(list, view, "references.describe", () => describeAll(list));
     return;
   }
@@ -888,6 +939,7 @@ export async function readReferences(
     await loadReferences(list, {
       useCache: true,
       fromCurrentPage: false,
+      closedPDF: true,
       stopped,
     });
     if (list.refs.length || list.failed || list.loadedOnce) break;

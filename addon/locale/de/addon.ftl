@@ -102,6 +102,7 @@ do-add-linked =
     }
 do-collection = Add to collection
 do-open-pdf = Open PDF
+do-read-pdf = Read PDF
 do-reveal = Show in library
 do-unlink =
     { $count ->
@@ -276,15 +277,15 @@ blank-only-held = None of these { $count } is in your library yet.
 blank-only-absent = All of these { $count } are in your library.
 blank-only-reviews = No review was found among the papers that cite this one.
 blank-references = References not read yet
-blank-references-hint = The PDF is read first if it is open, then the online sources.
+blank-references-hint = The PDF is read first, then the online sources are asked.
 blank-offline = Online sources cannot be reached
 blank-offline-hint = Check your connection and try again.
-blank-offline-pdf = It works offline, too: open the PDF, and they are read from the paper.
 blank-nowhere = No references found
 blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
 blank-not-online = No online source has its references
 blank-open-pdf = Open the PDF, and they are read from the paper.
-blank-add-pdf = Add the PDF and open it, and they are read from the paper.
+blank-read-pdf = They can be read from the PDF. No need to open it.
+blank-add-pdf = Attach the PDF, and they can be read from the paper.
 blank-no-id-references = Its references cannot be looked up yet
 blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
 blank-no-id = Add a DOI, PMID or arXiv ID to look it up.

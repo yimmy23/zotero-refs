@@ -136,10 +136,11 @@ one work twice, so count papers and not entries.
 const lists = await refs.readReferences(itemIDs, { onProgress, signal });
 ```
 
-The same answers. Papers without a list are read first, a few at a time: from
-the PDF if it is open in a tab, and from the online sources. What was read is
-saved and shows in Refs as well. This sends requests, so only do it when the
-user asked for it. The optional AI check of Refs is never used here.
+The same answers. Papers without a list are read first: from their PDFs, one
+after the other, and from the online sources. A PDF doesn't have to be open, but
+the file has to be on this computer. What was read is saved and shows in Refs as
+well. This takes time and sends requests, so only do it when the user asked for
+it, and let them stop it. The optional AI check of Refs is never used here.
 
 `onProgress(done, total)` is called after each paper that had to be read.
 `signal` is an

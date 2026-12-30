@@ -144,6 +144,7 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     if (!this.settled) return { title: "" };
     const { item } = data.subject;
     const pdf = !!item && hasPDF(item);
+    const closed = pdf && this.fromPDF(data, place);
     switch (data.absence) {
       case undefined:
         return {
@@ -158,8 +159,10 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
       case "offline":
         return {
           title: getString("blank-offline"),
-          hint: getString(pdf ? "blank-offline-pdf" : "blank-offline-hint"),
-          step: this.retry(),
+          ...(closed || {
+            hint: getString("blank-offline-hint"),
+            step: this.retry(),
+          }),
         };
       case "nowhere":
         return {
@@ -172,21 +175,30 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     const title = getString(
       asked ? "blank-not-online" : "blank-no-id-references",
     );
-    if (pdf)
-      return {
-        title,
-        hint: getString("blank-open-pdf"),
-        step: {
-          label: getString("do-open-pdf"),
-          icon: "book",
-          main: true,
-          run: () => run(place, openOwnPDF(place)),
-        },
-      };
+    if (closed) return { title, ...closed };
     return {
       title,
       hint: getString(asked ? "blank-add-pdf" : "blank-no-id-or-pdf"),
       step: asked ? this.retry() : this.fillIn(),
+    };
+  }
+
+  /** What the online sources don't have, the PDF has. */
+  private fromPDF({ needsOpening }: ReferenceList, place: Place) {
+    const step: Blank["step"] = needsOpening
+      ? {
+          label: getString("do-open-pdf"),
+          icon: "book",
+          run: () => run(place, openOwnPDF(place)),
+        }
+      : {
+          label: getString("do-read-pdf"),
+          icon: "page",
+          run: () => this.load(true),
+        };
+    return {
+      hint: getString(needsOpening ? "blank-open-pdf" : "blank-read-pdf"),
+      step: { ...step, main: true },
     };
   }
 
@@ -215,9 +227,14 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     this.load(false);
   }
 
+  /** The user asked for it: the PDF is read even if it isn't open. */
   private load(useCache: boolean, fromCurrentPage = false) {
     if (this.data)
-      void loadReferences(this.data, { useCache, fromCurrentPage });
+      void loadReferences(this.data, {
+        useCache,
+        fromCurrentPage,
+        closedPDF: true,
+      });
   }
 
   /** Theses have a list after every chapter: read the one that is open. */
