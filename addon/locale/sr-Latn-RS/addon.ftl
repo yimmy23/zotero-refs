@@ -360,3 +360,5 @@ trail-read = Pročitano spiskova: { $count }
 section-trail =
     .tooltiptext = Trag citata
 blank-years = Nijedan od ovih ({ $count }) nije iz izabranih godina.
+snow-wish = Srećna Nova godina
+snow-off = Skloni zimsko iznenađenje

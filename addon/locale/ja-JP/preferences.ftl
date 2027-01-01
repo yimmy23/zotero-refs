@@ -111,3 +111,5 @@ pref-review-stop-answer = オフにしても保存済みのキーは残ります
 pref-test-model = 接続をテスト
 pref-test-key = キーを確認
 pref-test-cost = テストでは架空の例を 1 件使用し、少額の料金が発生することがあります。ライブラリの内容は送信されません。
+pref-snow =
+    .label = 冬のちょっとしたお楽しみ（Zest と共通）

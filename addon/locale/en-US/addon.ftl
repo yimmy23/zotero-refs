@@ -370,3 +370,5 @@ trail-read = { $count ->
 section-trail =
     .tooltiptext = Citation trail
 blank-years = None of these { $count } is from the years you chose.
+snow-wish = Happy New Year
+snow-off = Put the Winter Surprise Away

@@ -111,3 +111,5 @@ pref-review-stop-answer = Choisir Désactivé conserve vos clés. Pour en suppri
 pref-test-model = Tester la connexion
 pref-test-key = Vérifier la clé
 pref-test-cost = Les tests utilisent un exemple fictif et peuvent entraîner un léger coût. Aucun contenu de la bibliothèque n'est envoyé.
+pref-snow =
+    .label = Une petite surprise d’hiver (partagée avec Zest)
