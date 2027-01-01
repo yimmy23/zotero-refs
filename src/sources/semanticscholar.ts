@@ -4,24 +4,20 @@ import type {
   MetaSource,
   PagedRefs,
   RefItem,
-  RefTag,
   SourceRequestOptions,
   ReferenceResult,
   RequestFailure,
 } from "../core/types";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
 
 /**
  * Semantic Scholar — official Graph API.
  * https://api.semanticscholar.org/api-docs/graph
  *
- * Note: the *private* www.semanticscholar.org/api/1 endpoints used by the
- * original zotero-reference plugin are dead; this module talks only to the
- * public Graph API (+ the public recommendations API for "related works").
+ * Only the public Graph API and the public recommendations API ("related
+ * works") are used; the website's private api/1 endpoints no longer answer.
  */
 
 const GRAPH_API = "https://api.semanticscholar.org/graph/v1";
@@ -72,16 +68,6 @@ function mapPaper(data: any): RefItem {
     arXiv: data.externalIds?.ArXiv,
     PMID: data.externalIds?.PubMed,
   };
-  const tags: (RefTag | string)[] = [];
-  if (data.citationCount && data.citationCount > 0) {
-    tags.push({
-      text: data.citationCount,
-      color: CITED_CHIP_COLOR,
-      tip: getString("tag-cited-tip", {
-        args: { source: "Semantic Scholar" },
-      }),
-    });
-  }
   return {
     identifiers,
     title: cleanText(data.title),
@@ -90,8 +76,8 @@ function mapPaper(data: any): RefItem {
     publishDate: data.publicationDate,
     authors: (data.authors || []).map((a: any) => a.name),
     primaryVenue: cleanText(data.venue),
-    citationCount: data.citationCount,
-    referenceCount: data.referenceCount,
+    citationCount: data.citationCount ?? undefined,
+    referenceCount: data.referenceCount ?? undefined,
     oaUrl: data.openAccessPdf?.url,
     url:
       identifiersToURL(identifiers) ||
@@ -100,7 +86,6 @@ function mapPaper(data: any): RefItem {
         : undefined),
     source: "semanticscholar",
     type: mapType(data, identifiers),
-    tags,
   };
 }
 

@@ -37,6 +37,66 @@ const cases = [
     "Alpha A. Study [J]. [cohort A] Journal. 2024: 1-2.",
   ],
   [
+    "the gaps between Chinese characters go, also in volume, issue and pages",
+    "张 三 ， 李 四 ． 中 文 测 试 题 名 ［ J ］ ． 模 型 期 刊 ， 2015 ， 44 ( 2 ) : 419- 427．",
+    "张三，李四．中文测试题名[J]．模型期刊，2015，44(2):419-427．",
+  ],
+  [
+    "rare Chinese characters and marks of online sources",
+    "中 文 𠀀 𠮷 文 [ J / OL ]，题 名 ［ EB / OL ］",
+    "中文𠀀𠮷文[J/OL]，题名[EB/OL]",
+  ],
+  [
+    "English words, hyphens in prose, units and statistics stay",
+    "Author. self- protection in New York. 10 mg / kg; 95% CI 0.8 - 1.2; P < 0.05; n = 44 ( 2% )",
+    "Author. self- protection in New York. 10 mg / kg; 95% CI 0.8 - 1.2; P < 0.05; n = 44 ( 2% )",
+  ],
+  [
+    "numbers that are not the end of a citation stay",
+    "Observations 2015, 44 ( 2 ) : 419- 427 mg; [ 12 ] [ m ] [ XYZ ]",
+    "Observations 2015, 44 ( 2 ) : 419- 427 mg; [ 12 ] [ m ] [ XYZ ]",
+  ],
+  [
+    "an old DOI with brackets stays behind an English citation",
+    "Journal. 2020 ; 32 ( 5 - 6 ) : 314- 316. DOI:10.1234/(SICI)1234-1234(20000101)12:1<3::AID-ABC>3.0.CO;2-Z",
+    "Journal. 2020;32(5-6):314-316. DOI:10.1234/(SICI)1234-1234(20000101)12:1<3::AID-ABC>3.0.CO;2-Z",
+  ],
+  [
+    "a web address stays, whatever is in it",
+    "中 文 https://example.test/中文（路径）?a=1，2&b=alpha-beta#section 中 文",
+    "中文 https://example.test/中文（路径）?a=1，2&b=alpha-beta#section 中文",
+  ],
+  [
+    "several identifiers in one line stay",
+    "中 文 10.5555/Ａ（中）-1;2 www.example.test/x[J]?q=alpha-beta 中 文",
+    "中文 10.5555/Ａ（中）-1;2 www.example.test/x[J]?q=alpha-beta 中文",
+  ],
+  [
+    "wide full stops between English words",
+    "MANNA A． Compact jammers ［ C ］ / / IEEE Conference",
+    "MANNA A. Compact jammers [C]// IEEE Conference",
+  ],
+  [
+    "brackets that say something else stay",
+    "中 文 ［ 中 文 ABC ］ [ m ] [ XYZ ]",
+    "中文 ［ 中 文 ABC ］ [ m ] [ XYZ ]",
+  ],
+  [
+    "a statistic that looks like the end of a citation stays",
+    "P = 0.05; HR 0.5 (95% CI 0.3–0.8); 5 mg / kg; n = 2024, 12: 20",
+    "P = 0.05; HR 0.5 (95% CI 0.3–0.8); 5 mg / kg; n = 2024, 12: 20",
+  ],
+  [
+    "a comparison that looks like one stays",
+    "P ≈ 2024, 12 ( 2 ) : 20- 40",
+    "P ≈ 2024, 12 ( 2 ) : 20- 40",
+  ],
+  [
+    "pages with letters and a wide pair of brackets",
+    "Journal. 2017， 12 （ 4 ） ： S411- S412。",
+    "Journal. 2017，12（4）：S411-S412。",
+  ],
+  [
     "Chinese citation display remains compatible",
     "李 四．中 文 使用方 法［ J ］．示 例 期 刊，2015，44 ( 2 ) : 419- 427．",
     "李四．中文使用方法[J]．示例期刊，2015，44(2):419-427．",

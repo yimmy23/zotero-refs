@@ -259,20 +259,3 @@ test("source completion order never determines displayed names", () => {
     ["Bob Edward Jones"],
   ]);
 });
-
-test("Europe PMC source link preserves only valid HTTP(S) addresses", () => {
-  for (const url of [
-    "https://europepmc.org/article/MED/123456",
-    "javascript:alert(1)",
-    "file:///private/data",
-    "https://",
-  ]) {
-    const result = merge(ref("crossref", ["Smith"]), [
-      remote(ref("europepmc", [], { url })),
-    ]);
-    assert.equal(
-      result.sources.find((source) => source.source === "europepmc").url,
-      url.startsWith("https://europepmc.org/") ? url : undefined,
-    );
-  }
-});

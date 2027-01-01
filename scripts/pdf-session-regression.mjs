@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Production parser/session tests against reader-owned in-memory doubles only. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -83,6 +84,11 @@ function environment(engine = boundaries) {
     "src/pdf/parser.ts",
     {
       "../core/text": text,
+      ...parserParts(
+        (file, imports) => compile(file, imports, { Map: ObservedMap }),
+        text,
+        session,
+      ),
       "./groupedReferences": grouped,
       "./taggedText": compile("src/pdf/taggedText.ts"),
       "./boundaryEngine": engine,
@@ -192,8 +198,15 @@ for (const phase of [
         gate = deferred();
       if (phase === "loading") f.app.pdfLoadingTask.promise = gate.promise;
       if (phase === "pages") f.app.pdfViewer.pagesPromise = gate.promise;
+      // A margin that counts every row makes the parser look at other pages.
+      const numbered = Array.from({ length: 12 }, (_, i) => [
+        item(`${i + 1}`, 700 - i * 20, 40, 10),
+        item("A row of the manuscript", 700 - i * 20),
+      ]).flat();
+      if (phase === "probe-text")
+        f.pages[2].getTextContent = async () => ({ items: numbered });
       if (phase.includes("text"))
-        for (const page of f.pages)
+        for (const page of f.pages.slice(0, phase === "probe-text" ? 2 : 1))
           page.getTextContent = () => {
             f.calls.text++;
             return gate.promise;

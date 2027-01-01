@@ -19,12 +19,39 @@ import { itemStateKey } from "./storage";
  * related-item links.
  */
 
-/** `created` is false when an existing library item satisfied the import. */
-type ImportOutcome = { item: Zotero.Item; created: boolean };
+/** Where papers go, and the paper they are linked to. */
+export interface ImportTarget {
+  libraryID: number;
+  /** Missing while following a paper that is not in the library itself. */
+  host?: Zotero.Item;
+}
+
+export interface ImportOptions {
+  /**
+   * Undefined: a new item goes where the host is, and an item that is
+   * already in the library keeps its filing.
+   */
+  collections?: number[];
+  onStatus?: (message: string) => void;
+  shouldContinue?: () => boolean;
+  /** The user was already told that it is retracted and wants it anyway. */
+  retractionAccepted?: boolean;
+}
+
+/** What an import did, in enough detail to take it back. */
+export interface ImportOutcome {
+  item: Zotero.Item;
+  /** False when an existing library item satisfied the import. */
+  created: boolean;
+  /** The collections it was put in. */
+  filed: number[];
+}
+
+type Imported = Pick<ImportOutcome, "item" | "created">;
 type PendingImport = {
   identifiers: Identifiers;
   keys: Set<string>;
-  promise: Promise<ImportOutcome | null>;
+  promise: Promise<Imported | null>;
 };
 // Public host methods present in Zotero 7–10, omitted by zotero-types 4.1.3.
 type RelationIndexUpdate = (
@@ -59,8 +86,8 @@ function importKeys(ids: Identifiers, libraryID: number): string[] {
 function shareImport(
   ids: Identifiers,
   libraryID: number,
-  create: () => Promise<ImportOutcome | null>,
-): Promise<ImportOutcome | null> {
+  create: () => Promise<Imported | null>,
+): Promise<Imported | null> {
   const keys = importKeys(ids, libraryID);
   const matches = [
     ...new Set(
@@ -114,23 +141,24 @@ function shareImport(
   return pending.promise;
 }
 
-/** create an item through Zotero's search translators (DOI / arXiv / PMID) */
+/** Lets Zotero look the paper up, as its own "Add Item by Identifier" does. */
 export async function createItemByIdentifier(
   identifiers: { DOI?: string; arXiv?: string; PMID?: string },
   collections: number[],
-  libraryID?: number,
+  libraryID: number = Zotero.Libraries.userLibraryID,
 ): Promise<Zotero.Item | null> {
-  const translate = new Zotero.Translate.Search();
-  translate.setIdentifier(identifiers as any);
-  const translators = await translate.getTranslators();
-  if (!translators?.length) return null;
-  translate.setTranslator(translators);
-  const items = await translate.translate({
-    libraryID: libraryID ?? Zotero.Libraries.userLibraryID,
-    collections,
-    saveAttachments: true,
-  });
-  return items?.[0] ?? null;
+  const search = new Zotero.Translate.Search();
+  search.setIdentifier(identifiers as any);
+  const able = await search.getTranslators();
+  if (!able?.length) return null;
+  search.setTranslator(able);
+  const [found = null] =
+    (await search.translate({
+      libraryID,
+      collections,
+      saveAttachments: true,
+    })) ?? [];
+  return found;
 }
 
 /** create an item by directly filling fields from source metadata */
@@ -197,19 +225,19 @@ export async function createItemFromInfo(
 }
 
 /**
- * Full import pipeline for one reference:
+ * Full import pipeline for one paper:
  * local match -> CNKI (Chinese) -> identifier translate ->
  * DOI resolution by title / direct metadata creation (non-Chinese).
  */
-export async function importReference(
-  hostItem: Zotero.Item,
+export async function importPaper(
+  { libraryID, host }: ImportTarget,
   ref: RefItem,
-  collections?: number[],
-  onStatus?: (msg: string) => void,
-  shouldContinue: () => boolean = () => true,
-): Promise<Zotero.Item | null> {
+  options: ImportOptions = {},
+): Promise<ImportOutcome | null> {
+  const { collections, onStatus, shouldContinue = () => true } = options;
   if (
     ref.retracted &&
+    !options.retractionAccepted &&
     !Services.prompt.confirm(
       Zotero.getMainWindow() as any,
       getString("retracted-badge"),
@@ -218,16 +246,14 @@ export async function importReference(
   ) {
     return null;
   }
-  const libraryID = hostItem.libraryID;
-  const identity = itemStateKey(hostItem);
+  const identity = host && itemStateKey(host);
   // The host's collections file only items this import creates. An item
   // already in the library keeps its filing unless collections were chosen.
   const explicit = collections !== undefined;
-  const cols = [...(collections ?? hostItem.getCollections())];
+  const cols = [...(collections ?? host?.getCollections() ?? [])];
   const active = () =>
     shouldContinue() &&
-    !hostItem.deleted &&
-    itemStateKey(hostItem) === identity;
+    (!host || (!host.deleted && itemStateKey(host) === identity));
   if (!active()) return null;
   const hasIdentity = importKeys(ref.identifiers, libraryID).length > 0;
   const create = async () => {
@@ -268,8 +294,24 @@ export async function importReference(
       for (const id of added) current.addToCollection(id);
       await current.saveTx();
     }
-    return current;
+    return { item: current, created, filed: added };
   });
+}
+
+/** The same for a paper of the library, without how it came about. */
+export async function importReference(
+  host: Zotero.Item,
+  ref: RefItem,
+  collections?: number[],
+  onStatus?: (message: string) => void,
+  shouldContinue?: () => boolean,
+): Promise<Zotero.Item | null> {
+  const outcome = await importPaper({ libraryID: host.libraryID, host }, ref, {
+    collections,
+    onStatus,
+    shouldContinue,
+  });
+  return outcome?.item ?? null;
 }
 
 async function importReferenceItem(
@@ -277,7 +319,7 @@ async function importReferenceItem(
   ref: RefItem,
   onStatus: ((msg: string) => void) | undefined,
   identityAlreadyShared: boolean,
-): Promise<ImportOutcome | null> {
+): Promise<Imported | null> {
   const cols: number[] = [];
   const created = (item: Zotero.Item | null | undefined) =>
     item ? { item, created: true } : null;
@@ -341,7 +383,7 @@ async function importReferenceItem(
       ids = { DOI };
     }
   }
-  const create = async (): Promise<ImportOutcome | null> => {
+  const create = async (): Promise<Imported | null> => {
     if (Object.keys(ids).length) {
       // The resolver may finish after another entry point imported this DOI.
       const existing = await libraryIndex.match(
@@ -485,12 +527,100 @@ function changeRelation(
   });
 }
 
+/** One paper of a batch that is in the library now. */
+export interface Added extends ImportOutcome {
+  ref: RefItem;
+  /** The link to the host is new. */
+  linked: boolean;
+}
+
+export interface BatchResult {
+  added: Added[];
+  failed: RefItem[];
+  /** Not tried any more. */
+  left: RefItem[];
+}
+
 /**
- * Import a batch of references sequentially with progress feedback.
- * `shouldStop` ends the batch between entries: the entry in progress is
+ * Import papers one after another and link them to the host.
+ * `shouldStop` ends the batch between two papers: the one in progress is
  * finished and counted, so it never stays in the library unlinked and
- * unreported. `canFinish` turning false abandons that entry as well.
+ * unreported. `canFinish` turning false abandons that one as well.
  */
+export async function importPapers(
+  target: ImportTarget,
+  refs: readonly RefItem[],
+  options: Pick<ImportOptions, "collections" | "retractionAccepted"> & {
+    /** Before each paper, and once more at the end. */
+    onProgress?: (done: number) => void;
+    shouldStop?: () => boolean;
+    canFinish?: () => boolean;
+  } = {},
+): Promise<BatchResult> {
+  const { onProgress, shouldStop, canFinish, ...rest } = options;
+  const { host } = target;
+  const identity = host && itemStateKey(host);
+  const abandoned = () =>
+    canFinish?.() === false ||
+    (!!host && (host.deleted || itemStateKey(host) !== identity));
+  const result: BatchResult = { added: [], failed: [], left: [] };
+  for (const [done, ref] of refs.entries()) {
+    if (shouldStop?.() || abandoned()) {
+      result.left = refs.slice(done);
+      return result;
+    }
+    onProgress?.(done);
+    try {
+      const outcome = await importPaper(target, ref, {
+        ...rest,
+        shouldContinue: () => !abandoned(),
+      });
+      // A translator may finish after the host record was edited into
+      // another paper. Keep its newly created library item,
+      // but never attach the old bibliography to the changed host.
+      if (abandoned()) {
+        result.left = refs.slice(done);
+        return result;
+      }
+      if (!outcome) {
+        result.failed.push(ref);
+        continue;
+      }
+      const linked = !!host && !isRelated(host, outcome.item);
+      if (linked) await addRelation(host, outcome.item);
+      ref.libItemID = outcome.item.id;
+      result.added.push({ ...outcome, ref, linked });
+    } catch (error) {
+      ztoolkit.log("[importer] could not import", ref.title || ref.text, error);
+      result.failed.push(ref);
+    }
+  }
+  onProgress?.(refs.length);
+  return result;
+}
+
+/** Take back what a batch did: links, filing, and the items it created. */
+export async function undoImport(
+  { host }: ImportTarget,
+  added: readonly Added[],
+): Promise<void> {
+  const created: number[] = [];
+  for (const { item, linked, filed, ...outcome } of added) {
+    if (item.deleted) continue;
+    if (host && linked && !host.deleted && isRelated(host, item))
+      await removeRelation(host, item);
+    if (outcome.created) created.push(item.id);
+    else if (filed.length)
+      await writeItems(async () => {
+        for (const id of filed) item.removeFromCollection(id);
+        await item.saveTx();
+      });
+  }
+  // Into the trash, where everything can still be found.
+  if (created.length) await Zotero.Items.trashTx(created);
+}
+
+/** A batch for a paper of the library, reported line by line. */
 export async function importAll(
   hostItem: Zotero.Item,
   refs: RefItem[],
@@ -502,49 +632,32 @@ export async function importAll(
     failed?: string,
   ) => void,
   shouldStop?: () => boolean,
-  canFinish: () => boolean = () => true,
+  canFinish?: () => boolean,
 ): Promise<{ ok: number; fail: number; stopped: number }> {
   let ok = 0;
   let fail = 0;
   const identity = itemStateKey(hostItem);
-  const abandoned = () =>
-    !canFinish() || hostItem.deleted || itemStateKey(hostItem) !== identity;
-  for (let i = 0; i < refs.length; i++) {
-    if (shouldStop?.() || abandoned()) {
-      return { ok, fail, stopped: refs.length - i };
-    }
-    const ref = refs[i];
-    const label = ref.title || ref.text || `#${i + 1}`;
-    try {
-      const refItem = await importReference(
-        hostItem,
-        ref,
+  for (const [index, ref] of refs.entries()) {
+    const label = ref.title || ref.text || `#${index + 1}`;
+    const { added, left } = await importPapers(
+      { libraryID: hostItem.libraryID, host: hostItem },
+      [ref],
+      {
         collections,
-        undefined,
-        () => !abandoned(),
-      );
-      // A translator may finish after the host record was edited into
-      // another paper. Keep its newly created library item,
-      // but never attach the old bibliography to the changed host.
-      if (abandoned()) {
-        return { ok, fail, stopped: refs.length - i };
-      }
-      if (refItem) {
-        if (!isRelated(hostItem, refItem)) {
-          await addRelation(hostItem, refItem);
-        }
-        ref.libItemID = refItem.id;
-        ok++;
-        onProgress(i + 1, refs.length, `✓ ${label}`);
-      } else {
-        fail++;
-        onProgress(i + 1, refs.length, `✗ ${label}`, label);
-      }
-    } catch (e) {
-      ztoolkit.log("[importer] importAll failed on", label, e);
-      fail++;
-      onProgress(i + 1, refs.length, `✗ ${label}`, label);
-    }
+        shouldStop,
+        canFinish: () =>
+          canFinish?.() !== false && itemStateKey(hostItem) === identity,
+      },
+    );
+    if (left.length) return { ok, fail, stopped: refs.length - index };
+    if (added.length) ok++;
+    else fail++;
+    onProgress(
+      index + 1,
+      refs.length,
+      `${added.length ? "✓" : "✗"} ${label}`,
+      added.length ? undefined : label,
+    );
   }
   return { ok, fail, stopped: 0 };
 }

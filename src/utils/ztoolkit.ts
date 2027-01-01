@@ -3,55 +3,38 @@ import {
   ClipboardHelper,
   UITool,
   makeHelperTool,
-  unregister,
 } from "zotero-plugin-toolkit";
 import { config } from "../../package.json";
 import { NoticeWindow } from "../ui/noticeWindow";
 
-export { createZToolkit };
+const picture = (file: string) =>
+  `chrome://${config.addonRef}/content/icons/${file}`;
 
-/** Minimal toolkit: only the modules this plugin actually uses. */
-class MyToolkit extends BasicTool {
-  UI: UITool;
-  ProgressWindow: typeof NoticeWindow;
-  Clipboard: typeof ClipboardHelper;
+/**
+ * What Refs takes from the toolkit: log, elements, notices, clipboard. Only
+ * the elements leave something behind: the toolkit remembers those it made.
+ */
+export function createZToolkit() {
+  const base = new BasicTool();
+  base.basicOptions.api.pluginID = config.addonID;
+  Object.assign(base.basicOptions.log, {
+    prefix: `[${config.addonName}]`,
+    disableConsole: __env__ === "production",
+  });
 
-  constructor() {
-    super();
-    this.UI = new UITool(this);
-    this.ProgressWindow = makeHelperTool(NoticeWindow, this);
-    this.Clipboard = makeHelperTool(ClipboardHelper, this);
-  }
-
-  unregisterAll() {
-    unregister(this);
-  }
-
-  getDOMParser(): DOMParser {
-    const ParserCtor = this.getGlobal("DOMParser");
-    return new ParserCtor();
-  }
-}
-
-function createZToolkit() {
-  const _ztoolkit = new MyToolkit();
-  initZToolkit(_ztoolkit);
-  return _ztoolkit;
-}
-
-function initZToolkit(_ztoolkit: MyToolkit) {
-  const env = __env__;
-  _ztoolkit.basicOptions.log.prefix = `[${config.addonName}]`;
-  _ztoolkit.basicOptions.log.disableConsole = env === "production";
-  _ztoolkit.basicOptions.api.pluginID = config.addonID;
-  _ztoolkit.ProgressWindow.setIconURI(
-    "default",
-    `chrome://${config.addonRef}/content/icons/favicon.png`,
-  );
+  const ProgressWindow = makeHelperTool(NoticeWindow, base);
+  ProgressWindow.setIconURI("default", picture("favicon.png"));
   // Zotero no longer ships the bitmaps the toolkit points to.
-  for (const type of ["success", "fail", "stopped"])
-    _ztoolkit.ProgressWindow.setIconURI(
-      type,
-      `chrome://${config.addonRef}/content/icons/${type}.svg`,
-    );
+  for (const outcome of ["success", "fail", "stopped"])
+    ProgressWindow.setIconURI(outcome, picture(`${outcome}.svg`));
+
+  const UI = new UITool(base);
+  return Object.assign(base, {
+    ProgressWindow,
+    Clipboard: makeHelperTool(ClipboardHelper, base),
+    UI,
+    unregisterAll: () => UI.unregisterAll(),
+    /** The plugin's scope has no parser of its own; the main window has. */
+    getDOMParser: () => new (base.getGlobal("DOMParser"))() as DOMParser,
+  });
 }

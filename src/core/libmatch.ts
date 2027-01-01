@@ -21,15 +21,16 @@ class LibraryIndex {
   private byDOI = new Map<string, number>();
   private byArXiv = new Map<string, number>();
   private byPMID = new Map<string, number>();
-  private byTitle = new Map<string, Map<number, number>>();
   /**
-   * normalized title -> all itemID/year candidates (0 = unknown year).
-   * Long-title buckets are shared with byTitle for the prefix fallback;
+   * normalized title -> all itemID/year candidates (0 = unknown year);
    * item IDs preserve duplicate titles without accumulating duplicate rows.
    */
-  private titles = new Map<string, Map<number, number>>();
-  /** normalized titles already known NOT to match (per build generation) */
-  private noMatch = new Set<string>();
+  private byTitle = new Map<string, Map<number, number>>();
+  /**
+   * The same buckets of long titles by how they begin, for the prefix
+   * fallback: two titles of which one continues the other begin alike.
+   */
+  private byStart = new Map<string, Map<string, Map<number, number>>>();
   private indexedFields = new Map<number, string>();
   private matching: Promise<unknown> = Promise.resolve();
   private dirty = true;
@@ -37,8 +38,10 @@ class LibraryIndex {
   private notifierID?: string;
   private libraryID = 1;
 
-  /** longest containment-fallback scan we are willing to do per ref */
+  /** most candidates the prefix fallback is willing to look at per ref */
   private static MAX_SCAN = 5000;
+  /** shorter titles say too little to be continued by another one */
+  private static START = 25;
 
   register() {
     this.notifierID = Zotero.Notifier.registerObserver(
@@ -88,8 +91,6 @@ class LibraryIndex {
       } else {
         this.indexItem(item);
       }
-      // Creator changes also affect negative title matches.
-      this.noMatch.clear();
     } catch {
       this.invalidate();
     }
@@ -132,10 +133,11 @@ class LibraryIndex {
       const candidates = this.byTitle.get(title) || new Map<number, number>();
       candidates.set(id, year);
       this.byTitle.set(title, candidates);
-      // only titles long enough to ever satisfy the prefix fallback's
-      // minimum-overlap requirement are worth scanning
-      if (title.length >= 25) {
-        this.titles.set(title, candidates);
+      if (title.length >= LibraryIndex.START) {
+        const start = title.slice(0, LibraryIndex.START);
+        const alike = this.byStart.get(start) || new Map();
+        alike.set(title, candidates);
+        this.byStart.set(start, alike);
       }
     }
     this.indexedFields.set(id, fingerprint);
@@ -158,8 +160,7 @@ class LibraryIndex {
     this.byArXiv.clear();
     this.byPMID.clear();
     this.byTitle.clear();
-    this.titles.clear();
-    this.noMatch.clear();
+    this.byStart.clear();
     this.indexedFields.clear();
     // clear dirty BEFORE the pass so a notifier arriving mid-build
     // re-dirties and triggers another pass in ensure()
@@ -193,6 +194,12 @@ class LibraryIndex {
     ref: RefItem,
     libraryID?: number,
   ): Promise<Zotero.Item | undefined> {
+    if (ref.source === "zotero" && ref.libItemID) {
+      // It was taken from the library, so there is nothing to look for.
+      const own = Zotero.Items.get(ref.libItemID) as Zotero.Item | false;
+      const lib = libraryID ?? Zotero.Libraries.userLibraryID;
+      return own && own.libraryID === lib && !own.deleted ? own : undefined;
+    }
     // The maps hold one library at a time. Serialize lookup+build so two
     // windows using different libraries cannot read each other's maps.
     const result = this.matching.then(() => this.matchIndexed(ref, libraryID));
@@ -220,8 +227,6 @@ class LibraryIndex {
       const title = normalizeTitle(ref.title || ref.text);
       const refYear = Number(ref.year) || 0;
       const refAuthor = normalizeTitle(authorFamilyName(ref.authors?.[0]));
-      const negativeKey = JSON.stringify([title, refYear, refAuthor]);
-      const hasIdentifiers = Object.values(ref.identifiers).some(Boolean);
       const accepts = (
         candidateID: number,
         itemYear: number,
@@ -258,21 +263,15 @@ class LibraryIndex {
         // "Title: subtitle"). Mid-string containment is forbidden: a
         // library item "Small-cell lung cancer" must never match a ref
         // titled "… in patients with non-small-cell lung cancer".
-        // Memoized negatives and capped, so a long bibliography on a huge
-        // library cannot melt the main thread.
-        if (
-          !id &&
-          title.length >= 25 &&
-          (hasIdentifiers || !this.noMatch.has(negativeKey)) &&
-          this.titles.size <= LibraryIndex.MAX_SCAN
-        ) {
+        if (!id && title.length >= LibraryIndex.START) {
           let ambiguous = false;
           let scanned = 0;
-          for (const [t, candidates] of this.titles) {
+          const alike = this.byStart.get(title.slice(0, LibraryIndex.START));
+          for (const [t, candidates] of alike || []) {
             if (t.length === title.length) continue; // = handled by map
             const [short, long] =
               t.length < title.length ? [t, title] : [title, t];
-            if (short.length < 25 || !long.startsWith(short)) continue;
+            if (!long.startsWith(short)) continue;
             for (const [tid, itemYear] of candidates) {
               // A single shared-title bucket may contain many items too.
               // Never accept a candidate from an incompletely scanned set.
@@ -287,9 +286,6 @@ class LibraryIndex {
             if (ambiguous) break;
           }
           if (ambiguous) id = undefined;
-          // Identifier-bearing lookups can disambiguate a previous miss.
-          // Do not share their negatives with different identifier contexts.
-          if (!id && !hasIdentifiers) this.noMatch.add(negativeKey);
         }
       }
     }

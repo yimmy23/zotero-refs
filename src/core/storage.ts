@@ -1,5 +1,4 @@
-import { config } from "../../package.json";
-import { setTimeout, clearTimeout } from "../utils/window";
+import { PaperFiles, type Kept, type SavedList } from "./paperFiles";
 import { cleanText, hostIdentifiers, isHttpUrl } from "./text";
 import type { RefItem } from "./types";
 
@@ -60,36 +59,46 @@ function sanitizeRef(r: any): RefItem | null {
     page: typeof r.page === "number" ? r.page : undefined,
     citationCount:
       typeof r.citationCount === "number" ? r.citationCount : undefined,
+    countedBy: str(r.countedBy) as RefItem["countedBy"],
     referenceCount:
       typeof r.referenceCount === "number" ? r.referenceCount : undefined,
     source: str(r.source) as RefItem["source"],
     url: isHttpUrl(r.url) ? r.url : undefined,
     oaUrl: isHttpUrl(r.oaUrl) ? r.oaUrl : undefined,
     retracted: r.retracted === true ? true : undefined,
-    // display-only tag fields; clickable fields (url/itemID/onClick) must
-    // never come back from the file
-    tags: Array.isArray(r.tags)
-      ? r.tags
-          .filter((t: any) => t && typeof t === "object")
-          .map((t: any) => ({
-            text:
-              typeof t.text === "string"
-                ? t.text.slice(0, 60)
-                : typeof t.text === "number"
-                  ? t.text
-                  : "",
-            color: /^#[0-9a-fA-F]{3,8}$/.test(String(t.color))
-              ? String(t.color)
-              : undefined,
-            tip: typeof t.tip === "string" ? t.tip.slice(0, 200) : undefined,
-          }))
-          .filter((t: any) => t.text !== "")
-          .slice(0, 4)
-      : undefined,
+    // Up to 1.5 this was a tag among others.
+    onlineOnly:
+      r.onlineOnly === true ||
+      (Array.isArray(r.tags) && r.tags.some((tag: any) => tag?.text === "API"))
+        ? true
+        : undefined,
   };
-  if (out.tags && !out.tags.length) out.tags = undefined;
   if (!out.text && !out.title) return null;
   return out;
+}
+
+const sanitizeRefs = (refs: readonly unknown[]) =>
+  refs.map(sanitizeRef).filter((ref): ref is RefItem => !!ref);
+
+/**
+ * A paper has up to four lists: "PDF" and "API" as they were read, "FUSED" as
+ * the user sees and corrects it, and "FUSED_BEFORE_REFRESH" for recovery.
+ */
+const SLOTS = ["PDF", "API", "FUSED", "FUSED_BEFORE_REFRESH"];
+
+function sanitizeSlots(value: any): Kept["slots"] {
+  const slots: Kept["slots"] = {};
+  for (const slot of SLOTS) {
+    const list = value?.[slot];
+    const refs = Array.isArray(list?.refs) ? sanitizeRefs(list.refs) : [];
+    if (refs.length)
+      slots[slot] = {
+        t: Number(list.t) || 0,
+        identity: typeof list.identity === "string" ? list.identity : undefined,
+        refs,
+      };
+  }
+  return slots;
 }
 
 /** stable per-item cache key — item keys are only unique per library */
@@ -137,91 +146,13 @@ export function itemStateKey(item: Zotero.Item): string {
   ])}`;
 }
 
-/**
- * Bump to discard all previously persisted entries. v1 files (which had
- * no version marker) can hold DOIs backfilled from wrong library
- * title-matches — those entries must not be trusted.
- */
-const SCHEMA_VERSION = 2;
-
-/**
- * Persistent per-item reference cache, stored as one JSON file in the
- * Zotero data directory. Writes are debounced.
- *
- * File layout: { v, items: { [libraryID/itemKey]:
- *   { [slot]: { t: epochMs, identity: hostSnapshot, refs: RefItem[] } } } } — slots: "PDF" / "API"
- *   (raw fetch layers) and "FUSED" (the fused list the panel shows).
- */
+/** The lists that are kept of the papers in the library. */
 class RefStorage {
-  private cache: Record<
-    string,
-    Record<string, { t: number; identity?: string; refs: RefItem[] }>
-  > = Object.create(null);
-  private ready: Promise<void>;
+  private readonly files = new PaperFiles(sanitizeSlots);
   private continuationFlags = new WeakMap<
     RefItem[],
     { raw: boolean; anchored: boolean }
   >();
-  private writeTimer?: number;
-  private writing: Promise<void> = Promise.resolve();
-  private path = "";
-  /** cleared when the existing file could not be READ — a flush of the
-   *  empty in-memory cache would clobber it (a corrupt file that PARSED
-   *  wrong is different: overwriting is the fix there) */
-  private writable = true;
-
-  constructor() {
-    this.ready = this.load();
-  }
-
-  private async load() {
-    try {
-      this.path = PathUtils.join(
-        Zotero.DataDirectory.dir,
-        `${config.addonRef}-cache.json`,
-      );
-      if (await IOUtils.exists(this.path)) {
-        let raw: string;
-        try {
-          raw = (await Zotero.File.getContentsAsync(this.path)) as string;
-        } catch (e) {
-          this.writable = false;
-          ztoolkit.log("[storage] read failed — cache writes disabled", e);
-          return;
-        }
-        let parsed: any = null;
-        try {
-          parsed = JSON.parse(raw);
-        } catch (e) {
-          ztoolkit.log("[storage] corrupt cache file — starting fresh", e);
-        }
-        const items = parsed?.v === SCHEMA_VERSION ? parsed.items || {} : {};
-        // never trust the file: re-validate every entry on the way in
-        const clean: typeof this.cache = Object.create(null);
-        for (const [key, slots] of Object.entries<any>(items)) {
-          if (!slots || typeof slots !== "object") continue;
-          for (const [slot, entry] of Object.entries<any>(slots)) {
-            if (!Array.isArray(entry?.refs)) continue;
-            const refs = entry.refs
-              .map(sanitizeRef)
-              .filter((r: RefItem | null): r is RefItem => !!r);
-            if (!refs.length) continue;
-            (clean[key] ??= Object.create(null))[slot] = {
-              t: Number(entry.t) || 0,
-              identity:
-                typeof entry.identity === "string" ? entry.identity : undefined,
-              refs,
-            };
-          }
-        }
-        this.cache = clean;
-      }
-    } catch (e) {
-      this.writable = false;
-      ztoolkit.log("[storage] load failed — cache writes disabled", e);
-      this.cache = Object.create(null);
-    }
-  }
 
   /** A leftover page-link at an entry's end identifies the old mixed-page parse.
    * Inspect only text, never a title or ordinary mentions within a citation. */
@@ -246,16 +177,19 @@ class RefStorage {
     return flags;
   }
 
-  private pendingPDFRepair(item: Zotero.Item, identity: string) {
-    const slots = this.cache[itemCacheKey(item)];
+  private pendingPDFRepair(
+    item: Zotero.Item,
+    identity: string,
+    { slots }: Kept,
+  ) {
     const bad = (slot: string, anchored: boolean) => {
-      const entry = slots?.[slot];
+      const entry = slots[slot];
       return (
         entry?.identity === identity &&
         this.continuationFlagsFor(entry.refs)[anchored ? "anchored" : "raw"]
       );
     };
-    const fused = slots?.FUSED;
+    const fused = slots.FUSED;
     const authorlessCrossref =
       fused?.identity === identity &&
       fused.refs.length > 0 &&
@@ -271,7 +205,7 @@ class RefStorage {
     // The old headingless fallback could cache two front-matter fragments,
     // including the host DOI, as the PDF bibliography. Retain the API list
     // and repair this signature the next time its PDF is available.
-    const pdf = slots?.PDF;
+    const pdf = slots.PDF;
     if (
       pdf?.identity !== identity ||
       pdf.refs.length < 1 ||
@@ -296,11 +230,32 @@ class RefStorage {
     item: Zotero.Item,
     expectedStateKey = itemStateKey(item),
   ): Promise<boolean> {
-    await this.ready;
+    const kept = await this.files.open(itemCacheKey(item));
     return (
       itemStateKey(item) === expectedStateKey &&
-      this.pendingPDFRepair(item, expectedStateKey)
+      this.pendingPDFRepair(item, expectedStateKey, kept)
     );
+  }
+
+  /** A saved list and when that was, if it is one of the paper as it is now. */
+  async find(
+    item: Zotero.Item,
+    slot: string,
+    expectedStateKey = itemStateKey(item),
+  ): Promise<SavedList | undefined> {
+    const kept = await this.files.open(itemCacheKey(item));
+    if (itemStateKey(item) !== expectedStateKey) return undefined;
+    const entry = kept.slots[slot];
+    // Legacy entries have no provable host identity. Retain them on disk for
+    // recovery, but do not display or fuse them as this paper's references.
+    if (entry?.identity !== expectedStateKey) return undefined;
+    if (
+      (slot === "PDF" || slot === "FUSED") &&
+      this.pendingPDFRepair(item, expectedStateKey, kept)
+    )
+      return undefined;
+    // Rows may enrich identifiers/bindings: never expose the stored snapshot.
+    return { ...entry, refs: sanitizeRefs(entry.refs) };
   }
 
   async get(
@@ -308,19 +263,7 @@ class RefStorage {
     slot: string,
     expectedStateKey = itemStateKey(item),
   ): Promise<RefItem[] | undefined> {
-    await this.ready;
-    if (itemStateKey(item) !== expectedStateKey) return undefined;
-    const entry = this.cache[itemCacheKey(item)]?.[slot];
-    // Legacy entries have no provable host identity. Retain them on disk for
-    // recovery, but do not display or fuse them as this paper's references.
-    if (entry?.identity !== expectedStateKey) return undefined;
-    if (
-      (slot === "PDF" || slot === "FUSED") &&
-      this.pendingPDFRepair(item, expectedStateKey)
-    )
-      return undefined;
-    // Rows may enrich identifiers/bindings: never expose the stored snapshot.
-    return entry.refs.map(sanitizeRef).filter((ref): ref is RefItem => !!ref);
+    return (await this.find(item, slot, expectedStateKey))?.refs;
   }
 
   async set(
@@ -329,42 +272,37 @@ class RefStorage {
     refs: RefItem[],
     expectedStateKey = itemStateKey(item),
   ) {
-    await this.ready;
+    const itemKey = itemCacheKey(item);
+    const kept = await this.files.open(itemKey);
     // A request started for A must not stamp its result as B after an edit.
     if (itemStateKey(item) !== expectedStateKey) return;
     // Keep the repair signal until both the PDF and its derived list succeed.
     // API-only fallback (or an edited old FUSED list) cannot erase it.
     if (
       (slot === "PDF" || slot === "FUSED") &&
-      this.pendingPDFRepair(item, expectedStateKey)
+      this.pendingPDFRepair(item, expectedStateKey, kept)
     )
       return;
-    const itemKey = itemCacheKey(item);
-    const clean = refs.map(sanitizeRef).filter((r): r is RefItem => !!r);
-    if (slot === "FUSED") this.preserveFusedSnapshot(itemKey, expectedStateKey);
-    (this.cache[itemKey] ??= Object.create(null))[slot] = {
+    if (slot === "FUSED") this.preserveFusedSnapshot(kept, expectedStateKey);
+    kept.slots[slot] = {
       t: Date.now(),
       identity: expectedStateKey,
-      refs: clean,
+      refs: sanitizeRefs(refs),
     };
-    this.evictIfNeeded();
-    this.scheduleWrite();
+    this.files.change(itemKey, kept);
   }
 
   /** Older FUSED files cannot tell edits from source enrichment. Preserve the
    * first replaced snapshot for recovery instead of trying to infer authorship.
    * Like the other saved slots, it is removed by explicit cache clearing/eviction.
    */
-  private preserveFusedSnapshot(itemKey: string, identity: string) {
-    const slots = this.cache[itemKey];
-    const previous = slots?.FUSED;
+  private preserveFusedSnapshot({ slots }: Kept, identity: string) {
+    const previous = slots.FUSED;
     if (!previous?.refs.length || previous.identity !== identity) return;
     if (slots.FUSED_BEFORE_REFRESH?.identity === identity) return;
     slots.FUSED_BEFORE_REFRESH = {
       ...previous,
-      refs: previous.refs
-        .map(sanitizeRef)
-        .filter((ref): ref is RefItem => !!ref),
+      refs: sanitizeRefs(previous.refs),
     };
   }
 
@@ -377,10 +315,11 @@ class RefStorage {
     save: { pdf: boolean; fused: boolean },
     expectedStateKey = itemStateKey(item),
   ): Promise<boolean> {
-    await this.ready;
+    const itemKey = itemCacheKey(item);
+    const kept = await this.files.open(itemKey);
     if (itemStateKey(item) !== expectedStateKey) return false;
-    const cleanPDF = pdf.map(sanitizeRef).filter((r): r is RefItem => !!r);
-    const cleanFused = fused.map(sanitizeRef).filter((r): r is RefItem => !!r);
+    const cleanPDF = sanitizeRefs(pdf);
+    const cleanFused = sanitizeRefs(fused);
     if (
       !cleanPDF.length ||
       !cleanFused.length ||
@@ -388,9 +327,9 @@ class RefStorage {
       this.continuationFlagsFor(cleanFused).anchored
     )
       return false;
-    const slots = (this.cache[itemCacheKey(item)] ??= Object.create(null));
-    this.preserveFusedSnapshot(itemCacheKey(item), expectedStateKey);
-    const pending = this.pendingPDFRepair(item, expectedStateKey);
+    const { slots } = kept;
+    this.preserveFusedSnapshot(kept, expectedStateKey);
+    const pending = this.pendingPDFRepair(item, expectedStateKey, kept);
     const t = Date.now();
     // No await here: readers must see either the old rejected pair or the new
     // pair. Disabled persistence only removes the invalid old slot on success.
@@ -401,68 +340,38 @@ class RefStorage {
       slots.FUSED = { t, identity: expectedStateKey, refs: cleanFused };
     else if (pending && slots.FUSED?.identity === expectedStateKey)
       delete slots.FUSED;
-    this.evictIfNeeded();
-    this.scheduleWrite();
+    this.files.change(itemKey, kept);
     return true;
   }
 
-  async remove(item: Zotero.Item, slot?: string) {
-    await this.ready;
+  /**
+   * Write down what has been learned about the papers of the saved list. It
+   * is still the same list, so nothing is put aside for recovery.
+   */
+  async amend(
+    item: Zotero.Item,
+    refs: RefItem[],
+    expectedStateKey = itemStateKey(item),
+  ) {
     const itemKey = itemCacheKey(item);
-    if (slot) {
-      delete this.cache[itemKey]?.[slot];
-    } else {
-      delete this.cache[itemKey];
-    }
-    this.scheduleWrite();
+    const kept = await this.files.open(itemKey);
+    const entry = kept.slots.FUSED;
+    if (
+      itemStateKey(item) !== expectedStateKey ||
+      entry?.identity !== expectedStateKey ||
+      this.pendingPDFRepair(item, expectedStateKey, kept)
+    )
+      return;
+    entry.refs = sanitizeRefs(refs);
+    this.files.change(itemKey, kept);
   }
 
-  async clearAll() {
-    await this.ready;
-    this.cache = Object.create(null);
-    this.scheduleWrite();
+  clearAll() {
+    return this.files.clear();
   }
 
-  /** cap the file: keep at most this many items (LRU by slot timestamp) */
-  private static MAX_ITEMS = 400;
-
-  private evictIfNeeded() {
-    const keys = Object.keys(this.cache);
-    if (keys.length <= RefStorage.MAX_ITEMS) return;
-    const lastUsed = (k: string) =>
-      Math.max(0, ...Object.values(this.cache[k]).map((s) => s.t || 0));
-    keys
-      .sort((a, b) => lastUsed(a) - lastUsed(b))
-      .slice(0, keys.length - RefStorage.MAX_ITEMS)
-      .forEach((k) => delete this.cache[k]);
-  }
-
-  private scheduleWrite() {
-    // long debounce: every flush serializes the whole cache file, so
-    // batch imports must coalesce into one write
-    clearTimeout(this.writeTimer);
-    this.writeTimer = setTimeout(() => {
-      this.flush().catch((e) => ztoolkit.log("[storage] write failed", e));
-    }, 1500);
-  }
-
-  async flush() {
-    // never write before the initial load resolved — a flush racing the
-    // load would persist an empty cache over the existing file
-    await this.ready;
-    if (!this.path || !this.writable) return;
-    clearTimeout(this.writeTimer);
-    this.writeTimer = undefined;
-    const write = this.writing
-      .catch(() => {})
-      .then(() =>
-        Zotero.File.putContentsAsync(
-          this.path,
-          JSON.stringify({ v: SCHEMA_VERSION, items: this.cache }),
-        ),
-      );
-    this.writing = write;
-    await write;
+  flush() {
+    return this.files.flush();
   }
 }
 

@@ -1,4 +1,4 @@
-/** Adapted from the local Zest abstract text formatter (zotero-style-rewrite). */
+/** The same formatter as in Zest, our other plugin. */
 /** Abstracts are rendered as text only; neither helper creates or parses a DOM. */
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",

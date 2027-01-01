@@ -48,7 +48,7 @@ pref-group-cnki = 知網研學（僅用於取得知網參考文獻清單）
 pref-cnki-username = 使用者名稱
 pref-cnki-password = 密碼
 
-pref-help = { $name } Build { $version } { $time }
+pref-help = { $name } { $version } · { $time }
 
 pref-intro = 配置文獻發現、預覽與收藏方式。
 pref-navigation =

@@ -57,10 +57,6 @@ export function cloneRelatedRef(ref: RefItem): RefItem {
   if (ref.firstAuthors) copy.firstAuthors = [...ref.firstAuthors];
   if (ref.correspondingAuthors)
     copy.correspondingAuthors = [...ref.correspondingAuthors];
-  if (ref.tags)
-    copy.tags = ref.tags.map((tag) =>
-      typeof tag === "string" ? tag : { ...tag },
-    );
   if (ref.references) copy.references = ref.references.map(cloneRelatedRef);
   return copy;
 }

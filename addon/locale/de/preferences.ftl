@@ -48,7 +48,7 @@ pref-group-cnki = CNKI 知网研学 (nur für CNKI-Literaturlisten)
 pref-cnki-username = Benutzername
 pref-cnki-password = Passwort
 
-pref-help = { $name } Build { $version } { $time }
+pref-help = { $name } { $version } · { $time }
 
 pref-intro = Legen Sie fest, wie Sie Artikel entdecken, in der Vorschau ansehen und sammeln.
 pref-navigation =

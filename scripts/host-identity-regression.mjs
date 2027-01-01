@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, URL } from "node:url";
 import { transformSync } from "esbuild";
+import { DATA, disk, earlier } from "./lib/disk.mjs";
 
 // Real cache/panel modules; only application I/O and browser mechanics are fake.
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -71,7 +72,7 @@ const deferred = () => {
   return { promise, resolve };
 };
 const tick = async () => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
+  for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 function host(id = 1, libraryID = 1) {
   const fields = {
@@ -115,147 +116,64 @@ function relatedResult(refs, { complete = true, sources } = {}) {
     complete,
   };
 }
-function relatedPanel(env, related) {
-  related.registerRelatedSection();
-  const pane = env.panes.get("related-papers"),
-    doc = document(),
-    section = doc.createElement("collapsible-section"),
-    summaries = [];
-  doc.body.root = false;
-  section.root = true;
-  section.open = true;
-  section.append(doc.body);
-  return {
-    pane,
-    doc,
-    section,
-    summaries,
-    render: (item) =>
-      pane.onAsyncRender({
-        body: doc.body,
-        item,
-        setSectionSummary: (value) => summaries.push(value),
-      }),
-    rows: () => doc.body.querySelectorAll(".references-row"),
-    titles: () =>
-      doc.body.querySelectorAll(".references-row").map((row) => row.ref.title),
-    status: () =>
-      doc.body.querySelector(".references-related-status").textContent,
-    list: () => doc.body.querySelector(".references-list"),
-    reload: () => doc.body.querySelector(".references-toolbar").children[1],
-    toggle: (open) => {
-      section.open = open;
-      pane.onToggle({ body: doc.body });
-    },
-  };
-}
-class Element {
-  constructor(tag, doc) {
-    this.localName = tag;
-    this.ownerDocument = doc;
-    this.children = [];
-    this.dataset = {};
-    this.attributes = new Map();
-    this.style = {};
-    this.events = new Map();
-    this.className = "";
-    this.hidden = false;
-    this.value = "";
-    this.classList = {
-      add: (name) => {
-        this.className += " " + name;
-      },
-    };
-  }
-  get isConnected() {
-    return !!(this.root || this.parentElement?.isConnected);
-  }
-  set textContent(value) {
-    for (const child of this.children) child.parentElement = undefined;
-    this.children = [];
-    this.text = String(value);
-  }
-  get textContent() {
-    return (
-      (this.text || "") +
-      this.children.map((child) => child.textContent).join("")
-    );
-  }
-  append(...children) {
-    for (let child of children) {
-      if (typeof child === "string") {
-        const text = this.ownerDocument.createElement("text");
-        text.textContent = child;
-        child = text;
+/** How long someone has to stay on a paper before anybody is asked. */
+const SETTLE = 250;
+
+/**
+ * Someone who looks at one paper after another in the same place, as in the
+ * side pane. What the model tells is all there is to see.
+ */
+function visitor(model) {
+  let view;
+  const self = {
+    list: undefined,
+    /** Is the place on screen? */
+    shown: true,
+    refs: [],
+    busy: false,
+    painted: 0,
+    async visit(item) {
+      const list = model.listOf(item);
+      if (list !== self.list) {
+        self.leave();
+        self.list = list;
+        const own = (view = {
+          live: () => view === own && self.shown,
+          update: () => {
+            self.painted++;
+            self.refs = [...list.refs];
+            self.busy = list.loading;
+          },
+        });
       }
-      child.parentElement = this;
-      this.children.push(child);
-    }
-  }
-  appendChild(child) {
-    this.append(child);
-    return child;
-  }
-  setAttribute(key, value) {
-    this.attributes.set(key, String(value));
-  }
-  getAttribute(key) {
-    return this.attributes.get(key) ?? null;
-  }
-  closest(selector) {
-    for (let node = this; node; node = node.parentElement) {
-      if (node.localName === selector) return node;
-    }
-    return null;
-  }
-  addEventListener(key, fn) {
-    this.events.set(key, fn);
-  }
-  querySelector(selector) {
-    return this.querySelectorAll(selector)[0] || null;
-  }
-  querySelectorAll(selector) {
-    const result = [];
-    const match = selector.replace(/^.*\./, "");
-    for (const child of this.children) {
-      if (child.className.split(/\s+/).includes(match)) result.push(child);
-      result.push(...child.querySelectorAll(selector));
-    }
-    return result;
-  }
-}
-function document() {
-  const events = new Map();
-  const doc = {
-    hidden: false,
-    createElement: (tag) => new Element(tag, doc),
-    events,
-    addEventListener: (name, fn) => {
-      if (!events.has(name)) events.set(name, new Set());
-      events.get(name).add(fn);
+      await model.show(list, view);
     },
-    removeEventListener: (name, fn) => events.get(name)?.delete(fn),
-    dispatch: (name) => {
-      for (const fn of [...(events.get(name) || [])]) fn();
+    /** The place is opened or closed around the list. */
+    async turn(shown) {
+      self.shown = shown;
+      await model.show(self.list, view);
     },
+    leave() {
+      const [list, old] = [self.list, view];
+      self.list = view = undefined;
+      self.refs = [];
+      if (list) model.leave(list, old);
+    },
+    titles: () => self.refs.map((ref) => ref.title),
   };
-  doc.body = doc.createElement("body");
-  doc.body.root = true;
-  return doc;
+  return self;
 }
 function fixture(options = {}) {
   const prefs = new Map([
     ["savePDFReferences", true],
     ["saveAPIReferences", true],
-    ["loadingCitations", false],
-    ["loadingRelated", true],
-    ["graphMaxNodes", 10],
+    ["autoRefresh", true],
+    ["notAutoRefreshItemTypes", ""],
   ]);
-  const timers = new Map(),
-    writes = [],
-    panes = new Map();
+  const timers = new Map();
   let sequence = 0;
-  const file = { raw: options.raw };
+  const files =
+    options.files ?? disk(options.earlier && earlier(options.earlier));
   class ProgressWindow {
     createLine() {
       return this;
@@ -274,29 +192,20 @@ function fixture(options = {}) {
   }
   const globals = {
     Zotero: {
-      DataDirectory: { dir: "/synthetic" },
-      File: {
-        getContentsAsync: async () => file.raw,
-        putContentsAsync: async (_path, raw) => {
-          file.raw = raw;
-          writes.push(raw);
-        },
-      },
+      DataDirectory: { dir: DATA },
       Items: { get: () => undefined, getByLibraryAndKey: () => undefined },
       Reader: { _readers: [] },
-      ItemPaneManager: {
-        registerSection: (definition) => {
-          panes.set(definition.paneID, definition);
-        },
-      },
       Prefs: { get: () => undefined },
     },
     addon: { data: { alive: true } },
     ztoolkit: { log: () => {}, ProgressWindow },
-    PathUtils: { join: path.join },
+    PathUtils: files.PathUtils,
     IOUtils: {
-      exists: () =>
-        options.loadGate?.promise || Promise.resolve(file.raw !== undefined),
+      ...files.IOUtils,
+      exists: async (path) => {
+        await options.loadGate?.promise;
+        return files.IOUtils.exists(path);
+      },
     },
   };
   const windowTools = {
@@ -338,7 +247,9 @@ function fixture(options = {}) {
   const text = load("src/core/text.ts"),
     types = load("src/core/types.ts");
   const storage = load("src/core/storage.ts", {
-    "../utils/window": windowTools,
+    "./paperFiles": load("src/core/paperFiles.ts", {
+      "../utils/window": windowTools,
+    }),
     "./text": text,
   });
   const shared = {
@@ -352,37 +263,27 @@ function fixture(options = {}) {
     "../core/text": text,
     "../core/types": types,
     "../core/storage": storage,
-    "./controls": {
-      createSearch: (body) => {
-        const node = body.ownerDocument.createElement("input");
-        body.append(node);
-        return node;
-      },
-      actionButton: (doc) => doc.createElement("button"),
-      iconButton: (doc) => doc.createElement("button"),
-      setListMessage: (list, message) => {
-        list.message = message;
-      },
-    },
-    "./rows": {
-      renderRefRow: (ctx, refs, index) => {
-        const row = ctx.list.ownerDocument.createElement("div");
-        row.className = "references-row";
-        row.ref = refs[index];
-        row.textContent = refs[index].title;
-        ctx.list.append(row);
-        return row;
-      },
-      filterRows: () => {},
-      closePopup: () => {},
-    },
   };
-  shared["./itemSection"] = load("src/ui/itemSection.ts", shared);
-  const section = (overrides = {}) =>
+  shared["../core/subject"] = load("src/core/subject.ts", {
+    "./storage": storage,
+    "./text": text,
+  });
+  shared["../core/refExport"] = load("src/core/refExport.ts", {
+    "./text": text,
+  });
+  shared["./list"] = load("src/model/list.ts", shared);
+  shared["../model/list"] = shared["./list"];
+  const { itemSubject } = shared["../core/subject"];
+  const model = (name, imports, extra = "") =>
     load(
-      "src/ui/section.ts",
+      `src/model/${name}.ts`,
+      { ...shared, ...imports },
+      `\nexport {lists${extra}};\n`,
+    );
+  const references = (overrides = {}) => {
+    const api = model(
+      "references",
       {
-        ...shared,
         "../core/fuse": {
           fuseReferences: async (pdf, api) => ({
             refs: pdf.length ? pdf : api,
@@ -390,44 +291,79 @@ function fixture(options = {}) {
             stats: {},
           }),
         },
+        "../pdf/parser": { parsePDFReferences: async () => [] },
+        // The PDF is not there unless a test says otherwise.
+        "../pdf/closedPDF": { readClosedPDF: async () => undefined },
+        "../pdf/reviewProvider": {},
+        "./citations": { noteCitedPaper: () => {} },
+        ...overrides,
         "../sources": {
           sources: { crossref: {} },
           getReferencesByAPI: async () => null,
+          // Knows no paper unless a test says otherwise.
+          lookUpWorks: async () => ({ works: [], complete: true }),
+          ...overrides["../sources"],
         },
-        "../pdf/parser": { parsePDFReferences: async () => [] },
-        "../pdf/reviewProvider": {},
-        "./batchImport": {},
-        ...overrides,
       },
-      "\nexport {getState,findReaderForItem,fetchReferences,refresh,states};\n",
+      ",fetchReferences",
     );
-  const related = (overrides = {}) =>
-    load(
-      "src/ui/related.ts",
-      {
-        ...shared,
-        "../core/related": load("src/core/related.ts", {
-          "./text": text,
-          "./types": types,
-        }),
-        "../sources": { getRelatedByAPI: async () => relatedResult([]) },
-        ...overrides,
+    return {
+      ...api,
+      listOf: (item) => api.referencesOf(itemSubject(item)),
+      show: api.showReferences,
+      leave: api.leaveReferences,
+    };
+  };
+  const citations = (overrides = {}) => {
+    const api = model("citations", { "../sources": {}, ...overrides });
+    return {
+      ...api,
+      listOf: (item) => api.citationsOf(itemSubject(item)),
+      show: (list, view) => api.showCitations(list, view),
+      leave: api.leaveCitations,
+    };
+  };
+  const related = (overrides = {}) => {
+    const api = model("related", {
+      "../core/related": load("src/core/related.ts", {
+        "./text": text,
+        "./types": types,
+      }),
+      "../sources": { getRelatedByAPI: async () => relatedResult([]) },
+      ...overrides,
+    });
+    return {
+      ...api,
+      listOf: (item) => api.relatedOf(itemSubject(item)),
+      show: (list, view) => api.showRelated(list, view, true),
+      leave: api.leaveRelated,
+      /** The answer that would be reused for this item, if any. */
+      kept: (item) => {
+        const list = api.lists.get(storage.itemStateKey(item));
+        return list?.savedAt === undefined ? undefined : list;
       },
-      "\nexport {cache};\n",
-    );
+      keptCount: () =>
+        [...api.lists.values()].filter((list) => list.savedAt !== undefined)
+          .length,
+    };
+  };
   return {
     globals,
     load,
     shared,
-    section,
+    references,
+    citations,
     related,
     storage,
     prefs,
     timers,
-    writes,
-    file,
-    panes,
-    async fire(ms) {
+    files,
+    /** What is written down for the one paper of most tests. */
+    saved: () => files.paper("1/SHAREDKEY")?.slots,
+    /** How many loads are due once the user has stayed. */
+    planned: () =>
+      [...timers.values()].filter(({ ms }) => ms === SETTLE).length,
+    async fire(ms = SETTLE) {
       for (const [id, timer] of [...timers])
         if (timer.ms === ms && timers.delete(id)) timer.fn();
       await tick();
@@ -484,8 +420,8 @@ test("reader selection does not cross libraries sharing an item key", () => {
   ]);
   env.globals.Zotero.Reader._readers = [wrong, right];
   env.globals.Zotero.Items.get = (id) => items.get(id);
-  assert.equal(env.section().findReaderForItem(item), right);
-  assert.equal(env.section().findReaderForItem(host(33, 3)), null);
+  assert.equal(env.references().findReaderForItem(item), right);
+  assert.equal(env.references().findReaderForItem(host(33, 3)), null);
 });
 
 test("CNKI URL changes invalidate every slot and reject the previous paper's completion", async () => {
@@ -553,9 +489,8 @@ test("all persistent slots reject changed host identity and old request writes",
   assert.equal(await store.get(item, "API"), undefined);
   assert.equal(await store.get(item, "PDF"), undefined);
   await store.flush();
-  const persisted = JSON.parse(env.writes.at(-1));
-  assert.equal(persisted.items["1/SHAREDKEY"].FUSED.identity, fresh);
-  const reopened = fixture({ raw: env.file.raw });
+  assert.equal(env.saved().FUSED.identity, fresh);
+  const reopened = fixture({ files: env.files });
   assert.equal(
     (await reopened.storage.refStorage.get(item, "FUSED"))[0].title,
     "Paper B reference",
@@ -570,7 +505,7 @@ test("cache I/O captures identity before awaiting initial file load", async () =
     reference("Old request"),
   ]);
   item.fields.title = "Paper B";
-  gate.resolve(false);
+  gate.resolve();
   await pending;
   assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
 });
@@ -580,19 +515,18 @@ test("a read started for A cannot return B after delayed cache-file loading", as
   const future = host();
   future.fields.DOI = "10.5555/b";
   const identity = fixture().storage.itemStateKey(future);
-  const raw = JSON.stringify({
-    v: 2,
-    items: {
-      "1/SHAREDKEY": {
-        API: { identity, t: 1, refs: [reference("B reference")] },
-      },
-    },
-  });
   const gate = deferred(),
-    env = fixture({ raw, loadGate: gate });
+    env = fixture({
+      earlier: {
+        "1/SHAREDKEY": {
+          API: { identity, t: 1, refs: [reference("B reference")] },
+        },
+      },
+      loadGate: gate,
+    });
   const pending = env.storage.refStorage.get(item, "API");
   item.fields.DOI = "10.5555/b";
-  gate.resolve(true);
+  gate.resolve();
   assert.equal(await pending, undefined);
   assert.equal(
     (await env.storage.refStorage.get(item, "API"))[0].title,
@@ -601,20 +535,15 @@ test("a read started for A cannot return B after delayed cache-file loading", as
 });
 
 test("legacy unstamped entries remain recoverable but are never presented as verified references", async () => {
-  const raw = JSON.stringify({
-    v: 2,
-    items: {
-      "1/SHAREDKEY": { API: { t: 1, refs: [reference("Legacy reference")] } },
-    },
-  });
-  const env = fixture({ raw }),
+  const env = fixture({
+      earlier: {
+        "1/SHAREDKEY": { API: { t: 1, refs: [reference("Legacy reference")] } },
+      },
+    }),
     item = host();
   assert.equal(await env.storage.refStorage.get(item, "API"), undefined);
   await env.storage.refStorage.flush();
-  assert.equal(
-    JSON.parse(env.writes.at(-1)).items["1/SHAREDKEY"].API.refs[0].title,
-    "Legacy reference",
-  );
+  assert.equal(env.saved().API.refs[0].title, "Legacy reference");
 });
 
 const pdfReferences = (count = 20) =>
@@ -629,20 +558,15 @@ function repairFixture(slots, { reader = true } = {}) {
   const item = host(),
     identity = fixture().storage.itemStateKey(item);
   const env = fixture({
-    raw: JSON.stringify({
-      v: 2,
-      items: {
-        "1/SHAREDKEY": Object.fromEntries(
-          Object.entries(slots).map(([slot, refs]) => [
-            slot,
-            { t: 1, identity, refs },
-          ]),
-        ),
-      },
-    }),
+    earlier: {
+      "1/SHAREDKEY": Object.fromEntries(
+        Object.entries(slots).map(([slot, refs]) => [
+          slot,
+          { t: 1, identity, refs },
+        ]),
+      ),
+    },
   });
-  env.prefs.set("autoRefresh", true);
-  env.prefs.set("notAutoRefreshItemTypes", "");
   const openReader = () => {
     env.globals.Zotero.Items.get = () => ({
       id: 2,
@@ -663,18 +587,6 @@ function oldMixedReferences(marker = "（上接第85页）") {
   refs[9].text += ` ${marker}`;
   return refs;
 }
-function referencesPanel(env, section) {
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  return {
-    doc,
-    render: (item) =>
-      pane.onAsyncRender({ body: doc.body, item, setSectionSummary: () => {} }),
-    rows: () => doc.body.querySelectorAll(".references-row"),
-  };
-}
-
 test("old DOI-bearing front matter is ignored and missing Crossref authors can be recovered from PDF", async () => {
   const api = [
     { ...reference("A structured reference"), source: "crossref", authors: [] },
@@ -727,11 +639,11 @@ test("continuation cache rejection is narrow, anchored, and preserves the raw fi
     assert.equal(await store.get(item, "PDF"), undefined);
     assert.equal(await store.get(item, "FUSED"), undefined);
     assert.equal((await store.get(item, "API")).length, 16);
-    assert.equal(env.writes.length, 0, "reads must not rewrite old evidence");
+    assert.deepEqual(env.files.log.written, [], "reading changes nothing");
     await store.set(item, "FUSED", [reference("API-only replacement")]);
     await store.set(item, "PDF", pdfReferences());
     await store.flush();
-    const persisted = JSON.parse(env.file.raw).items["1/SHAREDKEY"];
+    const persisted = env.saved();
     assert.equal(persisted.PDF.t, 1);
     assert.equal(persisted.FUSED.t, 1);
     assert.equal(persisted.PDF.refs[9].text.includes("页"), true);
@@ -768,7 +680,7 @@ test("ordinary refresh reparses rejected PDF instead of returning edited old FUS
     API: [reference("Clean API")],
   });
   let parses = 0;
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": {
       parsePDFReferences: async () => {
         parses++;
@@ -776,9 +688,9 @@ test("ordinary refresh reparses rejected PDF instead of returning edited old FUS
       },
     },
   });
-  const state = section.getState(item);
+  const state = model.listOf(item);
   state.refs = oldMixedReferences();
-  const refs = await section.fetchReferences(item, state, {
+  const refs = await model.fetchReferences(state, {
     useCache: true,
     fromCurrentPage: false,
   });
@@ -796,7 +708,7 @@ test("FUSED contamination also reparses an unmarked but potentially incomplete r
     FUSED: oldMixedReferences(),
   });
   let parses = 0;
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": {
       parsePDFReferences: async () => {
         parses++;
@@ -804,14 +716,14 @@ test("FUSED contamination also reparses an unmarked but potentially incomplete r
       },
     },
   });
-  const panel = referencesPanel(env, section);
-  await panel.render(item);
-  assert.equal(panel.rows().length, 0);
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.equal(panel.refs.length, 0);
   assert.equal(await store.get(item, "PDF"), undefined);
-  await env.fire(350);
+  await env.fire();
   await tick();
   assert.equal(parses, 1);
-  assert.equal(panel.rows().length, 20);
+  assert.equal(panel.refs.length, 20);
   assert.equal(await store.needsPDFRefresh(item), false);
   assert.equal((await store.get(item, "FUSED")).length, 20);
 });
@@ -823,7 +735,7 @@ for (const slot of ["PDF", "FUSED"]) {
       { reader: false },
     );
     let parses = 0;
-    const section = env.section({
+    const model = env.references({
       "../pdf/parser": {
         parsePDFReferences: async () => {
           parses++;
@@ -831,24 +743,24 @@ for (const slot of ["PDF", "FUSED"]) {
         },
       },
     });
-    const panel = referencesPanel(env, section);
-    await panel.render(item);
-    assert.equal(panel.rows().length, 1);
+    const panel = visitor(model);
+    await panel.visit(item);
+    assert.equal(panel.refs.length, 1);
     assert.equal(parses, 0);
     assert.equal(await store.needsPDFRefresh(item), true);
     await store.flush();
-    assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"][slot].t, 1);
+    assert.equal(env.saved()[slot].t, 1);
     openReader();
-    await panel.render(item);
+    await panel.visit(item);
     assert.equal(
       parses,
       0,
       "render schedules rather than awaits local parsing",
     );
-    await env.fire(350);
+    await env.fire();
     await tick();
     assert.equal(parses, 1);
-    assert.equal(panel.rows().length, 20);
+    assert.equal(panel.refs.length, 20);
     assert.equal(await store.needsPDFRefresh(item), false);
   });
 }
@@ -860,7 +772,7 @@ test("repair respects autoRefresh off but ordinary manual refresh still retries"
   });
   env.prefs.set("autoRefresh", false);
   let parses = 0;
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": {
       parsePDFReferences: async () => {
         parses++;
@@ -868,20 +780,17 @@ test("repair respects autoRefresh off but ordinary manual refresh still retries"
       },
     },
   });
-  const panel = referencesPanel(env, section);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   assert.equal(parses, 0);
-  assert.equal(panel.rows().length, 1);
-  await section.refresh(
-    panel.doc.body,
-    item,
-    section.getState(item),
-    () => {},
-    { useCache: true, fromCurrentPage: false },
-  );
+  assert.equal(panel.refs.length, 1);
+  await model.loadReferences(model.listOf(item), {
+    useCache: true,
+    fromCurrentPage: false,
+  });
   assert.equal(parses, 1);
-  assert.equal(panel.rows().length, 20);
+  assert.equal(panel.refs.length, 20);
   assert.equal(await store.needsPDFRefresh(item), false);
 });
 
@@ -891,7 +800,7 @@ test("failed local repair clears old displayed refs, preserves cache, and does n
     FUSED: pdfReferences(16),
   });
   let parses = 0;
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": {
       parsePDFReferences: async () => {
         parses++;
@@ -899,23 +808,23 @@ test("failed local repair clears old displayed refs, preserves cache, and does n
       },
     },
   });
-  const state = section.getState(item);
+  const state = model.listOf(item);
   state.refs = oldMixedReferences();
   state.loadedOnce = true;
-  const panel = referencesPanel(env, section);
-  await panel.render(item);
-  assert.equal(panel.rows().length, 0);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.equal(panel.refs.length, 0);
+  await env.fire();
   await tick();
   assert.equal(parses, 1);
-  await panel.render(item);
-  await env.fire(350);
+  await panel.visit(item);
+  await env.fire();
   assert.equal(parses, 1);
-  assert.equal(panel.rows().length, 0);
+  assert.equal(panel.refs.length, 0);
   assert.equal(await store.get(item, "FUSED"), undefined);
   await store.flush();
-  assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
-  await section.refresh(panel.doc.body, item, state, () => {}, {
+  assert.equal(env.saved().PDF.t, 1);
+  await model.loadReferences(state, {
     useCache: true,
     fromCurrentPage: false,
   });
@@ -927,20 +836,20 @@ test("a new parse that still contains the continuation marker is never displayed
     PDF: oldMixedReferences(),
     API: [reference("Clean API")],
   });
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: async () => oldMixedReferences() },
   });
-  const panel = referencesPanel(env, section);
-  await panel.render(item);
-  assert.equal(panel.rows().length, 1);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.equal(panel.refs.length, 1);
+  await env.fire();
   await tick();
-  assert.equal(panel.rows().length, 1);
-  assert.equal(panel.rows()[0].ref.title, "Clean API");
+  assert.equal(panel.refs.length, 1);
+  assert.equal(panel.refs[0].title, "Clean API");
   assert.equal(await store.needsPDFRefresh(item), true);
   assert.equal(await store.get(item, "PDF"), undefined);
   await store.flush();
-  assert.equal(JSON.parse(env.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
+  assert.equal(env.saved().PDF.t, 1);
 });
 
 for (const failure of ["API", "fusion"]) {
@@ -949,7 +858,7 @@ for (const failure of ["API", "fusion"]) {
       PDF: oldMixedReferences(),
       FUSED: pdfReferences(16),
     });
-    const section = env.section({
+    const model = env.references({
       "../pdf/parser": { parsePDFReferences: async () => pdfReferences() },
       ...(failure === "API"
         ? {
@@ -969,7 +878,7 @@ for (const failure of ["API", "fusion"]) {
           }),
     });
     await assert.rejects(
-      section.fetchReferences(item, section.getState(item), {
+      model.fetchReferences(model.listOf(item), {
         useCache: true,
         fromCurrentPage: false,
       }),
@@ -977,10 +886,9 @@ for (const failure of ["API", "fusion"]) {
     assert.equal(await store.get(item, "FUSED"), undefined);
     assert.equal(await store.needsPDFRefresh(item), true);
     await store.flush();
-    const raw = JSON.parse(env.file.raw).items["1/SHAREDKEY"];
-    assert.equal(raw.PDF.t, 1);
-    assert.equal(raw.FUSED.t, 1);
-    const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+    assert.equal(env.saved().PDF.t, 1);
+    assert.equal(env.saved().FUSED.t, 1);
+    const reopened = fixture({ files: env.files }).storage.refStorage;
     assert.equal(await reopened.get(item, "FUSED"), undefined);
     assert.equal(await reopened.needsPDFRefresh(item), true);
   });
@@ -1018,7 +926,7 @@ test("repair commit obeys save preferences and never alters API or the next host
     );
     assert.equal((await store.get(item, "API"))[0].title, "API intact");
     await store.flush();
-    const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+    const reopened = fixture({ files: env.files }).storage.refStorage;
     assert.equal(await reopened.needsPDFRefresh(item), false);
     item.fields.DOI = "10.5555/b";
     assert.equal(await store.needsPDFRefresh(item), false);
@@ -1043,12 +951,12 @@ test("successful repair with persistence off removes the entire same-host stale 
   });
   env.prefs.set("savePDFReferences", false);
   env.prefs.set("saveAPIReferences", false);
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: async () => pdfReferences() },
   });
   assert.equal(
     (
-      await section.fetchReferences(item, section.getState(item), {
+      await model.fetchReferences(model.listOf(item), {
         useCache: true,
         fromCurrentPage: false,
       })
@@ -1056,34 +964,38 @@ test("successful repair with persistence off removes the entire same-host stale 
     20,
   );
   await store.flush();
-  const reopened = fixture({ raw: env.file.raw }).storage.refStorage;
+  const reopened = fixture({ files: env.files }).storage.refStorage;
   assert.equal(await reopened.get(item, "PDF"), undefined);
   assert.equal(await reopened.get(item, "FUSED"), undefined);
   assert.equal(await reopened.needsPDFRefresh(item), false);
 });
 
 test("repair cleanup preserves another identity's snapshot and delayed repair cannot write the next host", async () => {
-  const original = repairFixture({
-    PDF: oldMixedReferences(),
-    FUSED: pdfReferences(14),
-  });
-  const next = host();
+  const former = host(),
+    next = host();
   next.fields.DOI = "10.5555/b";
-  const otherIdentity = original.env.storage.itemStateKey(next);
-  const raw = JSON.parse(original.env.file.raw);
-  raw.items["1/SHAREDKEY"].FUSED.identity = otherIdentity;
-  const env = fixture({ raw: JSON.stringify(raw) });
+  const { itemStateKey } = fixture().storage;
+  const otherIdentity = itemStateKey(next);
+  const env = fixture({
+    earlier: {
+      "1/SHAREDKEY": {
+        PDF: {
+          t: 1,
+          identity: itemStateKey(former),
+          refs: oldMixedReferences(),
+        },
+        FUSED: { t: 1, identity: otherIdentity, refs: pdfReferences(14) },
+      },
+    },
+  });
   await env.storage.refStorage.commitPDFRepair(
-    original.item,
+    former,
     pdfReferences(),
     pdfReferences(),
     { pdf: false, fused: false },
   );
   await env.storage.refStorage.flush();
-  assert.equal(
-    JSON.parse(env.file.raw).items["1/SHAREDKEY"].FUSED.identity,
-    otherIdentity,
-  );
+  assert.equal(env.saved().FUSED.identity, otherIdentity);
 
   const {
     env: live,
@@ -1092,7 +1004,7 @@ test("repair cleanup preserves another identity's snapshot and delayed repair ca
   } = repairFixture({ PDF: oldMixedReferences() });
   const gate = deferred();
   let parses = 0;
-  const section = live.section({
+  const model = live.references({
     "../pdf/parser": {
       parsePDFReferences: () => {
         parses++;
@@ -1100,8 +1012,8 @@ test("repair cleanup preserves another identity's snapshot and delayed repair ca
       },
     },
   });
-  const state = section.getState(item);
-  const pending = section.fetchReferences(item, state, {
+  const state = model.listOf(item);
+  const pending = model.fetchReferences(state, {
     useCache: true,
     fromCurrentPage: false,
   });
@@ -1117,15 +1029,15 @@ test("repair cleanup preserves another identity's snapshot and delayed repair ca
     "Current host reference",
   );
   await store.flush();
-  assert.equal(JSON.parse(live.file.raw).items["1/SHAREDKEY"].PDF.t, 1);
+  assert.equal(live.saved().PDF.t, 1);
 });
 
-test("another panel's queued repair does not parse again after successful uncached repair", async () => {
+test("another place's queued repair does not parse again after successful uncached repair", async () => {
   const { env, item } = repairFixture({ FUSED: oldMixedReferences() });
   env.prefs.set("savePDFReferences", false);
   env.prefs.set("saveAPIReferences", false);
   let parses = 0;
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": {
       parsePDFReferences: async () => {
         parses++;
@@ -1133,13 +1045,11 @@ test("another panel's queued repair does not parse again after successful uncach
       },
     },
   });
-  const first = referencesPanel(env, section),
-    second = referencesPanel(env, section);
-  await first.render(item);
-  await second.render(item);
-  const callbacks = [...env.timers.values()].filter(
-    (timer) => timer.ms === 350,
-  );
+  const first = visitor(model),
+    second = visitor(model);
+  await first.visit(item);
+  await second.visit(item);
+  const callbacks = [...env.timers.values()].filter(({ ms }) => ms === SETTLE);
   assert.equal(callbacks.length, 2);
   callbacks[0].fn();
   await tick();
@@ -1148,8 +1058,8 @@ test("another panel's queued repair does not parse again after successful uncach
   callbacks[1].fn();
   await tick();
   assert.equal(parses, 1);
-  assert.equal(first.rows().length, 20);
-  assert.equal(second.rows().length, 20);
+  assert.equal(first.refs.length, 20);
+  assert.equal(second.refs.length, 20);
 });
 
 test("references state changes on host edits and old PDF/API completion cannot write or repaint", async () => {
@@ -1166,37 +1076,37 @@ test("references state changes on host edits and old PDF/API completion cannot w
   };
   env.globals.Zotero.Items.get = () => attachment;
   env.globals.Zotero.Reader._readers = [{ itemID: 2 }];
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: () => pdf.promise },
     "../sources": {
       sources: { crossref: {} },
       getReferencesByAPI: () => api.promise,
     },
   });
-  const state = section.getState(item),
-    doc = document(),
-    body = doc.body;
-  body.dataset.itemKey = state.stateKey;
-  const list = doc.createElement("div");
-  list.className = "references-list";
-  body.append(list);
-  state.renders.set(body, () =>
-    assert.fail("old request repainted changed host"),
-  );
-  const pending = section.refresh(body, item, state, () => {}, {
+  const state = model.listOf(item),
+    { key } = state.subject;
+  state.views.add({
+    live: () => true,
+    update: () =>
+      assert.equal(
+        env.storage.itemStateKey(item),
+        key,
+        "old request repainted changed host",
+      ),
+  });
+  const pending = model.loadReferences(state, {
     useCache: false,
     fromCurrentPage: false,
   });
   item.fields.DOI = "10.5555/b";
-  const next = section.getState(item);
+  const next = model.listOf(item);
   assert.notEqual(next, state);
   assert.deepEqual(next.refs, []);
-  body.dataset.itemKey = next.stateKey;
   await env.storage.refStorage.set(
     item,
     "FUSED",
     [reference("New host reference")],
-    next.stateKey,
+    next.subject.key,
   );
   pdf.resolve([reference("Old PDF reference")]);
   api.resolve({ refs: [reference("Old API reference")], source: "crossref" });
@@ -1215,30 +1125,16 @@ test("citation paging discards a response belonging to the host's previous DOI",
   const env = fixture(),
     item = host(),
     wait = deferred();
-  const citations = env.load(
-    "src/ui/citations.ts",
-    { ...env.shared, "../sources": { getCitationsByAPI: () => wait.promise } },
-    "\nexport {states,loadMore};\n",
-  );
-  citations.registerCitationsSection();
-  const pane = env.panes.get("citations"),
-    doc = document();
-  await pane.onAsyncRender({
-    body: doc.body,
-    item,
-    setSectionSummary: () => {},
+  const model = env.citations({
+    "../sources": { getCitationsByAPI: () => wait.promise },
   });
-  const oldKey = env.storage.itemStateKey(item),
-    state = citations.states.get(oldKey);
-  const pending = citations.loadMore(item, state);
+  const panel = visitor(model);
+  await panel.visit(item);
+  const state = panel.list;
+  const pending = model.loadMoreCitations(state);
   item.fields.DOI = "10.5555/b";
-  await pane.onAsyncRender({
-    body: doc.body,
-    item,
-    setSectionSummary: () => {},
-  });
-  const next = citations.states.get(env.storage.itemStateKey(item));
-  assert.notEqual(next, state);
+  await panel.visit(item);
+  assert.notEqual(panel.list, state);
   wait.resolve({
     items: [reference("Old citing paper")],
     source: "openalex",
@@ -1247,77 +1143,64 @@ test("citation paging discards a response belonging to the host's previous DOI",
   });
   await pending;
   assert.deepEqual(state.refs, []);
-  assert.deepEqual(next.refs, []);
-  assert.equal(doc.body.querySelectorAll(".references-row").length, 0);
+  assert.deepEqual(panel.list.refs, []);
+  assert.deepEqual(panel.refs, []);
 });
 
-async function citationPanel(env, getCitationsByAPI) {
-  const citations = env.load("src/ui/citations.ts", {
-    ...env.shared,
-    "../sources": { getCitationsByAPI },
-  });
-  citations.registerCitationsSection();
-  const doc = document(),
-    summaries = [];
-  await env.panes.get("citations").onAsyncRender({
-    body: doc.body,
-    item: host(),
-    setSectionSummary: (value) => summaries.push(value),
-  });
-  const more = doc.body.querySelector(".references-load-more");
-  return {
-    citations,
-    more,
-    summaries,
-    list: doc.body.querySelector(".references-list"),
-    count: doc.body.querySelector(".references-count"),
-    click: () => more.events.get("click")(),
-    rows: () => doc.body.querySelectorAll(".references-row").map((r) => r.ref),
-  };
+/** Someone who asks for the citing papers of a paper page by page. */
+async function citing(env, getCitationsByAPI) {
+  const model = env.citations({ "../sources": { getCitationsByAPI } });
+  const panel = visitor(model);
+  await panel.visit(host());
+  const { list } = panel;
+  return { model, panel, list, more: () => model.loadMoreCitations(list) };
 }
 
-test("trashing an unrelated item preserves active panels including in-flight pages", async () => {
+test("trashing an unrelated item preserves lists on screen including in-flight pages", async () => {
   const env = fixture();
-  const section = env.section();
+  const references = env.references();
   const item = host();
-  const state = section.getState(item);
+  const state = references.listOf(item);
   const next = deferred();
-  const panel = await citationPanel(env, async (_ids, offset) =>
-    offset
-      ? next.promise
-      : {
-          items: [reference("First")],
-          nextOffset: 1,
-          source: "semanticscholar",
-        },
+  const { model, panel, list, more } = await citing(
+    env,
+    async (_ids, offset) =>
+      offset
+        ? next.promise
+        : {
+            items: [reference("First")],
+            nextOffset: 1,
+            source: "semanticscholar",
+          },
   );
-  await panel.click();
-  const pending = panel.click();
+  await more();
+  const pending = more();
   const removed = new Set([item.id + 1]);
-  panel.citations.invalidateCitations(removed);
-  section.invalidatePanelState(removed);
+  model.forgetCitations(removed);
+  references.forgetReferences(removed);
   next.resolve({
     items: [reference("Second")],
     nextOffset: 2,
     source: "semanticscholar",
   });
   await pending;
-  assert.equal(section.getState(item), state);
-  assert.deepEqual(panel.rows(), [reference("First"), reference("Second")]);
-  assert.equal(panel.more.disabled, false);
-  section.invalidatePanelState(new Set([item.id]));
-  assert.notEqual(section.getState(item), state);
-  panel.citations.invalidateCitations(new Set([item.id]));
-  await panel.click();
-  assert.equal(panel.rows().length, 2);
+  assert.equal(references.listOf(item), state);
+  assert.deepEqual(panel.refs, [reference("First"), reference("Second")]);
+  assert.equal(list.loading, false);
+  references.forgetReferences(new Set([item.id]));
+  assert.notEqual(references.listOf(item), state);
+  model.forgetCitations(new Set([item.id]));
+  assert.notEqual(model.listOf(item), list);
+  await more();
+  assert.equal(panel.refs.length, 2, "nobody is asked for what is gone");
 });
 
 test("S2 paging advances across filtered pages and stops on a nonempty final page", async () => {
   const calls = [];
-  const panel = await citationPanel(
+  const { panel, list, more } = await citing(
     fixture(),
-    async (_ids, offset, _, source) => {
-      calls.push([offset, source]);
+    async (_ids, offset, _, { only }) => {
+      calls.push([offset, only]);
       return {
         source: "semanticscholar",
         ...(offset === 0
@@ -1326,14 +1209,15 @@ test("S2 paging advances across filtered pages and stops on a nonempty final pag
       };
     },
   );
-  await panel.click();
-  assert.equal(panel.list.message, "citations-ready");
-  assert.equal(panel.more.style.display, "");
-  await panel.click();
-  assert.deepEqual(panel.rows(), [reference("Final result")]);
-  assert.equal(panel.more.style.display, "none");
-  assert.equal(panel.summaries.at(-1), "1");
-  await panel.click();
+  await more();
+  assert.deepEqual(panel.refs, []);
+  assert.equal(list.exhausted, false, "an empty page isn't the last one");
+  assert.equal(list.total, undefined, "and no answer of none");
+  await more();
+  assert.deepEqual(panel.refs, [reference("Final result")]);
+  assert.equal(list.exhausted, true);
+  assert.equal(list.total, 1);
+  await more();
   assert.deepEqual(calls, [
     [0, undefined],
     [5, "semanticscholar"],
@@ -1343,10 +1227,10 @@ test("S2 paging advances across filtered pages and stops on a nonempty final pag
 test("S2 rejects invalid page cursors and retries the same page without a cached bad response", async () => {
   for (const nextOffset of [0, 5, 5.5, "10", Number.MAX_SAFE_INTEGER + 1]) {
     const calls = [];
-    const panel = await citationPanel(
+    const { panel, list, more } = await citing(
       fixture(),
-      async (_ids, offset, _, source, options) => {
-        calls.push([offset, source, options?.cachePolicy]);
+      async (_ids, offset, _, { only, cachePolicy }) => {
+        calls.push([offset, only, cachePolicy]);
         return {
           source: "semanticscholar",
           ...[
@@ -1357,15 +1241,14 @@ test("S2 rejects invalid page cursors and retries the same page without a cached
         };
       },
     );
-    await panel.click();
-    await panel.click();
-    assert.deepEqual(panel.rows(), [reference("First")]);
-    assert.match(panel.count.textContent, /panel-load-failed/);
-    assert.equal(panel.more.disabled, false);
-    await panel.click();
+    await more();
+    await more();
+    assert.deepEqual(panel.refs, [reference("First")]);
+    assert.deepEqual([list.failed, list.loading], [true, false]);
+    await more();
     assert.deepEqual(calls[2], [5, "semanticscholar", "refresh"]);
-    assert.deepEqual(panel.rows(), [reference("First"), reference("Last")]);
-    assert.doesNotMatch(panel.count.textContent, /panel-load-failed/);
+    assert.deepEqual(panel.refs, [reference("First"), reference("Last")]);
+    assert.equal(list.failed, false);
   }
 });
 
@@ -1376,7 +1259,7 @@ test("citations dedupe shared identifiers even when DOI availability changes", a
     c = ref({ PMID: "123" }),
     d = ref({ PMID: "456" }),
     conflict = ref({ s2: "alpha", DOI: "10.5555/different" });
-  const panel = await citationPanel(fixture(), async (_ids, offset) => ({
+  const { panel, more } = await citing(fixture(), async (_ids, offset) => ({
     source: "semanticscholar",
     ...(offset === 0
       ? { items: [a, b, c, reference("")], nextOffset: 4 }
@@ -1393,9 +1276,9 @@ test("citations dedupe shared identifiers even when DOI availability changes", a
           ],
         }),
   }));
-  await panel.click();
-  await panel.click();
-  assert.deepEqual(panel.rows(), [
+  await more();
+  await more();
+  assert.deepEqual(panel.refs, [
     a,
     b,
     c,
@@ -1430,25 +1313,28 @@ test("OpenAlex paging retains its page size when preferences change mid-list", a
       },
     },
   });
-  const panel = await citationPanel(env, async (_ids, offset, limit) => ({
-    source: "openalex",
-    ...(await openalex.getCitations({ openAlex: "W0" }, offset, limit)),
-  }));
+  const { panel, list, more } = await citing(
+    env,
+    async (_ids, offset, limit) => ({
+      source: "openalex",
+      ...(await openalex.getCitations({ openAlex: "W0" }, offset, limit)),
+    }),
+  );
   env.prefs.set("citationsPageSize", 25);
-  await panel.click();
+  await more();
   env.prefs.set("citationsPageSize", 50);
-  await panel.click();
-  await panel.click();
+  await more();
+  await more();
   assert.deepEqual(calls, [
     [25, 1],
     [25, 2],
     [25, 3],
   ]);
   assert.deepEqual(
-    panel.rows().map((r) => r.identifiers.openAlex),
-    works.map((w) => w.id),
+    panel.refs.map((ref) => ref.identifiers.openAlex),
+    works.map((work) => work.id),
   );
-  assert.equal(panel.more.style.display, "none");
+  assert.equal(list.exhausted, true);
 });
 
 test("related recommendations cannot cache or paint an obsolete host response", async () => {
@@ -1457,37 +1343,37 @@ test("related recommendations cannot cache or paint an obsolete host response", 
     old = deferred(),
     fresh = deferred();
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: () => (++calls === 1 ? old.promise : fresh.promise),
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  const oldKey = env.storage.itemStateKey(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   item.fields.DOI = "10.5555/b";
-  await panel.render(item);
-  await env.fire(350);
+  await panel.visit(item);
+  await env.fire();
   old.resolve(relatedResult([reference("Old recommendation")]));
   await tick();
-  assert.equal(related.cache.has(oldKey), false);
+  assert.equal(model.keptCount(), 0);
+  assert.deepEqual(panel.titles(), []);
   fresh.resolve(relatedResult([reference("Current recommendation")]));
   await tick();
   assert.equal(
-    related.cache.get(env.storage.itemStateKey(item)).result.items[0].ref.title,
+    model.kept(item).result.items[0].ref.title,
     "Current recommendation",
   );
-  assert.equal(panel.rows()[0].ref.title, "Current recommendation");
+  assert.deepEqual(panel.titles(), ["Current recommendation"]);
 });
 
-test("related renders the first partial result before final completion and caches only the final result", async () => {
+test("related shows the first partial result before final completion and keeps only the final result", async () => {
   const env = fixture(),
     item = host(),
     wait = deferred(),
     calls = [];
   let publish;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: (ids, limit, partial, current) => {
         calls.push({ ids, limit, current });
@@ -1496,20 +1382,18 @@ test("related renders the first partial result before final completion and cache
       },
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  assert.equal(calls.length, 0, "render does not await provider requests");
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.equal(calls.length, 0, "nobody is asked while browsing");
+  await env.fire();
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].ids, { DOI: "10.5555/a" });
   assert.equal(calls[0].limit, 40);
   assert.equal(calls[0].current(), true);
   publish(relatedResult([reference("First provider")], { complete: false }));
   assert.deepEqual(panel.titles(), ["First provider"]);
-  assert.equal(panel.status(), "related-loading-more");
-  assert.equal(panel.list().getAttribute("aria-busy"), "true");
-  assert.equal(panel.reload().disabled, true);
-  assert.equal(related.cache.size, 0);
+  assert.equal(panel.busy, true);
+  assert.equal(model.keptCount(), 0);
   const final = relatedResult([
     reference("First provider"),
     reference("Second provider"),
@@ -1519,36 +1403,22 @@ test("related renders the first partial result before final completion and cache
   wait.resolve(final);
   await tick();
   assert.deepEqual(panel.titles(), ["First provider", "Second provider"]);
-  assert.equal(panel.status(), "related-ranking");
-  assert.equal(panel.list().getAttribute("aria-busy"), "false");
-  assert.equal(panel.reload().disabled, false);
-  assert.equal(panel.summaries.at(-1), "2");
-  assert.equal(
-    panel.rows()[0].querySelector(".references-related-reason").textContent,
-    "related-source-rank · related-source-rank",
+  assert.equal(panel.busy, false);
+  assert.deepEqual(
+    panel.list.evidence,
+    final.items.map(({ evidence }) => evidence),
   );
-  assert.equal(related.cache.get(env.storage.itemStateKey(item)).result, final);
-  assert.equal(
-    typeof related.cache.get(env.storage.itemStateKey(item)).time,
-    "number",
-  );
+  assert.equal(model.kept(item).result, final);
+  assert.equal(typeof model.kept(item).savedAt, "number");
 });
 
-for (const change of [
-  "collapse",
-  "destroy",
-  "detach",
-  "switch",
-  "hidden",
-  "shutdown",
-  "identity",
-]) {
+for (const change of ["hidden", "left", "switch", "shutdown", "identity"]) {
   test(`related drops partial/final completion after ${change}`, async () => {
     const env = fixture(),
       item = host(),
       wait = deferred();
     let publish, current;
-    const related = env.related({
+    const model = env.related({
       "../sources": {
         getRelatedByAPI: (_ids, _limit, partial, owns) => {
           publish = partial;
@@ -1557,46 +1427,37 @@ for (const change of [
         },
       },
     });
-    const panel = relatedPanel(env, related);
-    await panel.render(item);
-    await env.fire(350);
+    const panel = visitor(model);
+    await panel.visit(item);
+    await env.fire();
     publish(relatedResult([reference("Visible partial")], { complete: false }));
-    if (change === "collapse") panel.toggle(false);
-    if (change === "destroy") panel.pane.onDestroy({ body: panel.doc.body });
-    if (change === "detach") panel.section.root = false;
-    if (change === "hidden") panel.doc.hidden = true;
+    if (change === "hidden") panel.shown = false;
+    if (change === "left") panel.leave();
     if (change === "shutdown") env.globals.addon.data.alive = false;
     if (change === "identity") item.fields.DOI = "10.5555/changed";
     if (change === "switch") {
       const next = host(2);
       next.key = "OTHERKEY";
       next.fields.DOI = "10.5555/next";
-      panel.pane.onItemChange({
-        setSectionSummary() {},
-        body: panel.doc.body,
-        item: next,
-        setEnabled: () => {},
-      });
-      await panel.render(next);
+      await panel.visit(next);
     }
-    const before = panel.doc.body.textContent;
-    const summaries = panel.summaries.length;
+    const { painted, refs } = panel;
     assert.equal(current(), false, "source cancellation predicate is live");
     publish(relatedResult([reference("Late partial")], { complete: false }));
     wait.resolve(relatedResult([reference("Late final")]));
     await tick();
-    assert.equal(panel.doc.body.textContent, before);
-    assert.equal(panel.summaries.length, summaries);
-    assert.equal(related.cache.size, 0);
+    assert.equal(panel.painted, painted);
+    assert.equal(panel.refs, refs);
+    assert.equal(model.keptCount(), 0);
   });
 }
 
-test("related cancels collapsed/destroyed debounce work and retries when reopened", async () => {
-  for (const change of ["collapse", "destroy"]) {
+test("related cancels work that is only planned when the list is hidden or left, and retries later", async () => {
+  for (const change of ["hidden", "left"]) {
     const env = fixture(),
       item = host();
     let calls = 0;
-    const related = env.related({
+    const model = env.related({
       "../sources": {
         getRelatedByAPI: async () => {
           calls++;
@@ -1604,29 +1465,29 @@ test("related cancels collapsed/destroyed debounce work and retries when reopene
         },
       },
     });
-    const panel = relatedPanel(env, related);
-    await panel.render(item);
-    if (change === "collapse") panel.toggle(false);
-    else panel.pane.onDestroy({ body: panel.doc.body });
-    await env.fire(350);
+    const panel = visitor(model);
+    await panel.visit(item);
+    if (change === "hidden") await panel.turn(false);
+    else panel.leave();
+    await env.fire();
     assert.equal(calls, 0, change);
-    assert.equal(related.cache.size, 0);
-    if (change === "collapse") panel.toggle(true);
-    else await panel.render(item);
-    await env.fire(350);
+    assert.equal(model.keptCount(), 0);
+    if (change === "hidden") await panel.turn(true);
+    else await panel.visit(item);
+    await env.fire();
     assert.equal(calls, 1, change);
     assert.deepEqual(panel.titles(), ["Fresh result"]);
   }
 });
 
-test("related reopening an interrupted request starts a fresh generation without caching the late old result", async () => {
+test("related reopening an interrupted request starts a fresh one without keeping the late old result", async () => {
   const env = fixture(),
     item = host(),
     old = deferred(),
     fresh = deferred(),
     owns = [];
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: (_ids, _limit, _partial, current) => {
         owns.push(current);
@@ -1634,35 +1495,34 @@ test("related reopening an interrupted request starts a fresh generation without
       },
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
-  panel.toggle(false);
-  assert.equal(panel.list().getAttribute("aria-busy"), "false");
-  assert.equal(panel.reload().disabled, false);
-  panel.toggle(true);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  await panel.turn(false);
+  assert.equal(panel.list.loading, false);
+  await panel.turn(true);
+  await env.fire();
   assert.equal(calls, 2);
   assert.equal(owns[0](), false);
   assert.equal(owns[1](), true);
   old.resolve(relatedResult([reference("Abandoned request")]));
   await tick();
-  assert.equal(related.cache.size, 0);
+  assert.equal(model.keptCount(), 0);
   assert.deepEqual(panel.titles(), []);
   fresh.resolve(relatedResult([reference("Retried request")]));
   await tick();
   assert.deepEqual(panel.titles(), ["Retried request"]);
-  assert.equal(related.cache.size, 1);
+  assert.equal(model.keptCount(), 1);
 });
 
-test("related row/import enrichment cannot mutate cached provider metadata or later cached views", async () => {
+test("what happens to related rows cannot reach the kept answer or later rows", async () => {
   const env = fixture(),
-    item = host();
+    item = host(),
+    manual = host(3);
   const ref = {
     ...reference("Provider paper"),
     text: "Provider description",
     identifiers: { DOI: "10.5555/recommended" },
-    tags: [{ tag: "Evidence" }, "Original"],
     firstAuthors: ["First Author"],
     correspondingAuthors: ["Corresponding Author"],
     references: [
@@ -1675,7 +1535,7 @@ test("related row/import enrichment cannot mutate cached provider metadata or la
   const result = relatedResult([ref]),
     snapshot = JSON.parse(JSON.stringify(result));
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: async () => {
         calls++;
@@ -1683,75 +1543,38 @@ test("related row/import enrichment cannot mutate cached provider metadata or la
       },
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
-  const rendered = panel.rows()[0].ref;
-  assert.notEqual(rendered, ref);
-  assert.equal(rendered.text, "Provider description");
-  rendered.libItemID = 99;
-  rendered.identifiers.DOI = "10.5555/import-enriched";
-  rendered.authors.push("Enriched Author");
-  rendered.tags[0].tag = "Modified";
-  rendered.tags.push("Extra");
-  rendered.firstAuthors.push("Enriched First Author");
-  rendered.correspondingAuthors.push("Enriched Corresponding Author");
-  rendered.references[0].identifiers.DOI = "10.5555/nested-enrichment";
-  rendered.references.push(reference("Extra nested reference"));
-  rendered.text = "Modified row description";
-  assert.deepEqual(
-    related.cache.get(env.storage.itemStateKey(item)).result,
-    snapshot,
-  );
-  await panel.render(item);
-  await env.fire(350);
-  assert.equal(calls, 1, "reopen uses the valid final cache");
-  assert.deepEqual(panel.rows()[0].ref, ref);
-  assert.equal(panel.rows()[0].ref.libItemID, undefined);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  const [row] = panel.refs;
+  assert.notEqual(row, ref);
+  assert.equal(row.text, "Provider description");
+  row.libItemID = 99;
+  row.identifiers.DOI = "10.5555/import-enriched";
+  row.authors.push("Enriched Author");
+  row.firstAuthors.push("Enriched First Author");
+  row.correspondingAuthors.push("Enriched Corresponding Author");
+  row.references[0].identifiers.DOI = "10.5555/nested-enrichment";
+  row.references.push(reference("Extra nested reference"));
+  row.text = "Modified row description";
+  assert.deepEqual(model.kept(item).result, snapshot);
+  await panel.visit(item);
+  assert.equal(panel.refs[0], row, "the same answer keeps its rows");
+
+  // A new link of the user's puts the list together again.
+  manual.fields.title = "Linked meanwhile";
+  manual.fields.DOI = "10.5555/manual";
+  manual.getCreators = () => [];
+  item.relatedItems = ["MANUAL"];
+  env.globals.Zotero.Items.getByLibraryAndKey = () => manual;
+  await panel.visit(item);
+  await env.fire();
+  assert.equal(calls, 1, "the kept answer is still good");
+  assert.deepEqual(panel.titles(), ["Linked meanwhile", "Provider paper"]);
+  assert.deepEqual(panel.refs[1], ref);
 });
 
-test("related visibility changes cancel pending work, resume it, and dispose listeners", async () => {
-  const env = fixture(),
-    item = host(),
-    old = deferred(),
-    fresh = deferred();
-  let calls = 0;
-  const related = env.related({
-    "../sources": {
-      getRelatedByAPI: () => (++calls === 1 ? old.promise : fresh.promise),
-    },
-  });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  assert.equal(panel.doc.events.get("visibilitychange").size, 1);
-  await env.fire(350);
-  panel.doc.hidden = true;
-  panel.doc.dispatch("visibilitychange");
-  old.resolve(relatedResult([reference("Hidden completion")]));
-  await tick();
-  assert.deepEqual(panel.titles(), []);
-  assert.equal(related.cache.size, 0);
-  panel.doc.hidden = false;
-  panel.doc.dispatch("visibilitychange");
-  await env.fire(350);
-  assert.equal(calls, 2);
-  fresh.resolve(relatedResult([reference("Visible retry")]));
-  await tick();
-  assert.deepEqual(panel.titles(), ["Visible retry"]);
-  await panel.render(item);
-  assert.equal(
-    panel.doc.events.get("visibilitychange").size,
-    1,
-    "rerender removes the previous listener",
-  );
-  panel.pane.onDestroy({ body: panel.doc.body });
-  assert.equal(panel.doc.events.get("visibilitychange").size, 0);
-  panel.doc.dispatch("visibilitychange");
-  await env.fire(350);
-  assert.equal(calls, 2, "destroyed visibility callbacks cannot restart work");
-});
-
-test("related failure is not cached and explicit refresh retries while keeping manual links", async () => {
+test("related failure is not kept and an explicit refresh retries while the user's links stay", async () => {
   const env = fixture(),
     item = host(),
     manual = host(3);
@@ -1761,7 +1584,7 @@ test("related failure is not cached and explicit refresh retries while keeping m
   item.relatedItems = ["MANUAL"];
   env.globals.Zotero.Items.getByLibraryAndKey = () => manual;
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: async () =>
         ++calls === 1
@@ -1774,24 +1597,22 @@ test("related failure is not cached and explicit refresh retries while keeping m
           : relatedResult([reference("Recovered recommendation")]),
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   assert.deepEqual(panel.titles(), ["Manual paper retained on failure"]);
-  assert.equal(panel.status(), "panel-load-failed");
-  assert.equal(related.cache.size, 0);
-  assert.equal(panel.reload().disabled, false);
-  panel.reload().events.get("click")();
-  await tick();
+  assert.equal(model.keptCount(), 0);
+  assert.equal(panel.busy, false);
+  await model.loadRelated(panel.list, true);
   assert.equal(calls, 2);
   assert.deepEqual(panel.titles(), [
     "Manual paper retained on failure",
     "Recovered recommendation",
   ]);
-  assert.equal(related.cache.size, 1);
+  assert.equal(model.keptCount(), 1);
 });
 
-test("related no-identifier items retain manual links without making provider requests", async () => {
+test("related items without an identifier show the user's links and ask nobody", async () => {
   const env = fixture(),
     item = host(),
     manual = host(3);
@@ -1800,26 +1621,25 @@ test("related no-identifier items retain manual links without making provider re
   manual.getCreators = () => [];
   item.relatedItems = ["MANUAL"];
   env.globals.Zotero.Items.getByLibraryAndKey = () => manual;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
-      getRelatedByAPI: () =>
-        assert.fail("missing identifier must not trigger provider request"),
+      getRelatedByAPI: () => assert.fail("asked without an identifier"),
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.equal(env.planned(), 0);
+  await model.loadRelated(panel.list, true);
   assert.deepEqual(panel.titles(), ["Local relation"]);
-  assert.equal(panel.status(), "related-no-identifier");
-  assert.equal(panel.reload().disabled, true);
-  assert.equal(related.cache.size, 0);
+  assert.equal(model.hasRelatedSource(panel.list.subject), false);
+  assert.equal(model.keptCount(), 0);
 });
 
-test("related distinguishes empty success, incomplete empty results, and unavailable providers", async () => {
-  for (const [statuses, message, cached] of [
-    [["ready", "ready"], "related-empty-result", true],
-    [["ready", "unavailable"], "related-partial-empty", false],
-    [["unavailable", "unavailable"], "panel-load-failed", false],
+test("related keeps an answer of none, but not one that a source is missing from", async () => {
+  for (const [statuses, kept] of [
+    [["ready", "ready"], true],
+    [["ready", "unavailable"], false],
+    [["unavailable", "unavailable"], false],
   ]) {
     const env = fixture(),
       item = host();
@@ -1829,28 +1649,22 @@ test("related distinguishes empty success, incomplete empty results, and unavail
         { source: "openalex", status: statuses[1], count: 0 },
       ],
     });
-    const related = env.related({
+    const model = env.related({
       "../sources": { getRelatedByAPI: async () => result },
     });
-    const panel = relatedPanel(env, related);
-    await panel.render(item);
-    await env.fire(350);
-    assert.equal(panel.list().message, message);
-    assert.equal(related.cache.has(env.storage.itemStateKey(item)), cached);
-    if (message === "panel-load-failed")
-      assert.equal(
-        panel.status(),
-        "",
-        "failure is not duplicated in status and list",
-      );
+    const panel = visitor(model);
+    await panel.visit(item);
+    await env.fire();
+    assert.deepEqual(panel.titles(), []);
+    assert.equal(!!model.kept(item), kept);
   }
 });
 
-test("related partial provider failure keeps useful recommendations but does not freeze them in cache", async () => {
+test("related partial provider failure keeps useful recommendations but asks again next time", async () => {
   const env = fixture(),
     item = host();
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: async () => {
         calls++;
@@ -1863,24 +1677,23 @@ test("related partial provider failure keeps useful recommendations but does not
       },
     },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   assert.deepEqual(panel.titles(), ["Available provider paper"]);
-  assert.equal(panel.status(), "related-partial");
-  assert.equal(related.cache.size, 0);
-  await panel.render(item);
-  await env.fire(350);
+  assert.equal(model.keptCount(), 0);
+  await panel.visit(item);
+  await env.fire();
   assert.equal(calls, 2, "a new view can retry the missing provider");
 });
 
-test("related cache reuse does not extend TTL and an expired result is fetched again", async () => {
+test("related reuse does not extend the time an answer is kept, and an expired one is fetched again", async () => {
   const env = fixture(),
     item = host(),
     cached = relatedResult([reference("Cached result")]),
     fresh = relatedResult([reference("Fresh result")]);
   let calls = 0;
-  const related = env.related({
+  const model = env.related({
     "../sources": {
       getRelatedByAPI: async () => {
         calls++;
@@ -1888,25 +1701,25 @@ test("related cache reuse does not extend TTL and an expired result is fetched a
       },
     },
   });
-  const key = env.storage.itemStateKey(item),
-    time = Date.now() - 10000;
-  related.cache.set(key, { result: cached, time });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
+  const time = Date.now() - 10000,
+    list = model.listOf(item);
+  Object.assign(list, { result: cached, savedAt: time });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   assert.equal(calls, 0);
   assert.deepEqual(panel.titles(), ["Cached result"]);
-  assert.equal(related.cache.get(key).time, time);
-  related.cache.get(key).time = Date.now() - 31 * 60 * 1000;
-  await panel.render(item);
-  await env.fire(350);
+  assert.equal(list.savedAt, time);
+  list.savedAt = Date.now() - 31 * 60 * 1000;
+  await panel.visit(item);
+  await env.fire();
   assert.equal(calls, 1);
   assert.deepEqual(panel.titles(), ["Fresh result"]);
-  assert.equal(related.cache.get(key).result, fresh);
-  assert(related.cache.get(key).time > time);
+  assert.equal(list.result, fresh);
+  assert(list.savedAt > time);
 });
 
-test("related provider display cap does not consume or truncate manual links", async () => {
+test("related provider display cap does not consume or truncate the user's links", async () => {
   const env = fixture(),
     item = host();
   const manuals = Array.from({ length: 22 }, (_, index) => {
@@ -1925,22 +1738,19 @@ test("related provider display cap does not consume or truncate manual links", a
       identifiers: { DOI: `10.5555/recommendation-${index + 1}` },
     })),
   );
-  const related = env.related({
+  const model = env.related({
     "../sources": { getRelatedByAPI: async () => result },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
-  assert.equal(panel.rows().length, 42);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  assert.equal(panel.refs.length, 42);
   assert.deepEqual(
     panel.titles().slice(0, 22),
     manuals.map((entry) => entry.fields.title),
   );
   assert.equal(panel.titles().at(-1), "Recommendation 20");
-  assert.equal(
-    related.cache.get(env.storage.itemStateKey(item)).result.items.length,
-    25,
-  );
+  assert.equal(model.kept(item).result.items.length, 25);
 });
 
 test("related preserves an ambiguous ID bridge already retained by real rank fusion", async () => {
@@ -1968,25 +1778,24 @@ test("related preserves an ambiguous ID bridge already retained by real rank fus
     3,
     "core retains a bridge matching two mutually conflicting identities",
   );
-  const related = env.related({
+  const model = env.related({
     "../sources": { getRelatedByAPI: async () => result },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   assert.deepEqual(
     panel.titles(),
     result.items.map(({ ref }) => ref.title),
-    "UI only excludes host/manual records, never greedily deduplicates the fused pool again",
+    "only the paper itself and the user's links are left out of the pool",
   );
-  assert.equal(panel.rows().length, 3);
   assert.deepEqual(
-    panel.rows().map(({ ref }) => ref.identifiers),
+    panel.refs.map((ref) => ref.identifiers),
     result.items.map(({ ref }) => ref.identifiers),
   );
 });
 
-test("related preserves manual links first, deduplicates strict IDs, and does not drop distinct same-title papers", async () => {
+test("related puts the user's links first, deduplicates strict IDs, and does not drop distinct same-title papers", async () => {
   const env = fixture(),
     item = host(),
     manual = host(3),
@@ -2019,464 +1828,59 @@ test("related preserves manual links first, deduplicates strict IDs, and does no
       identifiers: { DOI: "10.5555/fresh" },
     },
   ]);
-  const related = env.related({
+  const model = env.related({
     "../sources": { getRelatedByAPI: async () => result },
   });
-  const panel = relatedPanel(env, related);
-  await panel.render(item);
+  const panel = visitor(model);
+  await panel.visit(item);
   assert.deepEqual(panel.titles(), ["Manually linked paper"]);
-  assert.equal(
-    panel.rows()[0].querySelector(".references-related-reason").textContent,
-    "related-manual",
-  );
-  await env.fire(350);
+  assert.deepEqual(panel.list.evidence, [undefined], "linked by the user");
+  await env.fire();
   assert.deepEqual(panel.titles(), [
     "Manually linked paper",
     "Paper A",
     "Paper A",
     "Fresh recommendation",
   ]);
-  assert.equal(panel.rows()[0].ref.libItemID, manual.id);
+  assert.equal(panel.refs[0].libItemID, manual.id);
+  assert.deepEqual(
+    panel.list.evidence.map((reason) => reason?.[0].rank),
+    [undefined, 3, 4, 5],
+    "a paper keeps the rank it had among all",
+  );
   assert.equal(
-    related.cache.get(env.storage.itemStateKey(item)).result.items.length,
+    model.kept(item).result.items.length,
     5,
-    "presentation filtering does not rewrite provider cache",
+    "what is shown does not change what is kept",
   );
 });
 
-test("graph builds cannot cache or paint after host identity changes", async () => {
-  const env = fixture(),
-    item = host(),
-    wait = deferred(),
-    painted = [];
-  const graph = env.load(
-    "src/ui/graphSection.ts",
-    {
-      ...env.shared,
-      "../graph/build": { buildGraph: () => wait.promise },
-      "../graph/view": {
-        GraphView: class {
-          destroy() {}
-          setData(data) {
-            painted.push(data);
-          }
-        },
-      },
-      "../core/importer": {},
-      "../core/libmatch": {},
-    },
-    "\nexport {renderGraph,dataCache};\n",
-  );
-  const doc = document();
-  for (const className of [
-    "references-graph-container",
-    "references-graph-status",
-  ]) {
-    const child = doc.createElement("div");
-    child.className = className;
-    doc.body.append(child);
-  }
-  const pending = graph.renderGraph(doc.body, item, () => {});
-  item.fields.DOI = "10.5555/b";
-  wait.resolve({
-    originId: "W1",
-    nodes: [
-      {
-        id: "W1",
-        kind: "origin",
-        inLibrary: false,
-        ref: reference("Old graph"),
-      },
-    ],
-    edges: [],
-  });
-  await pending;
-  assert.equal(graph.dataCache.size, 0);
-  assert.equal(painted.length, 0);
-});
-
-test("graph node imports do not relate or repaint after host changes, deletion or shutdown", async () => {
-  for (const change of ["identity", "delete", "shutdown", "unchanged"]) {
-    const env = fixture(),
-      item = host(),
-      wait = deferred(),
-      relations = [],
-      painted = [];
-    const graph = env.load(
-      "src/ui/graphSection.ts",
-      {
-        ...env.shared,
-        "../graph/build": {},
-        "../graph/view": {},
-        "../core/importer": {
-          importReference: () => wait.promise,
-          addRelation: async (...args) => relations.push(args),
-        },
-        "../core/libmatch": { isRelated: () => false },
-      },
-      "\nexport {importNode};\n",
-    );
-    const node = {
-      id: "W2",
-      kind: "reference",
-      inLibrary: false,
-      ref: reference("Imported graph work"),
-    };
-    const pending = graph.importNode(item, node, {
-      setInLibrary: (...args) => painted.push(args),
-    });
-    if (change === "identity") item.fields.DOI = "10.5555/b";
-    if (change === "delete") item.deleted = true;
-    if (change === "shutdown") env.globals.addon.data.alive = false;
-    wait.resolve({ id: 99 });
-    await pending;
-    assert.equal(relations.length, change === "unchanged" ? 1 : 0, change);
-    assert.equal(painted.length, change === "unchanged" ? 1 : 0, change);
-    assert.equal(node.inLibrary, change === "unchanged", change);
-    assert.equal(node.ref.libItemID, change === "unchanged" ? 99 : undefined);
-  }
-});
-
-test("graph node import completion does not repaint if the host changes during relation save", async () => {
-  const env = fixture(),
-    item = host(),
-    wait = deferred(),
-    painted = [];
-  const graph = env.load(
-    "src/ui/graphSection.ts",
-    {
-      ...env.shared,
-      "../graph/build": {},
-      "../graph/view": {},
-      "../core/importer": {
-        importReference: async () => ({ id: 99 }),
-        addRelation: () => wait.promise,
-      },
-      "../core/libmatch": { isRelated: () => false },
-    },
-    "\nexport {importNode};\n",
-  );
-  const node = {
-    id: "W2",
-    kind: "reference",
-    inLibrary: false,
-    ref: reference("Imported graph work"),
-  };
-  const pending = graph.importNode(item, node, {
-    setInLibrary: (...args) => painted.push(args),
-  });
-  await tick();
-  item.fields.DOI = "10.5555/b";
-  wait.resolve();
-  await pending;
-  assert.equal(painted.length, 0);
-  assert.equal(node.inLibrary, false);
-  assert.equal(node.ref.libItemID, undefined);
-});
-
-test("graph navigation revalidates cached bindings in the current library and rejects obsolete views", async () => {
-  for (const scenario of [
-    "stale-binding",
-    "valid",
-    "detached",
-    "obsolete-before-start",
-    "failed-match",
-  ]) {
-    const env = fixture(),
-      wait = deferred(),
-      selected = [],
-      matchedLibraries = [];
-    const win = {
-      Zotero_Tabs: {
-        select: () => {
-          throw new Error("Native item selection chooses the library tab");
-        },
-      },
-      ZoteroPane: { selectItem: (id) => selected.push(id) },
-    };
-    const graph = env.load(
-      "src/ui/graphSection.ts",
-      {
-        ...env.shared,
-        "../utils/window": {
-          ...env.shared["../utils/window"],
-          getWin: () => {
-            throw new Error("Use the document's owning window");
-          },
-        },
-        "../graph/build": {},
-        "../graph/view": {},
-        "../core/importer": {},
-        "../core/libmatch": {
-          libraryIndex: {
-            match: (_ref, libraryID) => {
-              matchedLibraries.push(libraryID);
-              if (scenario === "failed-match")
-                throw new Error("Synthetic unavailable library");
-              return wait.promise;
-            },
-          },
-        },
-      },
-      "\nexport {nodeClicked};\n",
-    );
-    const node = {
-      id: "W2",
-      kind: "reference",
-      inLibrary: true,
-      ref: { ...reference("Originally matched paper"), libItemID: 77 },
-    };
-    let current = scenario !== "obsolete-before-start";
-    const pending = graph.nodeClicked(
-      node,
-      2,
-      { ownerDocument: { defaultView: win }, closest: () => null },
-      () => current,
-    );
-    if (scenario === "detached") current = false;
-    wait.resolve(scenario === "stale-binding" ? undefined : { id: 99 });
-    await pending;
-    assert.deepEqual(selected, scenario === "valid" ? [99] : [], scenario);
-    assert.deepEqual(
-      matchedLibraries,
-      scenario === "obsolete-before-start" ? [] : [2],
-      scenario,
-    );
-  }
-});
-
-test("an already opened graph hover card cannot import after its host or graph changes", async () => {
-  for (const change of ["identity", "detached", "generation", "unchanged"]) {
-    const env = fixture(),
-      item = host(),
-      doc = document();
-    env.prefs.set("showPopup", true);
-    let actions,
-      imports = 0;
-    const graph = env.load(
-      "src/ui/graphSection.ts",
-      {
-        ...env.shared,
-        "../graph/build": {},
-        "../graph/view": {},
-        "../core/importer": {
-          importReference: async () => {
-            imports++;
-            return { id: 99 };
-          },
-          addRelation: async () => {},
-        },
-        "../core/libmatch": { isRelated: () => false },
-        "./rows": {
-          getCurrentPopup: () => undefined,
-          showRefPopup: (_ref, _rect, _position, _id, callbacks) => {
-            actions = callbacks;
-            return {};
-          },
-        },
-      },
-      "\nexport {makeHoverHandler,requests};\n",
-    );
-    const hover = graph.makeHoverHandler(doc.body, item);
-    hover(
-      {
-        id: "W2",
-        kind: "reference",
-        inLibrary: false,
-        ref: reference("Graph reference"),
-      },
-      { x: 0, y: 0, width: 10, height: 10 },
-    );
-    await env.fire(550);
-    assert.ok(actions);
-    if (change === "identity") item.fields.DOI = "10.5555/b";
-    if (change === "detached") doc.body.root = false;
-    if (change === "generation") graph.requests.set(doc.body, 1);
-    actions.onImport();
-    await tick();
-    assert.equal(imports, change === "unchanged" ? 1 : 0, change);
-  }
-});
-
-test("an already opened graph context menu cannot import after a host edit", async () => {
-  for (const changed of [false, true]) {
-    const env = fixture(),
-      item = host(),
-      doc = document();
-    let imports = 0;
-    doc.createXULElement = (tag) => {
-      const element = doc.createElement(tag);
-      element.openPopupAtScreen = () => {};
-      return element;
-    };
-    doc.getElementById = () => undefined;
-    doc.querySelector = () => undefined;
-    doc.documentElement = doc.body;
-    const graph = env.load(
-      "src/ui/graphSection.ts",
-      {
-        ...env.shared,
-        "../utils/window": {
-          ...env.shared["../utils/window"],
-          getWin: () => ({ document: doc }),
-        },
-        "../graph/build": {},
-        "../graph/view": {},
-        "../core/importer": {
-          importReference: async () => {
-            imports++;
-            return { id: 99 };
-          },
-          addRelation: async () => {},
-        },
-        "../core/libmatch": { isRelated: () => false },
-      },
-      "\nexport {showNodeMenu};\n",
-    );
-    graph.showNodeMenu(
-      doc.body,
-      item,
-      () => {},
-      {
-        id: "W2",
-        kind: "reference",
-        inLibrary: false,
-        ref: reference("Graph reference"),
-      },
-      0,
-      0,
-    );
-    const command = doc.body.children[0].children[0];
-    assert.equal(command.attributes.get("label"), "graph-menu-import");
-    if (changed) item.fields.DOI = "10.5555/b";
-    command.events.get("command")();
-    await tick();
-    assert.equal(imports, changed ? 0 : 1);
-  }
-});
-
-test("citations unsubscribe old bodies on item switch and destruction while retaining data", async () => {
+test("a list that was left keeps its papers and nothing of the place it was shown in", async () => {
   const env = fixture(),
     item = host();
-  const citations = env.load(
-    "src/ui/citations.ts",
-    {
-      ...env.shared,
-      "../sources": {
-        getCitationsByAPI: async () => ({
-          items: [reference("Citing paper")],
-          source: "openalex",
-          nextOffset: 1,
-        }),
-      },
+  const model = env.references({
+    "../sources": {
+      getReferencesByAPI: async () => ({
+        refs: [reference("Loaded")],
+        source: "crossref",
+        status: "ok",
+      }),
     },
-    "\nexport { states, loadMore };\n",
-  );
-  citations.registerCitationsSection();
-  const pane = env.panes.get("citations"),
-    doc = document();
-  const render = (item) =>
-    pane.onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  await render(item);
-  const first = citations.states.get(env.storage.itemStateKey(item));
-  await citations.loadMore(item, first);
-  const oldList = [...first.doms][0].list;
-  assert.equal(first.doms.size, 1);
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  const first = panel.list;
+  assert.equal(first.views.size, 1);
   const other = host(2);
   other.key = "OTHER";
-  await render(other);
-  assert.equal(oldList.isConnected, false);
-  assert.equal(
-    first.doms.size,
-    0,
-    "the old data cache retains no detached DOM",
-  );
-  assert.equal(first.refs.length, 1, "data remains reusable");
-  const next = citations.states.get(env.storage.itemStateKey(other));
-  pane.onDestroy({ body: doc.body });
-  assert.equal(next.doms.size, 0);
-  env.prefs.set("loadingCitations", true);
-  await render(other);
-  assert.equal(env.timers.size, 1);
-  pane.onItemChange({
-    body: doc.body,
-    item: null,
-    setEnabled() {},
-    setSectionSummary() {},
-  });
-  assert.equal(env.timers.size, 0, "unsubscribing cancels the owned debounce");
-});
-
-test("graph collapse, item change and destruction dispose views and cancel old builds", async () => {
-  const env = fixture(),
-    item = host(),
-    waiting = deferred();
-  env.prefs.set("graphEnable", true);
-  let created = 0,
-    destroyed = 0,
-    block = false;
-  const data = { originId: "W1", nodes: [], edges: [] };
-  const graph = env.load(
-    "src/ui/graphSection.ts",
-    {
-      ...env.shared,
-      "../graph/build": {
-        buildGraph: async () => (block ? waiting.promise : data),
-      },
-      "../graph/view": {
-        GraphView: class {
-          constructor() {
-            created++;
-          }
-          destroy() {
-            destroyed++;
-          }
-          setData() {}
-        },
-      },
-      "../core/importer": {},
-      "../core/libmatch": {},
-    },
-    "\nexport { views, dataCache, renderGraph };\n",
-  );
-  graph.registerGraphSection();
-  const pane = env.panes.get("citation-graph"),
-    doc = document();
-  const section = doc.createElement("collapsible-section");
-  doc.body.root = false;
-  section.root = true;
-  section.open = true;
-  section.append(doc.body);
-  const args = { body: doc.body, item, setSectionSummary() {} };
-  await pane.onAsyncRender(args);
-  await env.fire(350);
-  assert.equal(created, 1);
-  section.open = false;
-  pane.onToggle(args);
-  assert.equal(destroyed, 1);
-  assert.equal(graph.views.has(doc.body), false);
-  section.open = true;
-  pane.onToggle(args);
-  await tick();
-  assert.equal(created, 2, "reopening uses data to create a fresh live view");
-  pane.onItemChange({
-    ...args,
-    item: null,
-    setEnabled() {},
-    setSectionSummary() {},
-  });
-  assert.equal(destroyed, 2);
-  await pane.onAsyncRender(args);
-  pane.onDestroy(args);
-  await env.fire(350);
-  assert.equal(created, 2, "destroying cancels the scheduled build");
-  await pane.onAsyncRender(args);
-  block = true;
-  const pending = graph.renderGraph(doc.body, item, () => {}, true);
-  pane.onDestroy(args);
-  waiting.resolve(data);
-  await pending;
-  assert.equal(created, 2, "late completion cannot recreate a disposed view");
+  await panel.visit(other);
+  assert.equal(first.views.size, 0);
+  assert.equal(first.refs.length, 1, "the papers can be shown again");
+  assert.equal(env.planned(), 1);
+  panel.leave();
+  assert.equal(env.planned(), 0, "leaving cancels what was planned");
+  assert.equal(model.listOf(other).views.size, 0);
 });
 
 function attachSyntheticReader(env, item) {
@@ -2491,14 +1895,12 @@ test("only an opted-in force refresh may offer the PDF parser online review", as
   const env = fixture(),
     item = host();
   attachSyntheticReader(env, item);
-  env.prefs.set("autoRefresh", true);
-  env.prefs.set("notAutoRefreshItemTypes", "");
   env.prefs.set("savePDFReferences", false);
   env.prefs.set("saveAPIReferences", false);
   env.prefs.set("reviewProvider", "codex");
   const seen = [];
   const requestReview = async () => [];
-  const section = env.section({
+  const model = env.references({
     "../pdf/reviewProvider": { requestReview },
     "../pdf/parser": {
       parsePDFReferences: async (_reader, options) => {
@@ -2511,26 +1913,24 @@ test("only an opted-in force refresh may offer the PDF parser online review", as
       },
     },
   });
-  const panel = referencesPanel(env, section);
-  await panel.render(item);
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
   await tick();
   assert.deepEqual(seen, [undefined], "auto refresh must remain local");
+  const { list } = panel;
   const reload = (useCache, fromCurrentPage = false) =>
-    section.refresh(panel.doc.body, item, section.getState(item), () => {}, {
-      useCache,
-      fromCurrentPage,
-    });
+    model.loadReferences(list, { useCache, fromCurrentPage });
   await reload(true);
   await reload(true, true);
   await reload(false);
-  assert.equal(panel.rows().length, 3, "failure must retain the local list");
-  assert.match(section.getState(item).sourceUsed, /panel-review-failed/);
-  assert.equal(section.getState(item).partial, false);
+  assert.equal(panel.refs.length, 3, "failure must retain the local list");
+  assert.deepEqual(list.notes, ["unreviewed"]);
+  assert.equal(list.partial, false);
   await reload(false, true);
   env.prefs.set("reviewProvider", "off");
   await reload(false);
-  assert.doesNotMatch(section.getState(item).sourceUsed, /panel-review-failed/);
+  assert.deepEqual(list.notes, []);
   env.prefs.delete("reviewProvider");
   await reload(false);
   assert.deepEqual(seen, [
@@ -2544,15 +1944,14 @@ test("only an opted-in force refresh may offer the PDF parser online review", as
   ]);
 });
 
-test("References displays ready API results before pending PDF and only saves final fusion", async () => {
+test("the online list is shown while the PDF is read, and only the final fusion is saved", async () => {
   const env = fixture(),
     item = host(),
     pdf = deferred();
   attachSyntheticReader(env, item);
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: () => pdf.promise },
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => ({
         refs: [reference("API available")],
         source: "crossref",
@@ -2560,24 +1959,23 @@ test("References displays ready API results before pending PDF and only saves fi
       }),
     },
   });
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  await pane.onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  const state = section.getState(item);
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const panel = visitor(model);
+  await panel.visit(item);
+  const { list } = panel;
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  assert.equal(state.refs[0].title, "API available");
-  assert.equal(state.provisional, true);
-  assert.match(doc.body.textContent, /API available/);
+  assert.equal(list.provisional, true);
+  assert.equal(model.isEditable(list), false);
+  assert.deepEqual(panel.titles(), ["API available"]);
   assert.equal(await env.storage.refStorage.get(item, "FUSED"), undefined);
   pdf.resolve([reference("Printed PDF entry")]);
   await pending;
-  assert.equal(state.provisional, false);
-  assert.equal(state.refs[0].title, "Printed PDF entry");
+  assert.equal(list.provisional, false);
+  assert.equal(model.isEditable(list), true);
+  assert.deepEqual(panel.titles(), ["Printed PDF entry"]);
   assert.equal(
     (await env.storage.refStorage.get(item, "FUSED"))[0].title,
     "Printed PDF entry",
@@ -2588,41 +1986,25 @@ test("late References refresh cannot overwrite an edit started on an existing ro
   const env = fixture(),
     item = host(),
     api = deferred();
-  let rowContext;
-  const section = env.section({
-    "./rows": {
-      ...env.shared["./rows"],
-      renderRefRow(ctx, refs, index) {
-        rowContext = ctx;
-        return env.shared["./rows"].renderRefRow(ctx, refs, index);
-      },
-    },
-    "../sources": {
-      sources: { crossref: {} },
-      getReferencesByAPI: () => api.promise,
-    },
+  const model = env.references({
+    "../sources": { getReferencesByAPI: () => api.promise },
   });
-  const state = section.getState(item);
-  state.refs = [reference("Existing citation")];
-  section.registerReferencesSection();
-  const doc = document();
-  await env.panes
-    .get("references")
-    .onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const list = model.listOf(item);
+  list.refs = [reference("Existing citation")];
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  rowContext.onEditStart();
-  rowContext.onEdited(reference("User correction"), 0);
+  model.beginEdit(list);
+  model.keepEdit(list, 0, reference("User correction"), list.refs[0]);
   api.resolve({
     refs: [reference("Late online replacement")],
     source: "crossref",
     status: "ok",
   });
   await pending;
-  assert.equal(state.refs[0].title, "User correction");
+  assert.equal(list.refs[0].title, "User correction");
   assert.equal(
     (await env.storage.refStorage.get(item, "FUSED"))[0].title,
     "User correction",
@@ -2724,7 +2106,7 @@ for (const partial of ["api", "pdf", "pdf-partial", "pdf-ambiguous"]) {
       item = host();
     if (partial.startsWith("pdf")) attachSyntheticReader(env, item);
     let policy;
-    const section = env.section({
+    const model = env.references({
       "../pdf/parser": {
         parsePDFReferences: async (_reader, opts) => {
           opts.onDiagnostics({
@@ -2750,15 +2132,16 @@ for (const partial of ["api", "pdf", "pdf-partial", "pdf-ambiguous"]) {
         },
       },
     });
-    const state = section.getState(item);
-    const refs = await section.fetchReferences(item, state, {
+    const state = model.listOf(item);
+    const refs = await model.fetchReferences(state, {
       useCache: false,
       fromCurrentPage: false,
     });
     assert.equal(policy, "refresh");
     assert.equal(refs.length, 1);
     assert.equal(state.partial, true);
-    assert.match(state.sourceUsed, /panel-partial/);
+    assert.deepEqual(state.notes, ["partial"]);
+    assert.equal(model.isEditable(state), false);
     assert.equal(await env.storage.refStorage.get(item, "FUSED"), undefined);
     assert.equal(
       await env.storage.refStorage.get(item, partial === "api" ? "API" : "PDF"),
@@ -2770,17 +2153,8 @@ for (const partial of ["api", "pdf", "pdf-partial", "pdf-ambiguous"]) {
 test("existing correction survives a later refresh", async () => {
   const env = fixture(),
     item = host();
-  let rowContext;
-  const section = env.section({
-    "./rows": {
-      ...env.shared["./rows"],
-      renderRefRow(ctx, refs, index) {
-        rowContext = ctx;
-        return env.shared["./rows"].renderRefRow(ctx, refs, index);
-      },
-    },
+  const model = env.references({
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => ({
         refs: [reference("Fresh uncorrected source")],
         source: "crossref",
@@ -2788,55 +2162,42 @@ test("existing correction survives a later refresh", async () => {
       }),
     },
   });
-  const state = section.getState(item);
-  state.refs = [reference("Original")];
-  section.registerReferencesSection();
-  const doc = document();
-  await env.panes
-    .get("references")
-    .onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  rowContext.onEditStart();
-  rowContext.onEdited(reference("User correction"), 0);
-  await section.refresh(doc.body, item, state, () => {}, {
+  const list = model.listOf(item);
+  list.refs = [reference("Original")];
+  model.beginEdit(list);
+  model.keepEdit(list, 0, reference("User correction"), list.refs[0]);
+  await model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
-  assert.equal(state.refs[0].title, "User correction");
+  assert.equal(list.refs[0].title, "User correction");
+  assert.deepEqual(list.notes, ["kept"], "and the user is told why");
 });
 
-test("a connected References body cannot auto-fetch after disposal or a rapid rerender", async () => {
+test("References are not asked for once the paper was left, and only once however often it is shown", async () => {
   const env = fixture(),
     item = host();
-  env.prefs.set("autoRefresh", true);
-  env.prefs.set("notAutoRefreshItemTypes", "");
   let calls = 0;
-  const section = env.section({
+  const model = env.references({
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => {
         calls++;
         return null;
       },
     },
   });
-  const panel = referencesPanel(env, section);
-  const pane = env.panes.get("references");
-  await panel.render(item);
-  pane.onItemChange({
-    body: panel.doc.body,
-    item: null,
-    setEnabled() {},
-    setSectionSummary() {},
-  });
-  await env.fire(350);
+  const panel = visitor(model);
+  await panel.visit(item);
+  panel.leave();
+  await env.fire();
   assert.equal(calls, 0);
-  await panel.render(item);
-  await panel.render(item);
-  assert.equal([...env.timers.values()].filter((t) => t.ms === 350).length, 1);
-  pane.onDestroy({ body: panel.doc.body });
-  assert.equal(env.timers.size, 0);
-  await panel.render(item);
-  await env.fire(350);
+  await panel.visit(item);
+  await panel.visit(item);
+  assert.equal(env.planned(), 1);
+  panel.leave();
+  assert.equal(env.planned(), 0);
+  await panel.visit(item);
+  await env.fire();
   assert.equal(calls, 1);
 });
 
@@ -2844,28 +2205,18 @@ test("cancelled first fetch remains retryable on return", async () => {
   const env = fixture(),
     item = host(),
     api = deferred();
-  const section = env.section({
-    "../sources": {
-      sources: { crossref: {} },
-      getReferencesByAPI: () => api.promise,
-    },
+  const model = env.references({
+    "../sources": { getReferencesByAPI: () => api.promise },
   });
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  await pane.onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  const state = section.getState(item);
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const panel = visitor(model);
+  await panel.visit(item);
+  const { list } = panel;
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  pane.onItemChange({
-    setSectionSummary() {},
-    body: doc.body,
-    item: { ...host(99), key: "OTHERKEY" },
-    setEnabled() {},
-  });
+  panel.leave();
   api.resolve({
     refs: [reference("Late API")],
     source: "crossref",
@@ -2873,7 +2224,7 @@ test("cancelled first fetch remains retryable on return", async () => {
   });
   await pending;
   assert.equal(
-    state.loadedOnce,
+    list.loadedOnce,
     false,
     "cancelled first fetch must remain eligible for auto-refresh",
   );
@@ -2904,7 +2255,7 @@ test("DOI fusion checks receive refresh and interaction deadline", async () => {
     authors: [],
   }));
   let received = [];
-  const section = env.section({
+  const model = env.references({
     "../core/fuse": fuse,
     "../pdf/parser": { parsePDFReferences: async () => pdf },
     "../sources": {
@@ -2923,7 +2274,7 @@ test("DOI fusion checks receive refresh and interaction deadline", async () => {
       }),
     },
   });
-  await section.fetchReferences(item, section.getState(item), {
+  await model.fetchReferences(model.listOf(item), {
     useCache: false,
     fromCurrentPage: false,
   });
@@ -2935,7 +2286,6 @@ test("DOI fusion checks receive refresh and interaction deadline", async () => {
 test("edited citations survive a cache reload and uniquely match reordered fresh sources", async () => {
   const env = fixture(),
     item = host();
-  let ctx;
   const first = {
     ...reference("Original citation"),
     identifiers: { DOI: "10.5555/original" },
@@ -2944,16 +2294,8 @@ test("edited citations survive a cache reload and uniquely match reordered fresh
     ...reference("Other citation"),
     identifiers: { DOI: "10.5555/other" },
   };
-  const section = env.section({
-    "./rows": {
-      ...env.shared["./rows"],
-      renderRefRow(context, refs, index) {
-        if (index === 0) ctx = context;
-        return env.shared["./rows"].renderRefRow(context, refs, index);
-      },
-    },
+  const model = env.references({
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => ({
         refs: [other, { ...first, number: 2 }],
         source: "crossref",
@@ -2961,19 +2303,14 @@ test("edited citations survive a cache reload and uniquely match reordered fresh
       }),
     },
   });
-  const state = section.getState(item);
-  state.refs = [first, other];
-  section.registerReferencesSection();
-  const doc = document();
-  await env.panes
-    .get("references")
-    .onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  ctx.onEditStart();
-  ctx.onEdited(reference("User corrected citation"), 0);
+  const list = model.listOf(item);
+  list.refs = [first, other];
+  model.beginEdit(list);
+  model.keepEdit(list, 0, reference("User corrected citation"), first);
   const persisted = await env.storage.refStorage.get(item, "FUSED");
   assert.ok(persisted[0].editBase.includes("doi:10.5555/original"));
-  state.refs = [];
-  const fresh = await section.fetchReferences(item, state, {
+  list.refs = [];
+  const fresh = await model.fetchReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
@@ -2989,10 +2326,9 @@ test("cancelled API preview is discarded and the first fetch remains retryable",
     item = host(),
     pdf = deferred();
   attachSyntheticReader(env, item);
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: () => pdf.promise },
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => ({
         refs: [reference("Preview")],
         source: "crossref",
@@ -3000,28 +2336,21 @@ test("cancelled API preview is discarded and the first fetch remains retryable",
       }),
     },
   });
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  await pane.onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  const state = section.getState(item);
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const panel = visitor(model);
+  await panel.visit(item);
+  const { list } = panel;
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  assert.equal(state.provisional, true);
-  pane.onItemChange({
-    setSectionSummary() {},
-    body: doc.body,
-    item: { ...host(99), key: "OTHERKEY" },
-    setEnabled() {},
-  });
+  assert.equal(list.provisional, true);
+  panel.leave();
   pdf.resolve([]);
   await pending;
-  assert.equal(state.loadedOnce, false);
-  assert.equal(state.provisional, false);
-  assert.equal(state.refs.length, 0);
+  assert.equal(list.loadedOnce, false);
+  assert.equal(list.provisional, false);
+  assert.equal(list.refs.length, 0);
 });
 
 test("failed fetch demotes its API preview to a partial list instead of a pending one", async () => {
@@ -3029,7 +2358,7 @@ test("failed fetch demotes its API preview to a partial list instead of a pendin
     item = host(),
     pdf = deferred();
   attachSyntheticReader(env, item);
-  const section = env.section({
+  const model = env.references({
     "../pdf/parser": { parsePDFReferences: () => pdf.promise },
     "../core/fuse": {
       fuseReferences: async () => {
@@ -3037,7 +2366,6 @@ test("failed fetch demotes its API preview to a partial list instead of a pendin
       },
     },
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: async () => ({
         refs: [reference("Preview")],
         source: "crossref",
@@ -3045,26 +2373,23 @@ test("failed fetch demotes its API preview to a partial list instead of a pendin
       }),
     },
   });
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  await pane.onAsyncRender({ body: doc.body, item, setSectionSummary() {} });
-  const state = section.getState(item);
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const panel = visitor(model);
+  await panel.visit(item);
+  const { list } = panel;
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  assert.equal(state.provisional, true);
-  assert.match(state.sourceUsed, /panel-pdf-pending/);
+  assert.equal(list.provisional, true);
   pdf.resolve([reference("Printed PDF entry")]);
   await pending;
-  assert.equal(state.provisional, false);
-  assert.equal(state.partial, true);
-  assert.equal(state.refs[0].title, "Preview");
-  assert.doesNotMatch(state.sourceUsed, /panel-pdf-pending/);
-  assert.match(state.sourceUsed, /panel-partial/);
-  assert.doesNotMatch(doc.body.textContent, /panel-pdf-pending/);
+  assert.equal(list.provisional, false);
+  assert.equal(list.partial, true);
+  assert.deepEqual(list.notes, ["partial"]);
+  assert.equal(model.isEditable(list), false);
+  assert.deepEqual(panel.titles(), ["Preview"]);
+  assert.equal(panel.busy, false);
   assert.equal(await env.storage.refStorage.get(item, "FUSED"), undefined);
 });
 
@@ -3076,7 +2401,7 @@ test("edit evidence rejects a conflicting original DOI despite identical citatio
     identifiers: { DOI: "10.5555/corrected" },
     editBase: ["doi:10.5555/original", "text:Same citation"],
   };
-  const section = env.section({
+  const model = env.references({
     "../sources": {
       sources: { crossref: {} },
       getReferencesByAPI: async () => ({
@@ -3091,14 +2416,14 @@ test("edit evidence rejects a conflicting original DOI despite identical citatio
       }),
     },
   });
-  const state = section.getState(item);
+  const state = model.listOf(item);
   state.refs = [edited];
-  const result = await section.fetchReferences(item, state, {
+  const result = await model.fetchReferences(state, {
     useCache: false,
     fromCurrentPage: false,
   });
   assert.deepEqual(result, [edited]);
-  assert.equal(state.sourceUsed, "panel-edits-preserved");
+  assert.deepEqual(state.notes, ["kept"]);
   assert.equal(
     await env.storage.refStorage.get(item, "FUSED"),
     undefined,
@@ -3106,46 +2431,40 @@ test("edit evidence rejects a conflicting original DOI despite identical citatio
   );
 });
 
-test("same-item DOM rebuild keeps a pending manual refresh alive", async () => {
+test("showing the same paper again keeps a pending manual refresh alive", async () => {
   const env = fixture(),
     item = host(),
     api = deferred();
   let calls = 0;
-  env.prefs.set("autoRefresh", true);
-  const section = env.section({
+  const model = env.references({
     "../sources": {
-      sources: { crossref: {} },
       getReferencesByAPI: () => {
         calls++;
         return api.promise;
       },
     },
   });
-  const state = section.getState(item);
-  state.refs = [reference("Previous")];
-  state.loadedOnce = true;
-  section.registerReferencesSection();
-  const pane = env.panes.get("references"),
-    doc = document();
-  const args = { body: doc.body, item, setSectionSummary() {} };
-  await pane.onAsyncRender(args);
-  const pending = section.refresh(doc.body, item, state, () => {}, {
+  const list = model.listOf(item);
+  list.refs = [reference("Previous")];
+  list.loadedOnce = true;
+  const panel = visitor(model);
+  await panel.visit(item);
+  const pending = model.loadReferences(list, {
     useCache: false,
     fromCurrentPage: false,
   });
   await tick();
-  pane.onItemChange({ ...args, setEnabled() {}, setSectionSummary() {} });
-  await pane.onAsyncRender(args);
+  await panel.visit(item);
   api.resolve({
     refs: [reference("Updated")],
     source: "crossref",
     status: "ok",
   });
   await pending;
-  await env.fire(350);
-  assert.equal(state.refs[0].title, "Updated");
+  await env.fire();
+  assert.deepEqual(panel.titles(), ["Updated"]);
   assert.equal(calls, 1);
-  assert.equal(state.loading, false);
+  assert.equal(panel.busy, false);
 });
 
 test("legacy fused snapshots remain recoverable after subsequent refreshes and edits", async () => {
@@ -3166,205 +2485,42 @@ test("legacy fused snapshots remain recoverable after subsequent refreshes and e
   );
 });
 
-test("a section drops the previous item's header count as soon as the item changes", async () => {
-  const env = fixture();
-  env.section().registerReferencesSection();
-  env.related().registerRelatedSection();
-  env
-    .load("src/ui/citations.ts", { ...env.shared, "../sources": {} })
-    .registerCitationsSection();
-  for (const id of ["references", "related-papers", "citations"]) {
-    const summaries = [];
-    env.panes.get(id).onItemChange({
-      body: document().body,
-      item: host(),
-      setEnabled() {},
-      setSectionSummary: (value) => summaries.push(value),
-    });
-    assert.deepEqual(summaries, [""], id);
-  }
-});
-
-test("a list that loads by itself reports in the panel, never in a window", async () => {
-  for (const [name, answer, message] of [
-    ["not listed", null, "panel-not-found"],
-    ["no connection", { refs: [], status: "unavailable" }, "panel-load-failed"],
-    [
-      "found",
-      { refs: [reference("Found")], source: "crossref", status: "ok" },
-      undefined,
-    ],
+test("an empty list knows why it is empty", async () => {
+  const unlisted = null,
+    offline = { refs: [], status: "unavailable" };
+  for (const [name, fields, pdf, answer] of [
+    ["unlisted", {}, false, unlisted],
+    ["offline", {}, false, offline],
+    ["nowhere", {}, true, unlisted],
+    ["offline", {}, true, offline],
+    ["nowhere", { DOI: "" }, true, unlisted],
   ]) {
-    const env = fixture();
-    let windows = 0;
-    const Base = env.globals.ztoolkit.ProgressWindow;
-    env.globals.ztoolkit.ProgressWindow = class extends Base {
-      constructor() {
-        super();
-        windows++;
-      }
-    };
-    env.prefs.set("autoRefresh", true);
-    env.prefs.set("notAutoRefreshItemTypes", "");
-    env.prefs.set("rowHelpSeen", true);
-    const section = env.section({
-      "../sources": {
-        sources: { crossref: {} },
-        getReferencesByAPI: async () => answer,
-      },
-    });
-    const panel = referencesPanel(env, section),
+    const env = fixture(),
       item = host();
-    await panel.render(item);
-    await env.fire(350);
+    Object.assign(item.fields, fields);
+    if (pdf) attachSyntheticReader(env, item);
+    const model = env.references({
+      "../sources": { getReferencesByAPI: async () => answer },
+    });
+    const panel = visitor(model);
+    await panel.visit(item);
+    assert.equal(panel.list.absence, undefined, "nobody was asked yet");
+    await env.fire();
     for (let i = 0; i < 5; i++) await tick();
-    assert.equal(windows, 0, name);
-    assert.equal(panel.rows().length, message ? 0 : 1, name);
-    if (message)
-      assert.equal(
-        panel.doc.body.querySelector(".references-list").message,
-        message,
-        name,
-      );
-    // The user's own refresh still shows its progress.
-    await section.fetchReferences(item, section.getState(item), {
-      useCache: false,
-      fromCurrentPage: false,
-    });
-    assert.equal(windows, 1, name);
+    assert.equal(panel.list.absence, name);
+    assert.equal(panel.busy, false);
   }
-});
-
-test("Cited By shows no count before it knows one and names each button by what it does", async () => {
-  let page = null;
-  const panel = await citationPanel(fixture(), async () => page);
-  assert.equal(panel.count.textContent, "");
-  assert.equal(panel.more.textContent, "citations-load");
-  await panel.click();
-  assert.equal(panel.count.textContent, "", "a failure is not zero citations");
-  assert.equal(panel.summaries.at(-1), "");
-  assert.equal(panel.list.message, "panel-load-failed");
-  assert.equal(panel.more.textContent, "panel-retry");
-  page = {
-    items: [reference("First")],
-    nextOffset: 1,
-    source: "semanticscholar",
-  };
-  await panel.click();
-  assert.match(panel.count.textContent, /^1 /);
-  assert.equal(panel.more.textContent, "citations-load-more");
-});
-
-test("a section comes back to life after a round trip that Zotero never rendered", async () => {
-  // Zotero announces every item but skips rendering sections out of view, and
-  // does not render the same item twice in a row.
-  for (const id of ["references", "related-papers", "citations"]) {
-    const env = fixture();
-    env.prefs.set("loadingRelated", true);
-    env
-      .section({
-        "../sources": {
-          sources: { crossref: {} },
-          getReferencesByAPI: async () => ({
-            refs: [reference("First")],
-            source: "crossref",
-            status: "ok",
-          }),
-        },
-      })
-      .registerReferencesSection();
-    env
-      .related({
-        "../sources": {
-          getRelatedByAPI: async () => relatedResult([reference("First")]),
-        },
-      })
-      .registerRelatedSection();
-    env
-      .load("src/ui/citations.ts", {
-        ...env.shared,
-        "../sources": {
-          getCitationsByAPI: async (_ids, offset) => ({
-            items: [reference(offset ? "Second" : "First")],
-            nextOffset: offset + 1,
-            source: "semanticscholar",
-          }),
-        },
-      })
-      .registerCitationsSection();
-    env.prefs.set("autoRefresh", true);
-    env.prefs.set("notAutoRefreshItemTypes", "");
-    env.prefs.set("rowHelpSeen", true);
-    const pane = env.panes.get(id),
-      doc = document(),
-      a = host(),
-      b = host(2);
-    b.key = "OTHERKEY";
-    b.fields.DOI = "10.5555/b";
-    let summary = "";
-    const props = (item) => ({
-      body: doc.body,
-      item,
-      setEnabled() {},
-      setSectionSummary: (value) => (summary = value),
-    });
-    const more = () => doc.body.querySelector(".references-load-more");
-    const settle = async () => {
-      for (let i = 0; i < 6; i++) await tick();
-    };
-    pane.onItemChange(props(a));
-    await pane.onAsyncRender(props(a));
-    if (id === "citations") await more().events.get("click")();
-    await env.fire(350);
-    await settle();
-    const loaded = summary;
-    assert.match(loaded, /^1/, id);
-    // Being told about the same item again changes nothing.
-    const list = doc.body.querySelector(".references-list");
-    pane.onItemChange(props(a));
-    await settle();
-    assert.equal(summary, loaded, id);
-    assert.equal(doc.body.querySelector(".references-list"), list, id);
-
-    pane.onItemChange(props(b));
-    assert.equal(summary, "", id);
-    pane.onItemChange(props(a));
-    await settle();
-    await env.fire(350);
-    await settle();
-    assert.equal(summary, loaded, `${id}: the count is back`);
-    assert.equal(doc.body.querySelectorAll(".references-row").length, 1, id);
-    if (id === "citations") {
-      await more().events.get("click")();
-      assert.equal(doc.body.querySelectorAll(".references-row").length, 2);
-    }
-    // Once B was rendered, Zotero renders A itself.
-    pane.onItemChange(props(b));
-    await pane.onAsyncRender(props(b));
-    const other = doc.body.querySelector(".references-list");
-    pane.onItemChange(props(a));
-    await settle();
-    assert.equal(doc.body.querySelector(".references-list"), other, id);
-  }
-});
-
-test("Related shows no count before a source has answered", async () => {
+  // Nothing to ask by and nothing to read: that takes no request.
   const env = fixture(),
-    wait = deferred();
-  env.prefs.set("loadingRelated", true);
-  const panel = relatedPanel(
-    env,
-    env.related({ "../sources": { getRelatedByAPI: () => wait.promise } }),
-  );
-  await panel.render(host());
-  const count = panel.doc.body.querySelector(".references-count");
-  assert.equal(count.textContent, "");
-  assert.equal(panel.summaries.at(-1), "");
-  await env.fire(350);
-  wait.resolve(relatedResult([]));
-  await tick();
-  assert.equal(panel.summaries.at(-1), "0", "an answer of none is zero");
-  assert.match(count.textContent, /^0 /);
+    item = host();
+  item.fields.DOI = "";
+  const model = env.references({
+    "../sources": { getReferencesByAPI: () => assert.fail("asked") },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  assert.equal(panel.list.absence, "unknown");
 });
 
 test("opening the PDF loads a list that could not be found without it", async () => {
@@ -3372,11 +2528,8 @@ test("opening the PDF loads a list that could not be found without it", async ()
     const env = fixture(),
       item = host(),
       online = deferred();
-    env.prefs.set("autoRefresh", true);
-    env.prefs.set("notAutoRefreshItemTypes", "");
-    env.prefs.set("rowHelpSeen", true);
     let parsed = 0;
-    const section = env.section({
+    const model = env.references({
       "../sources": {
         sources: { crossref: {} },
         getReferencesByAPI: () => online.promise,
@@ -3399,29 +2552,736 @@ test("opening the PDF loads a list that could not be found without it", async ()
     const settle = async () => {
       for (let i = 0; i < 6; i++) await tick();
     };
-    const library = referencesPanel(env, section);
-    await library.render(item);
-    await env.fire(350);
+    const library = visitor(model);
+    await library.visit(item);
+    await env.fire();
     if (during) openPDF();
     online.resolve(null);
     await settle();
     assert.equal(parsed, 0);
     let panel = library;
     if (!during) {
-      assert.equal(library.rows().length, 0);
+      assert.equal(library.refs.length, 0);
       // Without a PDF, coming back does not ask the sources again.
-      await library.render(item);
-      assert.equal(
-        [...env.timers.values()].filter((t) => t.ms === 350).length,
-        0,
-      );
+      await library.visit(item);
+      assert.equal(env.planned(), 0);
       openPDF();
-      panel = referencesPanel(env, section);
-      await panel.render(item);
+      panel = visitor(model);
+      await panel.visit(item);
     }
-    await env.fire(350);
+    await env.fire();
     await settle();
     assert.equal(parsed, 1);
-    assert.equal(panel.rows().length, 1);
+    assert.equal(panel.refs.length, 1);
   }
+});
+
+/** An entry with its place in the PDF. */
+const printed = (title, page = 7) => ({
+  ...reference(title),
+  page,
+  x: 1,
+  y: 2,
+});
+const settled = async () => {
+  for (let i = 0; i < 6; i++) await tick();
+};
+/** A parser that knows what is in the PDF, however it gets to see it. */
+const parserFor = (seen, answer, status = "extracted") => ({
+  parsePDFReferences: async (reader, options) => {
+    seen.push({ reader, ...options });
+    options.onDiagnostics({ status });
+    return answer();
+  },
+});
+
+test("a closed PDF is read for someone who asks, never for someone who looks", async () => {
+  const env = fixture(),
+    item = host();
+  const parsed = [],
+    opened = [];
+  let requests = 0;
+  const model = env.references({
+    "../pdf/closedPDF": {
+      readClosedPDF: async (paper, read, stopped) => {
+        opened.push(paper);
+        assert.equal(stopped(), false);
+        return read({ itemID: 9 });
+      },
+    },
+    "../pdf/parser": parserFor(parsed, () => [printed("In the PDF")]),
+    "../sources": {
+      getReferencesByAPI: async () => {
+        requests++;
+        return { refs: [], status: "ok" };
+      },
+    },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  await settled();
+  assert.deepEqual([requests, opened.length], [1, 0]);
+  assert.equal(panel.list.absence, "unlisted");
+  assert.equal(panel.list.needsOpening, undefined);
+  await model.loadReferences(panel.list, {
+    useCache: true,
+    fromCurrentPage: false,
+    closedPDF: true,
+  });
+  assert.deepEqual(opened, [item]);
+  assert.equal(parsed[0].reader.itemID, 9);
+  assert.deepEqual(panel.titles(), ["In the PDF"]);
+  assert.equal(panel.list.needsOpening, false);
+  await env.storage.refStorage.flush();
+  assert.deepEqual(Object.keys(env.saved()).sort(), ["FUSED", "PDF"]);
+  // Another plugin asks for papers that nobody looks at.
+  const other = host(5);
+  other.key = "OTHERKEY";
+  const read = await model.readReferences(other, () => false);
+  assert.deepEqual(opened, [item, other]);
+  assert.equal(read.refs[0].page, 7);
+  assert.equal(read.complete, true);
+});
+
+test("a closed PDF has its own time, however long it waited", async (t) => {
+  const env = fixture(),
+    item = host();
+  const now = Date.now();
+  const clock = t.mock.method(Date, "now", () => now);
+  const parsed = [];
+  let lookedUp;
+  const model = env.references({
+    "../pdf/closedPDF": {
+      readClosedPDF: async (_item, read) => {
+        clock.mock.mockImplementation(() => now + 300_000);
+        return read({});
+      },
+    },
+    "../pdf/parser": parserFor(parsed, () => [printed("In the PDF")]),
+    "../core/fuse": {
+      fuseReferences: async (pdf, _api, _source, lookUp) => {
+        await lookUp("10.1000/x");
+        return { refs: pdf, tailStart: pdf.length, stats: {} };
+      },
+    },
+    "../sources": {
+      sources: {
+        crossref: {
+          getInfoByDOI: async (_doi, options) => (lookedUp = options),
+        },
+      },
+    },
+  });
+  await model.loadReferences(model.listOf(item), {
+    useCache: false,
+    fromCurrentPage: false,
+    closedPDF: true,
+  });
+  assert.equal(parsed[0].deadline, now + 330_000);
+  assert.equal(lookedUp.deadline, now + 330_000);
+  assert.equal(lookedUp.cachePolicy, "refresh");
+});
+
+test("a closed PDF that has to be opened first takes nothing from the online list", async () => {
+  for (const [readClosedPDF, answer] of [
+    [async () => undefined, "online"],
+    [async () => Promise.reject(new Error("password")), "online"],
+    [async () => undefined, "none"],
+  ]) {
+    const env = fixture(),
+      item = host();
+    const model = env.references({
+      "../pdf/closedPDF": { readClosedPDF },
+      "../sources": {
+        getReferencesByAPI: async () => ({
+          refs: answer === "none" ? [] : [reference("Online")],
+          source: "crossref",
+          status: "ok",
+        }),
+      },
+    });
+    const list = model.listOf(item);
+    await model.loadReferences(list, {
+      useCache: false,
+      fromCurrentPage: false,
+      closedPDF: true,
+    });
+    assert.equal(list.needsOpening, true);
+    if (answer === "none") {
+      assert.equal(list.absence, "unlisted");
+      continue;
+    }
+    assert.deepEqual(
+      list.refs.map((ref) => ref.title),
+      ["Online"],
+    );
+    assert.equal(list.partial, false);
+    assert.deepEqual(list.notes, []);
+    await env.storage.refStorage.flush();
+    assert.equal(env.saved().FUSED.refs.length, 1);
+  }
+});
+
+/** A paper whose saved list came from the web, and whose PDF is open now. */
+async function openedLater(answer, { status, change, prefs = {} } = {}) {
+  const env = fixture(),
+    item = host();
+  for (const [key, value] of Object.entries(prefs)) env.prefs.set(key, value);
+  const online = { ...reference("Online"), source: "crossref" };
+  await env.storage.refStorage.set(item, "API", [online]);
+  await env.storage.refStorage.set(item, "FUSED", [
+    { ...online, ...change, onlineOnly: true },
+  ]);
+  attachSyntheticReader(env, item);
+  const parsed = [];
+  const model = env.references({
+    "../pdf/parser": parserFor(parsed, answer, status),
+    "../sources": { getReferencesByAPI: () => assert.fail("asked online") },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  assert.deepEqual(panel.titles(), ["Online"], "there without any waiting");
+  assert.equal(parsed.length, 0);
+  await env.fire();
+  await settled();
+  await env.storage.refStorage.flush();
+  return { env, item, model, panel, parsed };
+}
+
+test("a PDF that is opened later completes a list from the web, once", async () => {
+  const entries = () => [printed("Online"), printed("Only in the PDF", 8)];
+  const { env, item, panel, parsed } = await openedLater(entries);
+  assert.equal(parsed.length, 1);
+  assert.deepEqual(panel.titles(), ["Online", "Only in the PDF"]);
+  assert.equal(panel.refs[0].page, 7);
+  assert.equal(env.saved().FUSED.refs.length, 2);
+  assert.equal(env.saved().PDF.refs.length, 2);
+  await panel.visit(item);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 1);
+});
+
+test("a PDF that adds nothing for certain leaves the list from the web alone", async () => {
+  for (const [answer, options, tried] of [
+    [() => [], {}, 1],
+    [() => [printed("Half a list")], { status: "partial" }, 1],
+    [() => Promise.reject(new Error("unreadable")), {}, 1],
+    // What the user corrected is not read again behind their back.
+    [() => [printed("Other")], { change: { editBase: ["text:x"] } }, 0],
+    [() => [printed("Other")], { prefs: { autoRefresh: false } }, 0],
+  ]) {
+    const { env, item, model, panel, parsed } = await openedLater(
+      answer,
+      options,
+    );
+    assert.equal(parsed.length, tried);
+    assert.deepEqual(panel.titles(), ["Online"]);
+    assert.equal(panel.busy, false);
+    assert.deepEqual(panel.list.notes, []);
+    assert.equal(model.isEditable(panel.list), true);
+    assert.equal(env.saved().FUSED.refs[0].title, "Online");
+    // Nor is it tried again each time someone looks.
+    await panel.visit(item);
+    await env.fire();
+    await settled();
+    assert.equal(parsed.length, tried);
+  }
+});
+
+test("a PDF opened while the web answered, or left too early, is still read", async () => {
+  const env = fixture(),
+    item = host(),
+    online = deferred();
+  const parsed = [];
+  let reading = deferred();
+  const model = env.references({
+    "../pdf/parser": parserFor(parsed, () => reading.promise),
+    "../sources": { getReferencesByAPI: () => online.promise },
+  });
+  const panel = visitor(model);
+  await panel.visit(item);
+  await env.fire();
+  attachSyntheticReader(env, item);
+  online.resolve({
+    refs: [reference("Online")],
+    source: "crossref",
+    status: "ok",
+  });
+  await settled();
+  assert.deepEqual(panel.titles(), ["Online"]);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 1);
+  // The user goes on to another paper before it is done.
+  panel.leave();
+  assert.equal(parsed[0].shouldCancel(), true);
+  reading.resolve([printed("Too late")]);
+  await settled();
+  reading = deferred();
+  await panel.visit(item);
+  assert.deepEqual(panel.titles(), ["Online"]);
+  await env.fire();
+  await settled();
+  assert.equal(parsed.length, 2);
+  reading.resolve([printed("In the PDF")]);
+  await settled();
+  assert.deepEqual(panel.titles(), ["In the PDF"]);
+});
+
+/** A place that shows a list, reduced to what the model needs from it. */
+function plainView(list) {
+  const view = {
+    shown: true,
+    rows: [],
+    live: () => view.shown,
+    update: () => {
+      view.rows = list.refs.map((ref) => ref.title);
+    },
+  };
+  return view;
+}
+
+test("a paper outside the library can be followed without touching saved lists", async () => {
+  const env = fixture(),
+    { refSubject } = env.shared["../core/subject"],
+    asked = [];
+  env.globals.Zotero.Reader._readers = [{ itemID: 2 }];
+  env.prefs.set("autoRefresh", true);
+  const answer = (name, value) => (paper) => {
+    asked.push([name, paper.identifiers ?? paper]);
+    return Promise.resolve(value);
+  };
+  const paper = {
+    ...reference("Not collected yet"),
+    year: "2019",
+    identifiers: { DOI: "10.5555/OUTSIDE", openAlex: "W7" },
+  };
+  const sources = {
+    sources: { crossref: {} },
+    getReferencesByAPI: answer("references", {
+      refs: [reference("Cited by it")],
+      source: "crossref",
+      status: "ok",
+    }),
+    getCitationsByAPI: answer("citations", {
+      items: [reference("Citing it")],
+      source: "openalex",
+      total: 1,
+    }),
+    getRelatedByAPI: answer("related", relatedResult([reference("Near it")])),
+  };
+  const subject = refSubject(paper, 2);
+  assert.equal(
+    subject.key,
+    refSubject({ ...paper, identifiers: { DOI: "10.5555/outside" } }, 2).key,
+  );
+  assert.notEqual(subject.key, refSubject(paper, 1).key);
+  assert.equal(refSubject({ ...reference(""), text: "[7]" }, 1), undefined);
+
+  const { showReferences, referencesOf } = env.references({
+    "../sources": sources,
+    "../pdf/parser": {
+      parsePDFReferences: () => assert.fail("another paper's PDF was read"),
+    },
+  });
+  const references = referencesOf(subject),
+    view = plainView(references);
+  await showReferences(references, view);
+  assert.deepEqual(asked, [], "nothing is requested before the user stays");
+  await env.fire();
+  assert.deepEqual(view.rows, ["Cited by it"]);
+  assert.equal(references.refs[0].source, "crossref");
+
+  const { citationsOf, loadMoreCitations } = env.citations({
+    "../sources": sources,
+  });
+  const citations = citationsOf(subject),
+    citing = plainView(citations);
+  citations.views.add(citing);
+  await loadMoreCitations(citations);
+  assert.deepEqual(citing.rows, ["Citing it"]);
+
+  const { relatedOf, showRelated } = env.related({ "../sources": sources });
+  const related = relatedOf(subject),
+    near = plainView(related);
+  showRelated(related, near, true);
+  await env.fire();
+  assert.deepEqual(near.rows, ["Near it"]);
+
+  assert.deepEqual(
+    asked.map(([name, ids]) => [name, ids.DOI, ids.openAlex]),
+    ["references", "citations", "related"].map((name) => [
+      name,
+      "10.5555/OUTSIDE",
+      "W7",
+    ]),
+  );
+  await env.storage.refStorage.flush();
+  assert.deepEqual(env.files.papers(), [], "only library items are saved");
+});
+
+test("every place that shows a list is updated, and the last one to leave stops its load", async () => {
+  const env = fixture(),
+    first = deferred(),
+    second = deferred();
+  let calls = 0;
+  const model = env.references({
+    "../sources": {
+      sources: { crossref: {} },
+      getReferencesByAPI: () =>
+        ++calls === 1 ? first.promise : second.promise,
+    },
+  });
+  const list = model.listOf(host()),
+    pane = plainView(list),
+    workbench = plainView(list),
+    load = () =>
+      model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  await model.showReferences(list, pane);
+  await model.showReferences(list, workbench);
+  const loading = load();
+  model.leaveReferences(list, pane);
+  first.resolve({
+    refs: [reference("Loaded once")],
+    source: "crossref",
+    status: "ok",
+  });
+  await loading;
+  assert.deepEqual(workbench.rows, ["Loaded once"]);
+  assert.deepEqual(pane.rows, [], "a view that left is not painted");
+
+  const abandoned = load();
+  model.leaveReferences(list, workbench);
+  second.resolve({
+    refs: [reference("Nobody waited")],
+    source: "crossref",
+    status: "ok",
+  });
+  await abandoned;
+  assert.deepEqual(
+    list.refs.map((ref) => ref.title),
+    ["Loaded once"],
+  );
+});
+
+test("a saved list that is read late does not replace a newer one", async () => {
+  const gate = deferred(),
+    env = fixture(),
+    item = host();
+  await env.storage.refStorage.set(item, "FUSED", [reference("Saved")]);
+  const { refStorage } = env.storage;
+  const model = env.references({
+    "../core/storage": {
+      ...env.storage,
+      refStorage: {
+        needsPDFRefresh: async () => false,
+        find: async (...args) => {
+          await gate.promise;
+          return refStorage.find(...args);
+        },
+      },
+    },
+  });
+  const list = model.listOf(item),
+    view = plainView(list),
+    showing = model.showReferences(list, view);
+  await tick();
+  list.refs = [reference("Loaded meanwhile")];
+  gate.resolve();
+  await showing;
+  assert.equal(list.refs[0].title, "Loaded meanwhile");
+});
+
+test("a library item and a listed paper are described to the sources alike", () => {
+  const { itemQuery, itemSubject, refSubject, subjectQuery } =
+    fixture().shared["../core/subject"];
+  const item = host();
+  Object.assign(item.fields, {
+    title: "一篇论文",
+    DOI: "",
+    url: "https://kns.cnki.net/kcms/detail/detail.aspx?filename=A",
+  });
+  item.getCreatorsJSON = () => [
+    { creatorType: "author", firstName: "Ada", lastName: "Smith" },
+    { creatorType: "editor", name: "Editor" },
+    { creatorType: "author", name: "Study Group" },
+  ];
+  const query = itemQuery(item);
+  assert.deepEqual(query.identifiers, { CNKI: item.fields.url });
+  assert.equal(query.title, "一篇论文");
+  assert.equal(query.year, "2024");
+  assert.deepEqual(query.authors(), ["Ada Smith", "Study Group"]);
+  assert.deepEqual(
+    subjectQuery(itemSubject(item)).identifiers,
+    query.identifiers,
+  );
+
+  const paper = { ...reference("Listed"), year: "2020" },
+    listed = subjectQuery(refSubject(paper, 1));
+  assert.deepEqual(
+    [listed.title, listed.year, listed.identifiers, listed.authors()],
+    ["Listed", "2020", {}, paper.authors],
+  );
+});
+
+/** What a lookup says about a paper. */
+const work = (title, citationCount, extra = {}) => ({
+  ...reference(title),
+  authors: ["Ada Smith", "Bo Li"],
+  citationCount,
+  ...extra,
+  identifiers: { openAlex: `W${citationCount}`, ...extra.identifiers },
+});
+
+test("a lookup adds counts, retractions and missing titles, and leaves print and corrections alone", async () => {
+  const env = fixture(),
+    item = host(),
+    pending = [],
+    noted = [];
+  const entry = (DOI, extra) => ({
+    ...reference(undefined),
+    text: `Printed citation of ${DOI}`,
+    source: "crossref",
+    ...extra,
+    identifiers: { DOI },
+  });
+  const model = env.references({
+    "../sources": {
+      getReferencesByAPI: async () => ({
+        refs: [
+          entry("10.5555/titled", { title: "Printed title", year: "2001" }),
+          entry("10.5555/nameless"),
+          entry("10.5555/unknown", { title: "Known to nobody" }),
+          entry("10.5555/corrected", { title: "Before the correction" }),
+        ],
+        source: "crossref",
+        status: "ok",
+      }),
+      lookUpWorks: (papers) => {
+        const { promise, resolve } = deferred();
+        pending.push({ papers, resolve });
+        return promise;
+      },
+    },
+    "./citations": {
+      noteCitedPaper: (subject, paper) => noted.push([subject.key, paper]),
+    },
+  });
+  const list = model.listOf(item),
+    view = plainView(list),
+    changes = [];
+  const { update } = view;
+  view.update = (change) => {
+    changes.push(change);
+    update();
+  };
+  list.views.add(view);
+  await model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  assert.equal(list.refs[0].citationCount, undefined, "unknown is not 0");
+  const [first] = pending;
+  assert.deepEqual(
+    first.papers.map(({ identifiers, nameless }) => [
+      identifiers.DOI,
+      !!nameless,
+    ]),
+    [
+      ["10.5555/a", false],
+      ["10.5555/titled", false],
+      ["10.5555/nameless", true],
+      ["10.5555/unknown", false],
+      ["10.5555/corrected", false],
+    ],
+  );
+
+  // The user corrects an entry while the answer is on its way.
+  model.keepEdit(
+    list,
+    3,
+    { ...reference("My correction"), identifiers: { DOI: "10.5555/mine" } },
+    list.refs[3],
+  );
+  changes.length = 0;
+  first.resolve({
+    works: [
+      work("The paper itself", 7168),
+      work("Another title", 12, { retracted: true, year: "1999" }),
+      work("Found title", 0, { primaryVenue: "Nature", year: "2010" }),
+      undefined,
+      work("Wrong paper", 99),
+    ],
+    complete: true,
+  });
+  await tick();
+  assert.deepEqual(changes, ["facts"]);
+  assert.deepEqual(
+    noted.map(([key, paper]) => [key, paper.citationCount]),
+    [[list.subject.key, 7168]],
+  );
+  const facts = () =>
+    list.refs.map((ref) => [
+      ref.title,
+      ref.year,
+      ref.authors[0],
+      ref.citationCount,
+      !!ref.retracted,
+    ]);
+  assert.deepEqual(facts(), [
+    ["Printed title", "2001", "Synthetic Author", 12, true],
+    ["Found title", "2010", "Ada Smith", 0, false],
+    ["Known to nobody", undefined, "Synthetic Author", undefined, false],
+    ["My correction", undefined, "Synthetic Author", undefined, false],
+  ]);
+  assert.equal(list.refs[1].text, "Printed citation of 10.5555/nameless");
+  assert.equal(list.refs[1].identifiers.DOI, "10.5555/nameless");
+
+  // The correction is looked up by itself and keeps its own words.
+  pending[1].resolve({
+    works: [undefined, work("Title of the corrected paper", 3)],
+    complete: true,
+  });
+  await tick();
+  assert.deepEqual(facts()[3].slice(0, 4), [
+    "My correction",
+    undefined,
+    "Synthetic Author",
+    3,
+  ]);
+
+  // Everything is saved with the list, and nothing is put aside for recovery.
+  const { refStorage } = env.storage;
+  assert.deepEqual(
+    (await refStorage.get(item, "FUSED")).map((ref) => ref.citationCount),
+    [12, 0, undefined, 3],
+  );
+});
+
+test("a saved list is shown first and looked up once, when the user stays and allows it", async () => {
+  for (const autoRefresh of [true, false]) {
+    const env = fixture(),
+      item = host();
+    let lookups = 0;
+    env.prefs.set("autoRefresh", autoRefresh);
+    env.prefs.set("notAutoRefreshItemTypes", "");
+    await env.storage.refStorage.set(item, "FUSED", [
+      { ...reference("Saved"), citationCount: 5 },
+    ]);
+    const model = env.references({
+      "../sources": {
+        getReferencesByAPI: () => assert.fail("a saved list was loaded again"),
+        lookUpWorks: async () => ({
+          works: [undefined, ++lookups === 1 ? undefined : work("Saved", 6)],
+          // The first time OpenAlex is out of reach.
+          complete: lookups > 1,
+        }),
+      },
+    });
+    const list = model.listOf(item),
+      view = plainView(list),
+      visit = async () => {
+        await model.showReferences(list, view);
+        await env.fire();
+      };
+    await model.showReferences(list, view);
+    assert.deepEqual(view.rows, ["Saved"]);
+    assert.equal(lookups, 0, "nothing is asked while browsing");
+    await env.fire();
+    assert.equal(lookups, autoRefresh ? 1 : 0);
+    assert.equal(list.refs[0].citationCount, 5, "the saved count stays");
+    await visit();
+    assert.equal(lookups, autoRefresh ? 2 : 0, "a failed lookup is repeated");
+    assert.equal(list.refs[0].citationCount, autoRefresh ? 6 : 5);
+    await visit();
+    assert.equal(lookups, autoRefresh ? 2 : 0, "a complete one is not");
+    const saved = await env.storage.refStorage.get(item, "FUSED");
+    assert.equal(saved[0].citationCount, autoRefresh ? 6 : 5);
+  }
+});
+
+test("the citing papers can be sorted, narrowed and searched without losing the list on the way", async () => {
+  const env = fixture(),
+    asked = [];
+  let answer;
+  const model = env.citations({
+    "../sources": {
+      getCitationsByAPI: (
+        ids,
+        offset,
+        _limit,
+        { query, only, cachePolicy },
+      ) => {
+        asked.push([ids.openAlex, offset, query, only, cachePolicy]);
+        return answer;
+      },
+    },
+  });
+  const page = (titles, total, nextOffset) => ({
+    items: titles.map(reference),
+    source: "openalex",
+    total,
+    nextOffset,
+  });
+  const list = model.listOf(host()),
+    view = plainView(list),
+    titles = () => list.refs.map((ref) => ref.title);
+  list.views.add(view);
+  // The lookup of the paper itself tells the total before anything is loaded.
+  model.noteCitedPaper(list.subject, work("The paper", 7170));
+  assert.equal(list.total, 7170);
+  assert.equal(list.exhausted, false);
+
+  answer = page(["Most cited"], 7168, 1);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1), ["W7170", 0, {}, undefined, "default"]);
+  assert.equal(list.total, 7168);
+
+  // A question that is still open leaves the list as it is.
+  const slow = deferred();
+  answer = slow.promise;
+  const reviews = model.askCitations(list, { reviews: true });
+  assert.equal(list.loading, true);
+  assert.deepEqual(titles(), ["Most cited"]);
+  // Another one overtakes it.
+  answer = page(["Newest review"], 84, 1);
+  await model.askCitations(list, { reviews: true, newest: true });
+  slow.resolve(page(["Too late"], 84));
+  await reviews;
+  assert.deepEqual(titles(), ["Newest review"]);
+  assert.equal(list.found, 84);
+  assert.equal(list.total, 7168, "the paper is still cited as often");
+  assert.equal(list.loading, false);
+
+  // More of the same question.
+  answer = page(["Older review"], 84, 2);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1).slice(1, 4), [
+    1,
+    { reviews: true, newest: true },
+    "openalex",
+  ]);
+  assert.deepEqual(titles(), ["Newest review", "Older review"]);
+
+  // A failed question can be repeated, or dropped for the list that is there.
+  answer = null;
+  await model.askCitations(list, { words: "statin" });
+  assert.equal(list.failed, true);
+  assert.deepEqual(titles(), ["Newest review", "Older review"]);
+  answer = page(["About statins"], 1);
+  await model.loadMoreCitations(list);
+  assert.deepEqual(asked.at(-1).slice(1), [
+    0,
+    { words: "statin" },
+    undefined,
+    "refresh",
+  ]);
+  assert.deepEqual(titles(), ["About statins"]);
+  assert.equal(list.exhausted, true);
+  answer = null;
+  await model.askCitations(list, {});
+  assert.equal(list.failed, true);
+  const requests = asked.length;
+  await model.askCitations(list, { words: "statin" });
+  assert.equal(list.failed, false);
+  assert.equal(asked.length, requests, "that answer is still there");
 });

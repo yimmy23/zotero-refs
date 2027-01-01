@@ -7,7 +7,8 @@ import type { Identifiers, RefItem } from "./types";
  */
 
 export const REGEX = {
-  DOI: /10\.\d{4,9}\/[-._;()/:A-Za-z0-9<>]+[^.\]\s]/,
+  // Old Wiley DOIs hold brackets and may end in a check character such as "#".
+  DOI: /10\.\d{4,9}\/[\w.:;()<>/-]*[\w()<>/#+$-]/,
   /**
    * DOI as printed in a bibliography line: the text layer may break it
    * with a space after "." "/" or "-" ("10.1001/jama.2015. 13480",
@@ -18,8 +19,9 @@ export const REGEX = {
    */
   DOI_PRINTED:
     /10\.\s?\d{4,9}\s?\/(?:[-._;()/:A-Za-z0-9<>]|(?<=[./-])\s+(?=[A-Za-z./]*\d))+/,
-  arXiv: /arXiv[.:](\d{4}\.\d{4,5}(?:v\d+)?)/i,
-  arXivOld: /arXiv[.:]([a-z-]+(?:\.[A-Z]{2})?\/\d{7})/i,
+  // since April 2007: year, month, running number; before that: archive/number
+  arXiv: /arxiv[:.]((?:\d{2}(?:0[1-9]|1[0-2]))\.\d{4,5}(?:v\d+)?)/i,
+  arXivOld: /arxiv[:.]([a-z]+(?:-[a-z]+)?(?:\.[a-z]{2})?\/\d{7})/i,
   PMID: /PMID[:\s]*(\d{6,9})/i,
   URL: /https?:\/\/[^\s]+[^\s.,;)\]]/,
 };
@@ -214,32 +216,49 @@ export function doiResolverTarget(url?: string): string | null | undefined {
   }
 }
 
+/** Whether the text is one DOI and nothing else. */
 export function isDOI(text?: string): boolean {
-  if (!text) return false;
-  const res = text.match(REGEX.DOI);
-  return !!res && res[0] === text && !/(cnki|issn)/i.test(text);
+  const [whole] = text?.match(REGEX.DOI) ?? [];
+  if (!whole || whole !== text) return false;
+  // CNKI and journal codes borrow the form without being registered DOIs.
+  return !["cnki", "issn"].some((code) => whole.toLowerCase().includes(code));
 }
 
+/** Whether more than half of the printed characters are Chinese ones. */
 export function isChinese(text: string): boolean {
-  const t = text.replace(/\s+/g, "");
-  if (!t.length) return false;
-  return (t.match(/[一-龥]/g)?.length || 0) / t.length > 0.5;
+  let han = 0;
+  let printed = 0;
+  for (const character of text) {
+    if (/\s/.test(character)) continue;
+    printed++;
+    if (/\p{Script=Han}/u.test(character)) han++;
+  }
+  return han * 2 > printed;
 }
 
+/** The plain text of a snippet of HTML, on one line. */
 export function htmlToText(html?: string): string {
   if (!html) return "";
-  let text: string;
+  // Most titles have no markup, and a parser is slow for a long list of them.
+  if (!/[<&]/.test(html)) return html.replace(/[\r\n]+/g, " ").trim();
+  let text = html;
   try {
-    const doc = ztoolkit
+    const page = ztoolkit
       .getDOMParser()
-      .parseFromString(`<div>${html}</div>`, "text/html");
-    text = doc.body?.textContent || html;
+      .parseFromString(`<body>${html}</body>`, "text/html");
+    text = page.body?.textContent || html;
   } catch {
-    text = html;
+    // Without a parser the tags are taken out below.
   }
+  // Some services escape their markup twice, so that tags survive as text.
+  const closed = new Set(
+    [...text.matchAll(/<\/([a-z][\w:-]*)>/gi)].map((tag) => tag[1]),
+  );
   return text
-    .replace(/<([\w:]+?)>([\s\S]+?)<\/\1>/g, (_m, _p1, p2) => p2)
-    .replace(/\n+/g, " ")
+    .replace(/<\/?([a-z][\w:-]*)>/gi, (tag, name) =>
+      closed.has(name) ? "" : tag,
+    )
+    .replace(/[\r\n]+/g, " ")
     .trim();
 }
 
@@ -259,14 +278,6 @@ export function cleanText<T extends string | undefined>(s: T): T {
       .replace(/\(\s+/g, "(")
       .trim() as T
   );
-}
-
-/** Loose retrieval key only. Never use this to establish a paper's identity. */
-export function normalizeSearchTitle(s?: string): string {
-  return cleanText(s || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**
@@ -289,10 +300,26 @@ export function titlesMatch(a?: string, b?: string): boolean {
   return !!title && title === normalizeTitle(cleanText(b));
 }
 
+const SURNAME = "[\\p{L}’'\\p{Pd}]{2,}(?:\\s+[\\p{L}’'\\p{Pd}]{2,}){0,3}";
+const INITIALS = "(?:[A-Z]\\.?\\s*){1,5}";
+const PERSON = new RegExp(
+  `^(?:${SURNAME}\\s+${INITIALS}|${INITIALS}\\s+${SURNAME}|[\\p{Script=Han}]{2,5})$`,
+  "u",
+);
+
 /** A printed citation is not structured metadata. Only split at supported
  * author/date/document-type boundaries; never rank sentences by their length.
  */
 function citationAuthors(value: string): string[] | undefined {
+  // Most texts tried here run on into the title or the journal. Leave them
+  // before the work below: only a year at the end may be a number.
+  if (
+    /[:!?]/.test(value) ||
+    /\d/.test(
+      value.replace(/\b(?:(?:1[6-9]|20)\d{2}[a-z]?|2nd|3rd|4th)\b/gi, ""),
+    )
+  )
+    return undefined;
   const authorText = value
     .replace(/\bet\s+al\s*\./gi, "et al.")
     .replace(/(等|ほか)\s*\./g, "$1.")
@@ -321,17 +348,11 @@ function citationAuthors(value: string): string[] | undefined {
     .split(/[,;，；]/)
     .map((name) => name.trim().replace(/\.$/, ""))
     .filter(Boolean);
-  const surname = "[\\p{L}’'\\p{Pd}]{2,}(?:\\s+[\\p{L}’'\\p{Pd}]{2,}){0,3}";
-  const initials = "(?:[A-Z]\\.?\\s*){1,5}";
-  const namePattern = new RegExp(
-    `^(?:${surname}\\s+${initials}|${initials}\\s+${surname}|[\\p{Script=Han}]{2,5})$`,
-    "u",
-  );
   if (
     !names.length ||
     !names.every(
       (name) =>
-        namePattern.test(
+        PERSON.test(
           name.replace(/\s+(?:Jr|Sr|II|III|IV|2nd|3rd|4th)\.?$/, ""),
         ) ||
         (!/[.?!:]/.test(name) &&
@@ -675,37 +696,43 @@ export function parseRefText(text: string): {
   };
 }
 
-/** raw reference string -> minimal RefItem */
+/** What can be read from a printed citation without asking a service. */
 export function refTextToInfo(text: string): RefItem {
+  const { title, year, authors = [], publicationVenue } = parseRefText(text);
   const identifiers = extractIdentifiers(text);
-  const parsed = parseRefText(text);
-  let url = extractURL(text);
-  // Keep normal links and valid DOI URLs in their existing precedence.
-  if (url && identifiers.DOI && doiResolverTarget(url) === null) {
-    url = undefined;
-  }
+  const printed = extractURL(text);
+  // A printed DOI link can be cut off or wrong; the DOI itself is safer then.
+  const broken =
+    !!printed && !!identifiers.DOI && doiResolverTarget(printed) === null;
   return {
-    identifiers,
-    url: url || identifiersToURL(identifiers),
-    authors: parsed.authors || [],
-    title: parsed.title,
-    year: parsed.year,
-    primaryVenue: parsed.publicationVenue,
     text,
+    title,
+    authors,
+    year,
+    primaryVenue: publicationVenue,
     type: identifiers.arXiv ? "preprint" : "journalArticle",
+    identifiers,
+    url: (!broken && printed) || identifiersToURL(identifiers),
   };
 }
 
+/** The record that a CNKI page address names in its query. */
 export function parseCNKIURL(cnkiURL?: string) {
-  if (!cnkiURL) return undefined;
-  try {
-    const fileName = cnkiURL.match(/filename=(\w+)/i)![1];
-    const dbName = cnkiURL.match(/dbname=(\w+)/i)![1];
-    const dbCode = cnkiURL.match(/dbcode=(\w+)/i)?.[1] || dbName.slice(0, 4);
-    return { fileName, dbName, dbCode };
-  } catch {
-    return undefined;
+  const query = new Map<string, string>();
+  for (const pair of cnkiURL?.split(/[?&#]/).slice(1) ?? []) {
+    const [name, value = ""] = pair.split("=");
+    // These values are put into further addresses: letters and digits only.
+    query.set(name.toLowerCase(), value.match(/^\w+/)?.[0] ?? "");
   }
+  const fileName = query.get("filename");
+  const dbName = query.get("dbname");
+  if (!fileName || !dbName) return undefined;
+  // The database code opens the name of its yearly tables.
+  return {
+    fileName,
+    dbName,
+    dbCode: query.get("dbcode") || dbName.slice(0, 4),
+  };
 }
 
 /**
@@ -728,6 +755,11 @@ export function citationOf(ref: RefItem): string {
     .filter(Boolean)
     .join(", ");
 }
+
+/** A citation without the number that the PDF prints in front of it. */
+export const unnumbered = (text: string) =>
+  // Never "10.1109/…", which has no space after the dot.
+  text.replace(/^\s*(?:\[\d+\]|\d{1,3}[.)])\s+/, "");
 
 /** shorten long strings for progress windows */
 export function collapseText(text: string, n?: number): string {

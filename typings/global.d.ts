@@ -1,18 +1,18 @@
-declare const _globalThis: {
-  [key: string]: any;
-  Zotero: _ZoteroTypes.Zotero;
-  ztoolkit: ZToolkit;
-  addon: typeof addon;
-};
-
-declare type ZToolkit = ReturnType<
+type ZToolkit = ReturnType<
   typeof import("../src/utils/ztoolkit").createZToolkit
 >;
 
+// Set by addon/bootstrap.js on the object it loads the bundle into.
+/** where the add-on is unpacked, with a trailing slash */
+declare const rootURI: string;
+/** that object itself; src/index.ts adds the two below to it */
+declare const refsScope: {
+  addon?: import("../src/addon").RefsCopy;
+  ztoolkit?: ZToolkit;
+};
+
+declare const addon: import("../src/addon").RefsCopy;
 declare const ztoolkit: ZToolkit;
 
-declare const rootURI: string;
-
-declare const addon: import("../src/addon").default;
-
-declare const __env__: "production" | "development";
+/** replaced at build time, see zotero-plugin.config.ts */
+declare const __env__: "development" | "production";

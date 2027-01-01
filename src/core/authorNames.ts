@@ -26,14 +26,17 @@ const PARTICLES = new Set([
 const COLLECTIVE =
   /\b(?:group|team|consortium|collaboration|committee|organization|organisation|institute|association|society|network|investigators)\b/i;
 
+/** Without the words that say that more authors follow. */
+export const withoutOthers = (name: string) =>
+  name.replace(
+    /(?:[,;\s]*\bet\s+al\.?|\s+and\s+others|[，,\s]*等(?:人)?[。.]?)\s*$/i,
+    "",
+  );
+
 /** Preserve supplied spelling/initials while distinguishing common byline forms.
  * Truncation markers are not people; collective and CJK names stay single-field. */
 export function parseAuthorName(raw: string): ParsedAuthorName | undefined {
-  const value = cleanText(raw)
-    .replace(
-      /(?:[,;\s]*\bet\s+al\.?|\s+and\s+others|[，,\s]*等(?:人)?[。.]?)\s*$/i,
-      "",
-    )
+  const value = withoutOthers(cleanText(raw))
     .replace(/^[,;\s]+|[,;\s]+$/g, "")
     .trim();
   if (!value || /^(?:\.{3}|…)$/.test(value)) return undefined;
