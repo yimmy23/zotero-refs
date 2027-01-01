@@ -1,4 +1,5 @@
 import { itemStateKey } from "../core/storage";
+import { keepBelow } from "../kit/sections";
 import { guard } from "../utils/guard";
 
 type SectionOptions = Parameters<
@@ -13,9 +14,12 @@ type SectionOptions = Parameters<
  * to B and back while the section is out of view therefore ends on A's old
  * content, which the change to B has already disposed: no header count, dead
  * buttons. The same happens when A itself was edited. Render it here then.
+ *
+ * A list that comes late leaves what is below the section in its place.
  */
 export function registerItemSection(options: SectionOptions) {
-  const { onItemChange, onAsyncRender, onDestroy } = options;
+  const { onInit, onItemChange, onAsyncRender, onDestroy } = options;
+  const kept = new WeakMap<Element, () => void>();
   const rendered = new WeakMap<
     Element,
     { id: number; key: string; left: boolean }
@@ -33,6 +37,10 @@ export function registerItemSection(options: SectionOptions) {
   };
   return Zotero.ItemPaneManager.registerSection({
     ...options,
+    onInit: guard("section.onInit", (props) => {
+      kept.set(props.body, keepBelow(props.body));
+      onInit?.(props);
+    }),
     onItemChange: guard("section.onItemChange", (props) => {
       const { body, item } = props;
       const last = rendered.get(body);
@@ -45,6 +53,7 @@ export function registerItemSection(options: SectionOptions) {
     }),
     onAsyncRender: render,
     onDestroy: guard("section.onDestroy", (props) => {
+      kept.get(props.body)?.();
       rendered.delete(props.body);
       onDestroy?.(props);
     }),
