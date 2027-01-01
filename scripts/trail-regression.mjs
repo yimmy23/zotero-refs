@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 import { pane, R1, R2, R3, runPanes, until } from "./lib/pane.mjs";
 import { text } from "./lib/screen.mjs";
 
@@ -132,7 +133,7 @@ runPanes([
         page
           .all(".refs-timeline-dot")
           .filter((one) => text(one.querySelector("title")) === R1);
-      await new Promise((done) => setTimeout(done, 80));
+      await setTimeout(80);
       assert.equal(named().length, 1);
       assert.ok(named()[0].classList.contains("is-held"));
       page.it.pane.point("related", row());
