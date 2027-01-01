@@ -1,5 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-<!-- Refs plugin mark: two citation quotes on a green tile -->
-<rect x="4" y="4" width="88" height="88" rx="21" fill="#0B8F47"/>
-<path d="M20.5 29.5H42.5V45.5A22 22 0 0 1 20.5 67.5A18 18 0 0 0 34 49.5H20.5ZM53.5 29.5H75.5V45.5A22 22 0 0 1 53.5 67.5A18 18 0 0 0 67 49.5H53.5Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Refs plugin mark: flat green tile + white citation quotes -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4ed172"/>
+      <stop offset="1" stop-color="#2f9e4d"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="86" height="86" rx="21" fill="url(#tile)"/>
+  <rect x="5.5" y="5.5" width="85" height="85" rx="20.5" fill="none" stroke="#166534" stroke-opacity="0.35" stroke-width="1"/>
+  <g fill="#ffffff" transform="translate(48,48) scale(1.12) translate(-48,-47)">
+    <g transform="translate(25,29)">
+      <circle cx="10" cy="10" r="10"/>
+      <path d="M20 10 C20 24 14 33 4 38 C8.5 30 9.5 24 7 18.5 Z"/>
+    </g>
+    <g transform="translate(51,29)">
+      <circle cx="10" cy="10" r="10"/>
+      <path d="M20 10 C20 24 14 33 4 38 C8.5 30 9.5 24 7 18.5 Z"/>
+    </g>
+  </g>
 </svg>
