@@ -47,7 +47,7 @@ const SLICE = 100;
 /** True if something is different now. */
 async function look(
   list: PaperList,
-  refs: readonly RefItem[] = [...list.refs],
+  refs: readonly RefItem[] = [...(list.own ?? []), ...list.refs],
 ): Promise<boolean> {
   const { libraryID, item: host } = list.subject;
   let changed = false;

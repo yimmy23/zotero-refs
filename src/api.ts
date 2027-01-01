@@ -1,12 +1,15 @@
-import { authorFamilyName, withoutOthers } from "./core/authorNames";
+import { withoutOthers } from "./core/authorNames";
 import { libraryIndex } from "./core/libmatch";
-import {
-  cleanText,
-  identifierKey,
-  isChinese,
-  normalizeTitle,
-} from "./core/text";
+import { cleanText } from "./core/text";
 import type { RefItem } from "./core/types";
+import { identify, keysOf, yearOf } from "./core/workKeys";
+import type { Work } from "./core/workKeys";
+import {
+  citationsKnown,
+  citingItems,
+  entryFor,
+  papersRead,
+} from "./model/citedWithin";
 import {
   knownReferences,
   onReferences,
@@ -14,6 +17,7 @@ import {
   sourcesOf,
 } from "./model/references";
 import type { KnownList } from "./model/references";
+import { showPaper } from "./ui/pane";
 import { numberOf, titleOf } from "./ui/paperText";
 import { setTimeout } from "./utils/window";
 
@@ -24,7 +28,7 @@ import { setTimeout } from "./utils/window";
  * version. Nothing throws, and everything that is handed out is a plain copy.
  */
 export interface RefsAPI {
-  readonly version: 1;
+  readonly version: 2;
   /** What Refs has already. Asks nobody and reads no PDF. */
   savedReferences(itemIDs: number[]): Promise<Array<List | null>>;
   /** Reads papers that have no list yet: only when the user asked for it. */
@@ -34,19 +38,19 @@ export interface RefsAPI {
   ): Promise<Array<List | null>>;
   /** The names of a work that was found elsewhere, as entries have them. */
   keysOf(work: Work): string[];
+  /**
+   * How many papers of its own library cite each of these items, as far as
+   * their lists have been read. Null where no list of that library was read.
+   */
+  citedWithin(itemIDs: number[]): Promise<Array<number | null>>;
+  /** Which papers those are, and under which key their lists have the item. */
+  citingItems(itemID: number): Promise<Citing[]>;
+  /** How many papers of a library have a list, and how many there are. */
+  coverage(libraryID: number): Promise<{ read: number; papers: number }>;
+  /** Turns to a list of a paper in the side pane. False if it can't. */
+  show(place: Place): Promise<boolean>;
   /** Tells which papers have a different list now. Returns what stops it. */
   onChange(listener: (itemIDs: number[]) => void): () => void;
-}
-
-/** What is known about a work, in whatever spelling. */
-export interface Work {
-  doi?: string | null;
-  openAlex?: string | null;
-  pmid?: string | number | null;
-  arxiv?: string | null;
-  title?: string | null;
-  authors?: readonly string[] | null;
-  year?: string | number | null;
 }
 
 export interface ReadOptions {
@@ -54,6 +58,19 @@ export interface ReadOptions {
   signal?: { readonly aborted: boolean } & Partial<
     Pick<AbortSignal, "addEventListener">
   >;
+}
+
+export interface Citing {
+  itemID: number;
+  /** For `show`, to turn to that entry. */
+  entry: string;
+}
+
+export interface Place {
+  itemID: number;
+  list?: "references" | "citations" | "related";
+  /** One of the keys of an entry. */
+  entry?: string;
 }
 
 export interface List {
@@ -89,7 +106,7 @@ export interface Ref {
   retracted?: true;
 }
 
-const VERSION = 1;
+const VERSION = 2;
 
 const isRunning = () => addon.data.alive;
 
@@ -107,41 +124,6 @@ const plain = <T extends object>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   ) as T;
-
-/** The identifiers of a work in one spelling each. */
-function identify({ doi, openAlex, pmid, arxiv }: Work) {
-  const name = identifierKey("DOI", (doi ?? "").replace(/^\s*doi:/i, ""));
-  return {
-    doi: /^10\.\d{4,9}\/\S+$/.test(name) ? name : undefined,
-    openAlex: openAlex?.match(/W\d+$/)?.[0],
-    pmid: String(pmid ?? "").match(/\d+$/)?.[0],
-    arxiv:
-      identifierKey("arXiv", arxiv ?? "").replace(/^arxiv:/, "") ||
-      // It gives its papers a DOI as well.
-      name.match(/^10\.48550\/arxiv\.(\S+)$/)?.[1],
-  };
-}
-
-const yearOf = (year: unknown) =>
-  Number(String(year ?? "").match(/\d{4}/)?.[0]) || undefined;
-
-/** A title says enough about a paper of a known year and first author. */
-const isTelling = (title: string) =>
-  title.length >= 10 || (title.length >= 5 && isChinese(title));
-
-function keysOf(work: Work): string[] {
-  const { doi, openAlex, pmid, arxiv } = identify(work);
-  const keys = Object.entries({ doi, openalex: openAlex, pmid, arxiv })
-    .filter(([, id]) => id)
-    .map(([kind, id]) => `${kind}:${id}`);
-  // A line break in a PDF can add a hyphen or take one away.
-  const title = normalizeTitle(work.title ?? "").replaceAll("-", "");
-  const family = normalizeTitle(authorFamilyName(work.authors?.[0]));
-  const year = yearOf(work.year);
-  if (year && family && isTelling(title))
-    keys.push(`title:${year}:${family}:${title}`);
-  return keys;
-}
 
 function describe(ref: RefItem, index: number, itemID?: number): Ref {
   const { DOI, openAlex, PMID, arXiv } = ref.identifiers;
@@ -300,6 +282,71 @@ async function readLists(
   return [...lists];
 }
 
+// ---------- who cites whom in the library ----------
+
+async function countCiting(papers: Papers): Promise<Array<number | null>> {
+  await citationsKnown();
+  const rest = breather();
+  const read = new Map<number, number>();
+  const counts: Array<number | null> = [];
+  for (const paper of papers) {
+    let count: number | null = null;
+    try {
+      if (paper && isRunning()) {
+        const { libraryID } = paper;
+        if (!read.has(libraryID)) read.set(libraryID, papersRead(libraryID));
+        if (read.get(libraryID)) count = citingItems(paper).length;
+      }
+    } catch (error) {
+      ztoolkit.log("[api] a paper could not be counted", error);
+    }
+    counts.push(count);
+    await rest();
+  }
+  return counts;
+}
+
+async function describeCiting(itemID: number): Promise<Citing[]> {
+  await citationsKnown();
+  const paper = papersOf([itemID])[0];
+  if (!paper || !isRunning()) return [];
+  const found: Citing[] = [];
+  for (const id of citingItems(paper)) {
+    const item = paperOf(id);
+    const list = item && (await knownReferences(item));
+    const entry = list && entryFor(paper, list.refs);
+    if (entry) found.push({ itemID: id, entry });
+  }
+  return found;
+}
+
+async function countPapers(libraryID: number) {
+  await citationsKnown();
+  const count = await Zotero.DB.valueQueryAsync(
+    `SELECT COUNT(*) FROM items WHERE libraryID = ?
+     AND itemID NOT IN (SELECT itemID FROM deletedItems)
+     AND itemID NOT IN (SELECT itemID FROM itemAttachments)
+     AND itemID NOT IN (SELECT itemID FROM itemNotes)
+     AND itemID NOT IN (SELECT itemID FROM itemAnnotations)`,
+    [libraryID],
+  );
+  return { read: papersRead(libraryID), papers: Number(count) || 0 };
+}
+
+async function show({ itemID, list, entry }: Place): Promise<boolean> {
+  const paper = papersOf([itemID])[0];
+  const win = Zotero.getMainWindow();
+  if (!paper || !win || !isRunning()) return false;
+  return showPaper(win, paper, { list, entry });
+}
+
+/** What goes wrong here is no business of another plugin. */
+const or = <T>(other: T, answer: Promise<T>): Promise<T> =>
+  answer.catch((error) => {
+    ztoolkit.log("[api] no answer", error);
+    return other;
+  });
+
 // ---------- changes ----------
 
 /** Lists are read, completed and counted in quick succession. */
@@ -333,6 +380,17 @@ const api: RefsAPI = Object.freeze({
   savedReferences: async (itemIDs: number[]) => savedLists(papersOf(itemIDs)),
   readReferences: async (itemIDs: number[], options: ReadOptions = {}) =>
     readLists(papersOf(itemIDs), options),
+  citedWithin: (itemIDs: number[]) => {
+    const papers = papersOf(itemIDs);
+    return or(
+      papers.map(() => null),
+      countCiting(papers),
+    );
+  },
+  citingItems: (itemID: number) => or([], describeCiting(itemID)),
+  coverage: (libraryID: number) =>
+    or({ read: 0, papers: 0 }, countPapers(libraryID)),
+  show: (place: Place) => or(false, show(place)),
   keysOf(work: Work) {
     try {
       return keysOf(work);

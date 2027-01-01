@@ -7,6 +7,9 @@ import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
 import { config } from "../package.json";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
+import { closeAnswers } from "./model/answers";
+import { closeCorrections } from "./model/corrections";
+import { closeCitedWithin, itemsEdited, itemsGone } from "./model/citedWithin";
 import { libraryChanged } from "./model/holdings";
 import { forgetPapers } from "./model/papers";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
@@ -108,6 +111,9 @@ async function onShutdown() {
   cancelAllTimers();
   try {
     await refStorage.flush();
+    await closeCitedWithin();
+    await closeCorrections();
+    await closeAnswers();
   } catch (error) {
     ztoolkit.log("[shutdown] saved lists could not be written", error);
   }
@@ -134,10 +140,13 @@ function onItems(event: string, ids: Array<string | number>) {
   const gone = event === "delete" || event === "trash";
   // Items can enter, leave or become related from anywhere in Zotero.
   if (gone || event === "add" || event === "modify") libraryChanged();
+  const known = ids.map(Number);
+  if (event === "modify") itemsEdited(known);
   if (!gone) return;
+  itemsGone(new Set(known));
   // Other tabs keep their lists. A deleted item can no longer be asked for,
   // so only the IDs are passed on.
-  forgetPapers(new Set(ids.map(Number)));
+  forgetPapers(new Set(known));
 }
 
 function onNotify(

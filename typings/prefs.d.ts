@@ -31,6 +31,7 @@ declare namespace _ZoteroTypes {
       "CNKI.password": string;
       "CNKI.token": string;
       "rowHelpSeen": boolean;
+      "compactList": boolean;
     };
   }
 }

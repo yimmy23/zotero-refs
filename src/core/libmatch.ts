@@ -31,6 +31,8 @@ class LibraryIndex {
    * fallback: two titles of which one continues the other begin alike.
    */
   private byStart = new Map<string, Map<string, Map<number, number>>>();
+  /** the abbreviations of journals that the library knows, by name */
+  private abbreviations = new Map<string, string>();
   private indexedFields = new Map<number, string>();
   private matching: Promise<unknown> = Promise.resolve();
   private dirty = true;
@@ -126,6 +128,10 @@ class LibraryIndex {
     if (DOI) this.byDOI.set(identifierKey("DOI", DOI), id);
     if (arXiv) this.byArXiv.set(identifierKey("arXiv", arXiv), id);
     if (PMID) this.byPMID.set(identifierKey("PMID", PMID), id);
+    const short = String(item.getField("journalAbbreviation") || "").trim();
+    const journal = String(item.getField("publicationTitle") || "");
+    if (short && journal)
+      this.abbreviations.set(normalizeTitle(journal), short);
     const title = normalizeTitle(item.getField("title") as string);
     if (title.length >= 6) {
       const year =
@@ -160,6 +166,7 @@ class LibraryIndex {
     this.byArXiv.clear();
     this.byPMID.clear();
     this.byTitle.clear();
+    this.abbreviations.clear();
     this.byStart.clear();
     this.indexedFields.clear();
     // clear dirty BEFORE the pass so a notifier arriving mid-build
@@ -185,6 +192,11 @@ class LibraryIndex {
     ztoolkit.log(
       `[libmatch] indexed ${items.length} items in ${Date.now() - t0}ms`,
     );
+  }
+
+  /** How another paper of the library abbreviates this journal. */
+  abbreviationOf(journal: string): string | undefined {
+    return this.abbreviations.get(normalizeTitle(journal));
   }
 
   /**
@@ -233,7 +245,10 @@ class LibraryIndex {
         prefix = false,
       ) => {
         if (prefix && (!refYear || !itemYear)) return false;
-        if (refYear && itemYear && refYear !== itemYear) return false;
+        // Online and in print can be a year apart (kit/names).
+        const apart = refYear && itemYear ? Math.abs(refYear - itemYear) : 0;
+        if (apart > (prefix || title.length < LibraryIndex.START ? 0 : 1))
+          return false;
         try {
           const candidate = Zotero.Items.get(candidateID) as
             Zotero.Item | undefined;

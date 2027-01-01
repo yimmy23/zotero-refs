@@ -132,6 +132,12 @@ function mapWork(w: any): RefItem {
         : undefined,
     publishDate,
     issn: Array.isArray(w.ISSN) ? w.ISSN.join(" ") : undefined,
+    venueShort:
+      cleanText(
+        Array.isArray(w["short-container-title"])
+          ? w["short-container-title"][0]
+          : undefined,
+      ) || undefined,
     primaryVenue: cleanText(
       Array.isArray(w["container-title"]) ? w["container-title"][0] : undefined,
     ),

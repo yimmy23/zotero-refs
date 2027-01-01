@@ -30,13 +30,19 @@ import type { ButtonOptions } from "./buttons";
 import { el, isCommand, selectedIn, take } from "./dom";
 import type { Child } from "./dom";
 import { icon } from "./icons";
-import { label } from "./marks";
+import { label, statusMark } from "./marks";
 import { openMenu, shortcut } from "./menu";
 import { slotOf } from "./paperRow";
 import { Part } from "./part";
 import { printedOf, sourceName, titleOf } from "./paperText";
 import { canTranslate, Translation } from "./translation";
-import { journalLabels } from "./zest";
+import {
+  annotationsOf,
+  journalLabels,
+  readingOf,
+  showInZest,
+  zestShows,
+} from "./zest";
 
 /**
  * One paper with everything that is known about it, for the card beside a
@@ -199,6 +205,12 @@ export class Details {
     const { doc } = this;
     const { retracted, citationCount, referenceCount } = info;
     const ranks = journalLabels(info);
+    const item = holdingOf(this.ref)?.item;
+    const reading = item && readingOf(item);
+    const notes = item ? annotationsOf(item) : 0;
+    const { place } = this.options;
+    const mentions = place.mentions?.(this.ref) ?? 0;
+    const within = place.within?.(this.ref) ?? 0;
     this.facts.show(
       {
         retracted,
@@ -206,6 +218,11 @@ export class Details {
         cited: [citationCount, citationSource],
         references: [referenceCount, referenceSource],
         tags,
+        reading,
+        opens: zestShows(),
+        notes,
+        mentions,
+        within,
       },
       () => [
         retracted &&
@@ -217,6 +234,21 @@ export class Details {
         ...ranks.map((rank) => label(doc, rank)),
         this.figure("cited", citationCount, citationSource),
         this.figure("references", referenceCount, referenceSource),
+        this.figure("mentions", mentions || undefined),
+        this.figure("within", within || undefined),
+        reading &&
+          this.zest(
+            "reading",
+            item!,
+            statusMark(doc, reading),
+            getString(`reading-${reading.state}`),
+          ),
+        notes > 0 &&
+          this.zest(
+            "annotations",
+            item!,
+            getString("card-notes", { args: { count: notes } }),
+          ),
         ...tags.slice(0, TAGS).map((tag) => this.tag(tag)),
         tags.length > TAGS &&
           label(doc, {
@@ -234,7 +266,7 @@ export class Details {
   }
 
   private figure(
-    unit: "cited" | "references",
+    unit: "cited" | "references" | "mentions" | "within",
     count: number | undefined,
     source = "",
   ) {
@@ -247,11 +279,37 @@ export class Details {
       el(doc, "b", "", numberText(count)),
       el(doc, "span", "", getString(`card-${unit}`, { args: { count } })),
     );
-    figure.title = getString(
-      unit === "cited" ? "tag-cited-tip" : "tag-refcount-tip",
-      { args: { source: sourceName(source) } },
-    );
+    figure.title =
+      unit === "mentions" || unit === "within"
+        ? getString(`row-${unit}`, { args: { count } })
+        : getString(unit === "cited" ? "tag-cited-tip" : "tag-refcount-tip", {
+            args: { source: sourceName(source) },
+          });
     return figure;
+  }
+
+  /** What Zest knows about the paper, and the way to it. */
+  private zest(
+    section: "reading" | "annotations",
+    { id }: Zotero.Item,
+    ...content: Child[]
+  ) {
+    const { doc } = this;
+    const opens = zestShows();
+    const mark = el(
+      doc,
+      opens ? "button" : "span",
+      `refs-zest${opens ? " refs-link" : ""}`,
+      ...content,
+    );
+    mark.dataset.key = section;
+    if (opens)
+      mark.addEventListener("click", (event: MouseEvent) => {
+        take(event);
+        this.options.close?.();
+        void showInZest(id, section);
+      });
+    return mark;
   }
 
   private tag({ text, color }: PaperTag) {
@@ -563,6 +621,7 @@ export const detailsCSS = `
 .refs-figure:not(:first-child) { margin-inline-start: 5px; }
 .refs-figure > b { font-size: calc(var(--zotero-font-size, 13px) * 1.154); line-height: 18px; font-variant-numeric: tabular-nums; }
 .refs-figure > span { color: var(--refs-note); font-size: var(--refs-font-small); }
+.refs-zest { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: 7px; font-size: var(--refs-font-small); }
 .refs-details-reason { margin-block-end: 7px; color: var(--refs-note); font-size: var(--refs-font-small); }
 .refs-details-section {
   display: flex;

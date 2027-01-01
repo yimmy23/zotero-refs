@@ -28,6 +28,7 @@ export function net(papers, down = new Set()) {
       is_corresponding: work.corresponding === name,
     })),
     cited_by_count: work.cited,
+    referenced_works_count: known(work.references).length,
     is_retracted: !!work.retracted,
     primary_location: { source: { display_name: work.venue } },
     abstract_inverted_index: work.abstract && positions(work.abstract),

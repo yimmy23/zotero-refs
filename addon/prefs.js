@@ -35,3 +35,5 @@ pref("CNKI.username", "");
 pref("CNKI.password", "");
 pref("CNKI.token", "");
 pref("rowHelpSeen", false);
+// The list in the side pane shows one line of a title, whatever Zotero's density
+pref("compactList", true);

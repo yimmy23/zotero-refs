@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { ERROR, NOTE } from "../kit/palette";
 import { applyAccent, forgetAccent } from "./accent";
 import { buttonsCSS } from "./buttons";
 import { cardCSS } from "./card";
@@ -18,16 +19,16 @@ import { paperRowCSS } from "./paperRow";
  *   print. Zotero's second grey is not, on the side pane.
  * - The accent is for what can be clicked and for progress, nothing else.
  *   It is Zest's when Zest is installed, so both agree.
- * - Labels take their colours from hues.ts, where one colour has one meaning.
+ * - Labels take their colours from kit/palette, where one colour has one meaning.
  * - Red says that something failed or was retracted.
  */
 const tokensCSS = `
 :root {
-  --refs-note: color-mix(in srgb, var(--fill-primary, CanvasText) 70%, transparent);
+  --refs-note: ${NOTE};
   --refs-accent-wash: color-mix(in srgb, var(--refs-accent) 14%, transparent);
   --refs-accent-word: color-mix(in srgb, var(--refs-accent) var(--refs-word-light), var(--fill-primary, CanvasText));
   --refs-accent-icon: color-mix(in srgb, var(--refs-accent) var(--refs-icon-light), var(--fill-primary, CanvasText));
-  --refs-error: #b3363a;
+  --refs-error: ${ERROR.light};
   --refs-raised: #fff;
   --refs-card: #fdfdfd;
   --refs-card-edge: rgb(0 0 0 / 16%);
@@ -41,7 +42,7 @@ const tokensCSS = `
     --refs-accent-wash: color-mix(in srgb, var(--refs-accent) 20%, transparent);
     --refs-accent-word: color-mix(in srgb, var(--refs-accent) var(--refs-word-dark), var(--fill-primary, CanvasText));
     --refs-accent-icon: color-mix(in srgb, var(--refs-accent) var(--refs-icon-dark), var(--fill-primary, CanvasText));
-    --refs-error: #f0a3a2;
+    --refs-error: ${ERROR.dark};
     --refs-raised: rgb(255 255 255 / 16%);
     --refs-card: #2c2c2c;
     --refs-card-edge: rgb(255 255 255 / 18%);

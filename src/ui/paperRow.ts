@@ -8,7 +8,13 @@ import { icon } from "./icons";
 import type { IconName } from "./icons";
 import type { RowView } from "./listbox";
 import { statusMark } from "./marks";
-import { authorYear, citedText, printedOf, titleOf } from "./paperText";
+import {
+  authorYear,
+  citedText,
+  journalOf,
+  printedOf,
+  titleOf,
+} from "./paperText";
 import { readingOf } from "./zest";
 import type { Reading } from "./zest";
 
@@ -23,6 +29,8 @@ export interface RowOptions {
   linkable: boolean;
   /** New items can be added to this library. */
   editable: boolean;
+  mentions?(ref: RefItem): number | undefined;
+  within?(ref: RefItem): number;
 }
 
 type Slot =
@@ -108,7 +116,9 @@ export function paperRow(
         retracted: !!ref.retracted,
         who: authorYear(ref),
         cited: citedText(ref),
-        journal: ref.primaryVenue ?? "",
+        journal: journalOf(ref),
+        mentions: options.mentions?.(ref) ?? 0,
+        within: options.within?.(ref) ?? 0,
         slot,
       };
       // Only what changed is worth a new layout.
@@ -135,6 +145,8 @@ function paint(
     who: string;
     cited: string;
     journal: string;
+    mentions: number;
+    within: number;
     slot: Slot;
   },
 ) {
@@ -147,11 +159,17 @@ function paint(
     : el(doc, "span", "", number);
   digits.classList.add("refs-row-number");
   const heading = el(doc, "div", "refs-row-title", title);
+  heading.title = title;
   const known = printed
     ? [getString("row-unnamed")]
     : [facts.who, facts.cited, facts.journal].filter(Boolean);
-  const words = known.join(DOT);
-  const line = el(doc, "div", "refs-row-facts", words);
+  const words = el(doc, "span", "refs-row-words");
+  const say = (part: string, text: string) => {
+    if (!text) return;
+    if (words.hasChildNodes())
+      words.append(el(doc, "span", "refs-row-dot", DOT));
+    words.append(el(doc, "span", `refs-row-${part}`, text));
+  };
   if (retracted) {
     const mark = el(
       doc,
@@ -160,9 +178,20 @@ function paint(
       getString("retracted-badge"),
     );
     mark.title = getString("retracted-tip");
-    line.prepend(mark, words && DOT);
+    words.append(mark);
     known.unshift(mark.textContent!);
   }
+  if (printed) say("who", known.at(-1)!);
+  else {
+    say("who", facts.who);
+    say("cited", facts.cited);
+    say("journal", facts.journal);
+  }
+  const counts = [
+    figure(doc, "mentions", "quote", facts.mentions),
+    figure(doc, "within", "library", facts.within),
+  ];
+  const line = el(doc, "div", "refs-row-facts", words, ...counts);
   const tools = element.querySelector(".refs-row-tools");
   const mark = slotMark(doc, slot);
   const end =
@@ -173,7 +202,13 @@ function paint(
   element.classList.toggle("is-printed", printed);
   element.setAttribute(
     "aria-label",
-    [number, title, ...known, slot.kind !== "unknown" && slot.tip]
+    [
+      number,
+      title,
+      ...known,
+      ...counts.map((count) => count?.title),
+      slot.kind !== "unknown" && slot.tip,
+    ]
       .filter(Boolean)
       .join(". "),
   );
@@ -183,6 +218,27 @@ function paint(
     ...(tools ? [tools] : []),
     end,
   );
+}
+
+/** Once goes without saying: these show what stands out. */
+const WORTH_SAYING = 2;
+
+function figure(
+  doc: Document,
+  part: "mentions" | "within",
+  picture: IconName,
+  count: number,
+) {
+  if (count < WORTH_SAYING) return undefined;
+  const element = el(
+    doc,
+    "span",
+    `refs-row-count refs-row-${part}`,
+    icon(doc, picture),
+    String(count),
+  );
+  element.title = getString(`row-${part}`, { args: { count } });
+  return element;
 }
 
 /** The two buttons only the row under the pointer shows. */
@@ -330,15 +386,61 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
 }
 .refs-row.is-printed .refs-row-title { -webkit-line-clamp: 3; }
 .refs-row-facts {
-  display: -webkit-box;
+  display: flex;
+  align-items: center;
   min-height: 1.42em;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
   color: var(--refs-note);
   font-size: var(--refs-font-small);
   line-height: 1.42;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.refs-row-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.refs-row-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: end;
+  gap: 2px;
+  min-width: 33px;
+  font-variant-numeric: tabular-nums;
+}
+.refs-row-mentions { min-width: 21px; padding-inline-start: 6px; }
+.refs-row-count > .refs-icon { width: 12px; height: 12px; opacity: .62; }
+/* One line for the title: more papers at once. The card has all of it. */
+.is-compact .refs-row { padding-block: 2px; }
+.is-compact .refs-row-title { display: block; line-height: 1.34; text-overflow: ellipsis; white-space: nowrap; }
+.is-compact .refs-row-number { line-height: calc(var(--zotero-font-size, 13px) * 1.34); }
+.is-compact .refs-row-facts { min-height: 16px; line-height: 1.34; }
+.is-compact .refs-row-slot { height: 22px; }
+/* In a wide pane everything has a column, and a paper takes one line. */
+@container (min-width: 520px) {
+  .is-compact .refs-row { min-height: 24px; padding-block: 0; }
+  .is-compact .refs-row-number { align-self: center; }
+  .is-compact .refs-row-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 118px) 76px minmax(0, 104px) 30px 36px;
+    column-gap: 8px;
+    align-items: baseline;
+  }
+  .is-compact :is(.refs-row-facts, .refs-row-words) { display: contents; }
+  .is-compact .refs-row-dot { display: none; }
+  .is-compact :is(.refs-row-title, .refs-row-who, .refs-row-cited, .refs-row-journal, .refs-row-count) { grid-row: 1; }
+  .is-compact :is(.refs-row-who, .refs-row-cited, .refs-row-journal, .refs-row-count) {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--refs-note);
+    font-size: var(--refs-font-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .is-compact .refs-row-title { grid-column: 1; }
+  .is-compact .refs-row-who { grid-column: 2; }
+  .is-compact .refs-row-cited { grid-column: 3; text-align: end; font-variant-numeric: tabular-nums; }
+  .is-compact .refs-row-journal { grid-column: 4; }
+  .is-compact .refs-row-mentions { grid-column: 5; padding: 0; }
+  .is-compact .refs-row-within { grid-column: 6; }
+  .is-compact .refs-retracted { grid-row: 1; grid-column: 1; justify-self: end; padding-inline-start: 6px; }
+  .is-compact .refs-row:hover .refs-row-count { visibility: hidden; }
 }
 .refs-retracted { color: var(--refs-error); font-weight: 600; }
 .refs-row-tools { position: absolute; inset-block-end: 1px; inset-inline-end: 28px; display: none; }

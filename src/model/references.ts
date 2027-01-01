@@ -22,6 +22,14 @@ import { getReferencesByAPI, lookUpWorks, sources } from "../sources";
 import { readClosedPDF } from "../pdf/closedPDF";
 import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
+import {
+  applyCorrections,
+  correctionsOf,
+  dropCorrection,
+  editKeys,
+  keepCorrection,
+  placed,
+} from "./corrections";
 import { noteCitedPaper } from "./citations";
 import {
   cancelSoon,
@@ -64,9 +72,9 @@ export type Absence = "offline" | "nowhere" | "unlisted" | "unknown";
  * What is worth knowing about the way the shown list was read.
  * "partial": some of it could not be read. "unsure": where its entries begin
  * was partly inferred. "unreviewed": the online check of the boundaries did
- * not finish. "kept": a new list did not match the user's corrections.
+ * not finish. "loose": some corrections of the user fit no entry of it.
  */
-export type ReadNote = "partial" | "unsure" | "unreviewed" | "kept";
+export type ReadNote = "partial" | "unsure" | "unreviewed" | "loose";
 
 export interface ReferenceList extends PaperList {
   notes: ReadNote[];
@@ -87,6 +95,8 @@ export interface ReferenceList extends PaperList {
   /** Never save a provisional/partial list as a complete fused snapshot. */
   partial?: boolean;
   provisional?: boolean;
+  /** Corrections of the user that fit no entry of the list. */
+  loose?: RefItem[];
   /** Its papers have been looked up in this session. */
   described?: boolean;
   editRevision?: number;
@@ -248,54 +258,6 @@ function retryWithPDF(list: ReferenceList): boolean {
 
 // ---------- corrections made by the user ----------
 
-/** Exact evidence only: a missing or ambiguous edit match retains the old list. */
-function editKeys(ref: RefItem): string[] {
-  const ids = ref.identifiers;
-  return [
-    ids.DOI
-      ? `doi:${ids.DOI.trim()
-          .toLowerCase()
-          .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}`
-      : "",
-    ids.PMID ? `pmid:${ids.PMID}` : "",
-    ids.arXiv ? `arxiv:${ids.arXiv.replace(/v\d+$/, "")}` : "",
-    ref.text ? `text:${cleanText(ref.text)}` : "",
-    ref.title
-      ? `metadata:${JSON.stringify([cleanText(ref.title), ref.authors, ref.year])}`
-      : "",
-  ].filter(Boolean);
-}
-
-function retainEdits(fresh: RefItem[], previous: RefItem[]): RefItem[] | null {
-  const result = [...fresh];
-  const used = new Set<number>();
-  const keys = fresh.map(editKeys);
-  for (const edited of previous.filter((ref) => ref.editBase?.length)) {
-    const matches = keys.flatMap((candidate, index) => {
-      const conflict = ["doi:", "pmid:", "arxiv:"].some((prefix) => {
-        const before = edited.editBase!.find((key) => key.startsWith(prefix));
-        const after = candidate.find((key) => key.startsWith(prefix));
-        return before && after && before !== after;
-      });
-      return !conflict &&
-        candidate.some((key) => edited.editBase!.includes(key))
-        ? [index]
-        : [];
-    });
-    if (matches.length !== 1 || used.has(matches[0])) return null;
-    const index = matches[0];
-    used.add(index);
-    result[index] = {
-      ...edited,
-      number: fresh[index].number,
-      page: fresh[index].page,
-      x: fresh[index].x,
-      y: fresh[index].y,
-    };
-  }
-  return result;
-}
-
 /** An unfinished or incomplete list is read-only. */
 export function isEditable(list: ReferenceList): boolean {
   return !list.provisional && !list.partial;
@@ -314,6 +276,8 @@ export function keepEdit(
 ) {
   ref.editBase = original.editBase ?? editKeys(original);
   list.refs[index] = ref;
+  const { item } = list.subject;
+  if (item) void keepCorrection(item, ref);
   // the shown (fused) list is what the user edited — persist it there
   if (cachingEnabled() && isEditable(list)) save(list, "FUSED", list.refs);
   announce(list);
@@ -344,6 +308,37 @@ export function correctEntry(
   return corrected;
 }
 
+/** Use a correction that lost its place for this entry. */
+export function placeCorrection(
+  list: ReferenceList,
+  correction: RefItem,
+  ref: RefItem,
+): RefItem {
+  forgetCorrection(list, correction);
+  const corrected = placed(correction, ref);
+  keepEdit(list, list.refs.indexOf(ref), corrected, ref);
+  tell(list, "rows");
+  return corrected;
+}
+
+/** The user doesn't need it any more. */
+export function forgetCorrection(list: ReferenceList, correction: RefItem) {
+  const { item } = list.subject;
+  if (item) void dropCorrection(item, correction);
+  note(
+    list,
+    (list.loose ?? []).filter((one) => one !== correction),
+  );
+  tell(list, "status");
+}
+
+/** Say that there are corrections without a place, or no longer say it. */
+function note(list: ReferenceList, loose: RefItem[]) {
+  list.loose = loose;
+  list.notes = list.notes.filter((one) => one !== "loose");
+  if (loose.length) list.notes.push("loose");
+}
+
 // ---------- what a lookup adds ----------
 
 /** Is there no title, or only the printed citation in its place? */
@@ -362,6 +357,7 @@ function learn(ref: RefItem, work: RefItem) {
   ref.oaUrl = work.oaUrl ?? ref.oaUrl;
   if (ref.editBase) return;
   ref.primaryVenue ||= work.primaryVenue;
+  ref.venueShort ||= work.venueShort;
   ref.issn ||= work.issn;
   if (!work.title || !isNameless(ref)) return;
   ref.title = work.title;
@@ -453,8 +449,11 @@ async function fetchReferences(
     const fused = await saved(list, "FUSED");
     if (!current() || !unedited()) return [];
     if (fused?.refs.length) {
+      const settled = await settle(list, fused.refs);
+      if (!current() || !unedited()) return [];
       showSaved(list, fused.t);
-      return fused.refs;
+      note(list, settled.loose);
+      return settled.refs;
     }
   }
   const { item } = list.subject;
@@ -651,12 +650,9 @@ async function fetchReferences(
     ? list.refs
     : ((await saved(list, "FUSED"))?.refs ?? []);
   if (!current() || !unedited()) return [];
-  const refs = retainEdits(markTail(fused), previous);
-  if (!refs) {
-    list.notes = ["kept"];
-    list.partial = false;
-    return previous;
-  }
+  const corrections = await correctionsOf(item, previous);
+  if (!current() || !unedited()) return [];
+  const { refs, loose } = applyCorrections(markTail(fused), corrections);
   if (list.needsPDFRefresh && !partial && pdfRefs.length && refs.length) {
     if (!(await savePDFRepair(list, pdfRefs, refs))) {
       list.failed = true;
@@ -675,6 +671,7 @@ async function fetchReferences(
   list.notes = [];
   if (partial) list.notes.push(inferred ? "unsure" : "partial");
   if (reviewFailed) list.notes.push("unreviewed");
+  note(list, loose);
   list.readAt = Date.now();
   return refs;
 }
@@ -797,6 +794,10 @@ function completeSoon(list: ReferenceList, view: ListView) {
   });
 }
 
+/** A saved list with all corrections, also those made since it was saved. */
+const settle = async ({ subject }: ReferenceList, refs: RefItem[]) =>
+  applyCorrections(refs, await correctionsOf(subject.item, refs));
+
 /** The fused list if one is saved, else whatever raw layers are (offline). */
 async function restore({
   item,
@@ -822,12 +823,15 @@ async function restore({
 async function recall(list: ReferenceList, current: () => boolean) {
   const found = await restore(list.subject);
   if (!found || !current()) return;
-  const { refs, t, raw } = found;
+  const { t, raw } = found;
+  const { refs, loose } = await settle(list, found.refs);
+  if (!current()) return;
   if (raw && cachingEnabled() && !list.needsPDFRefresh)
     save(list, "FUSED", refs);
   // A load may have finished in the meantime; its list is newer.
   if (list.refs.length) return;
   showSaved(list, t);
+  note(list, loose);
   list.refs = refs;
   list.loadedOnce = true;
   tell(list, "rows");

@@ -83,6 +83,8 @@ row-copy = 复制引文
 row-more = 更多操作
 row-edit = 改正这条引文
 row-edit-hint = 回车保存，Esc 取消
+row-mentions = 本文正文里引用了 { $count } 次
+row-within = 文库里有 { $count } 篇引用它
 reading-unread = 未读
 reading-to-read = 待读
 reading-reading = 在读
@@ -197,6 +199,14 @@ search = 搜索
 sort = 排序和筛选
 close = 关闭
 settings = 设置…
+compact = 紧凑列表
+loose = 找不到条目的改正（{ $count }）
+loose-use =
+    { $number ->
+        [0] 用到选中的条目
+       *[other] 用到第 { $number } 条
+    }
+loose-delete = 删除这处改正
 how-to = 怎么用
 how-to-text = 单击看详情，双击打开，右键看全部操作。也可以用键盘：空格看详情，回车打开，/ 搜索。
 
@@ -251,6 +261,8 @@ busy-more = 正在加载…
 foot-no-id = 填上 DOI 后还会有推荐
 foot-silent = { $source } 没有回应
 related-own = 已关联
+cited-own = 文库里的（{ $count }）
+cited-online = 网上查到的
 related-tip = 两个来源都推荐的排在前面。先后不等于有多相似，也不等于质量高低。
 
 # 正在做什么、出了什么问题
@@ -264,7 +276,7 @@ failed-related = 没连上推荐的来源
 note-partial = 这份列表还没读全
 note-unsure = 有些条目的分段拿不准，请对照 PDF 核对
 note-unreviewed = AI 没核对完，先用本机读出的结果
-note-kept = 改正过的条目和新结果对不上，保留了原来的列表
+note-loose = 你的 { $count } 处改正在这份列表里找不到对应的条目，可以在“更多”里处理
 
 # 没有可显示的
 read-now = 现在读取
@@ -311,6 +323,9 @@ card-references =
     { $count ->
        *[other] 参考文献
     }
+card-mentions = 次文中引用
+card-within = 篇库内论文引用
+card-notes = { $count } 条标注
 card-asking = 正在查摘要…
 card-from = 来自 { $source }
 card-link = 关联

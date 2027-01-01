@@ -990,6 +990,13 @@ function addonLifecycleFixture() {
         },
       },
     },
+    "./model/answers": { closeAnswers: async () => {} },
+    "./model/citedWithin": {
+      closeCitedWithin: async () => {},
+      itemsEdited: noop,
+      itemsGone: noop,
+    },
+    "./model/corrections": { closeCorrections: async () => {} },
     "./model/holdings": { libraryChanged: noop },
     "./model/papers": { forgetPapers: noop },
     "./ui/start": {

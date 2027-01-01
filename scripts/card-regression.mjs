@@ -465,7 +465,7 @@ const tests = [
       assert.deepEqual(app.asked.copied, [
         "Background: Need.\n\nMethods: Trial.\n\nResults: P<0.001; literal <script> stays text.\n\nConclusions: Follow-up.",
       ]);
-      assert.match(text(app.part("text")), /^摘要来自 Semantic Scholar/);
+      assert.match(text(app.part("text")), /^摘要来自 OpenAlex/);
     },
   ],
   [

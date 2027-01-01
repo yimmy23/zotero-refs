@@ -6,8 +6,10 @@ import {
   htmlToText,
   unnumbered,
 } from "../core/text";
+import { libraryIndex } from "../core/libmatch";
 import { SOURCE_NAME } from "../core/types";
 import type { RefItem } from "../core/types";
+import { holdingOf } from "../model/holdings";
 import { getString } from "../utils/locale";
 import { formatCitationText } from "./citationText";
 
@@ -30,6 +32,18 @@ export const printedOf = (ref: RefItem) => formatCitationText(rawOf(ref));
 /** "Reck 2016", as far as that is known. */
 export const authorYear = ({ authors, year }: RefItem) =>
   [authorFamilyName(authors?.[0]), year].filter(Boolean).join(" ");
+
+/** As short as it is known: the item, the journal itself, another item. */
+export function journalOf(ref: RefItem): string {
+  const { primaryVenue = "", venueShort } = ref;
+  const own = holdingOf(ref)?.item?.getField("journalAbbreviation");
+  return (
+    String(own || "") ||
+    venueShort ||
+    libraryIndex.abbreviationOf(primaryVenue) ||
+    primaryVenue
+  );
+}
 
 /** Short enough for a sentence. */
 export function nameOf(ref: RefItem): string {
@@ -60,6 +74,7 @@ export function searchText(ref: RefItem, number: string): string {
     ...(ref.authors ?? []),
     ref.year,
     ref.primaryVenue,
+    ref.venueShort,
     ...Object.values(ref.identifiers),
     ref.retracted && getString("retracted-badge"),
   ]

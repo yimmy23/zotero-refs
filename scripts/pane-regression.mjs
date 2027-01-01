@@ -293,6 +293,7 @@ await runPanes([
       const app = await pane();
       await saved(app);
       await app.side.show(app.host);
+      await until(() => app.rows().length);
       assert.deepEqual(app.rows(), [
         "Printed first",
         "Printed second",
@@ -324,6 +325,7 @@ await runPanes([
         "重新读取 PDF 和网络",
         "从 PDF 当前页往前读",
         "-",
+        "紧凑列表",
         "怎么用",
         "设置…",
       ]);
@@ -435,6 +437,7 @@ await runPanes([
         retracted: true,
       });
       await app.side.show(app.host);
+      await until(() => app.rows().length);
       const edit = (text) => {
         app.click(app.rowsOf()[1]);
         app.press("F2", {}, app.list());
@@ -482,6 +485,7 @@ await runPanes([
         { ...entry, text: "Another study. Journal. 2016.", number: 2, page: 4 },
       ]);
       await app.side.show(app.host);
+      await until(() => app.rows().length);
       assert.equal(app.rows()[0], tidy);
       app.click(app.rowsOf()[0]);
       app.press("c", { metaKey: true }, app.list());

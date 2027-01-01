@@ -1,14 +1,16 @@
 import { getPref } from "../utils/prefs";
 import {
+  hostIdentifiers,
   identifierKey,
   identifiersConflict,
   normalizeTitle,
 } from "../core/text";
 import type { CitationQuery, Identifiers, RefItem } from "../core/types";
-import { subjectIdentifiers } from "../core/subject";
+import { itemAuthors, subjectIdentifiers } from "../core/subject";
 import type { Subject } from "../core/subject";
 import { getCitationsByAPI } from "../sources";
 import type { CitationSource } from "../sources";
+import { citationsKnown, citingItems } from "./citedWithin";
 import {
   cancelSoon,
   forget,
@@ -34,6 +36,51 @@ interface Pages {
   pageSize?: number;
   /** identity keys of everything shown, for cross-page dedupe */
   seen: Map<string, Identifiers>;
+}
+
+/** Papers of the library that are known to cite it, as rows of their own. */
+function ownCiters({ item }: Subject): RefItem[] {
+  if (!item) return [];
+  return citingItems(item).flatMap((id): RefItem[] => {
+    try {
+      const paper = Zotero.Items.get(id);
+      if (!paper || paper.deleted) return [];
+      const field = (name: string) =>
+        String(paper.getField(name as "title") || "") || undefined;
+      return [
+        {
+          identifiers: hostIdentifiers(paper),
+          authors: itemAuthors(paper),
+          title: field("title"),
+          year: field("year"),
+          publishDate: field("date"),
+          primaryVenue: field("publicationTitle"),
+          type: paper.itemType,
+          source: "zotero",
+          libItemID: paper.id,
+        },
+      ];
+    } catch {
+      // Some of it isn't loaded yet.
+      return [];
+    }
+  });
+}
+
+/** Look again who in the library cites the paper. */
+export async function findOwnCiters(list: CitationList) {
+  if (!list.subject.item) return;
+  await citationsKnown();
+  if (!isCurrent(list)) return;
+  const known = new Map(list.own?.map((ref) => [ref.libItemID, ref]));
+  const found = ownCiters(list.subject);
+  const same =
+    found.length === known.size &&
+    found.every((ref) => known.has(ref.libItemID));
+  if (same) return;
+  // Rows are known by their object: keep those that stay.
+  list.own = found.map((ref) => known.get(ref.libItemID) ?? ref);
+  tell(list, "rows");
 }
 
 /** The papers that cite a paper. */

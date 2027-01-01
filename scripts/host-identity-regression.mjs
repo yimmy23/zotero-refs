@@ -275,6 +275,9 @@ function fixture(options = {}) {
   shared["./list"] = load("src/model/list.ts", shared);
   shared["../model/list"] = shared["./list"];
   const { itemSubject } = shared["../core/subject"];
+  shared["./corrections"] = load("src/model/corrections.ts", {
+    ...shared,
+  });
   const model = (name, imports, extra = "") =>
     load(
       `src/model/${name}.ts`,
@@ -316,7 +319,14 @@ function fixture(options = {}) {
     };
   };
   const citations = (overrides = {}) => {
-    const api = model("citations", { "../sources": {}, ...overrides });
+    const api = model("citations", {
+      "../sources": {},
+      "./citedWithin": {
+        citationsKnown: async () => {},
+        citingItems: () => [],
+      },
+      ...overrides,
+    });
     return {
       ...api,
       listOf: (item) => api.citationsOf(itemSubject(item)),
@@ -2171,8 +2181,64 @@ test("existing correction survives a later refresh", async () => {
     useCache: false,
     fromCurrentPage: false,
   });
+  assert.equal(list.refs[0].title, "Fresh uncorrected source");
+  assert.deepEqual(list.notes, ["loose"], "and the user is told");
+  assert.deepEqual(
+    Array.from(list.loose, ({ title }) => title),
+    ["User correction"],
+  );
+  // The user says where it belongs, and that holds from then on.
+  model.placeCorrection(list, list.loose[0], list.refs[0]);
   assert.equal(list.refs[0].title, "User correction");
-  assert.deepEqual(list.notes, ["kept"], "and the user is told why");
+  assert.deepEqual(list.notes, []);
+  await tick();
+  await model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  assert.equal(list.refs[0].title, "User correction");
+  assert.deepEqual(list.notes, []);
+});
+
+test("corrections stay when the saved lists are gone, each one finds its place alone", async () => {
+  const env = fixture(),
+    item = host();
+  const printed = ["One", "Two", "Three"].map((name) => ({
+    ...reference(`${name} printed citation`),
+    identifiers: { DOI: `10.5555/${name}` },
+  }));
+  let fresh = printed;
+  const model = env.references({
+    "../sources": {
+      getReferencesByAPI: async () => ({
+        refs: fresh.map((ref) => ({ ...ref })),
+        source: "crossref",
+        status: "ok",
+      }),
+    },
+  });
+  const list = model.listOf(item);
+  const load = () =>
+    model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  const titles = () => Array.from(list.refs, ({ title }) => title);
+  await load();
+  for (const at of [0, 2])
+    model.keepEdit(list, at, reference(`Corrected ${at}`), list.refs[at]);
+  await tick();
+  await env.storage.refStorage.clearAll();
+  list.refs = [];
+  // The last one isn't in the list any more.
+  fresh = printed.slice(0, 2);
+  await load();
+  assert.deepEqual(titles(), ["Corrected 0", "Two printed citation"]);
+  assert.equal(list.loose.length, 1);
+  model.forgetCorrection(list, list.loose[0]);
+  await tick();
+  fresh = printed;
+  await load();
+  assert.deepEqual(titles(), [
+    "Corrected 0",
+    "Two printed citation",
+    "Three printed citation",
+  ]);
+  assert.deepEqual(list.notes, []);
 });
 
 test("References are not asked for once the paper was left, and only once however often it is shown", async () => {
@@ -2423,13 +2489,12 @@ test("edit evidence rejects a conflicting original DOI despite identical citatio
     useCache: false,
     fromCurrentPage: false,
   });
-  assert.deepEqual(result, [edited]);
-  assert.deepEqual(state.notes, ["kept"]);
-  assert.equal(
-    await env.storage.refStorage.get(item, "FUSED"),
-    undefined,
-    "conflicted refresh must not persist a new list",
+  assert.deepEqual(
+    Array.from(result, ({ title }) => title),
+    ["Same citation"],
   );
+  assert.deepEqual(state.notes, ["loose"]);
+  assert.equal(state.loose[0].title, edited.title);
 });
 
 test("showing the same paper again keeps a pending manual refresh alive", async () => {

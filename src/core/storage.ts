@@ -51,6 +51,7 @@ function sanitizeRef(r: any): RefItem | null {
       str(r.year) ?? (typeof r.year === "number" ? String(r.year) : undefined),
     type: str(r.type) || "journalArticle",
     primaryVenue: cleanText(str(r.primaryVenue)),
+    venueShort: cleanText(str(r.venueShort)) || undefined,
     issn: cleanText(str(r.issn)),
     publishDate: str(r.publishDate),
     number: typeof r.number === "number" ? r.number : undefined,
@@ -77,7 +78,7 @@ function sanitizeRef(r: any): RefItem | null {
   return out;
 }
 
-const sanitizeRefs = (refs: readonly unknown[]) =>
+export const sanitizeRefs = (refs: readonly unknown[]) =>
   refs.map(sanitizeRef).filter((ref): ref is RefItem => !!ref);
 
 /**
@@ -364,6 +365,14 @@ class RefStorage {
       return;
     entry.refs = sanitizeRefs(refs);
     this.files.change(itemKey, kept);
+  }
+
+  keys() {
+    return this.files.keys();
+  }
+
+  writtenAt(itemKey: string) {
+    return this.files.writtenAt(itemKey);
   }
 
   clearAll() {

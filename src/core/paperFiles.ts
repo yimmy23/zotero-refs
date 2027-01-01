@@ -127,6 +127,20 @@ export class PaperFiles {
     (await this.listed()).clear();
   }
 
+  /** The papers something is kept of, written down or not, as `1/ABCD2345`. */
+  async keys(): Promise<string[]> {
+    return [...new Set([...(await this.listed()), ...this.changed])];
+  }
+
+  /** When the file of a paper was written; undefined if that is still due. */
+  async writtenAt(key: string): Promise<number | undefined> {
+    if (this.changed.has(key)) return undefined;
+    return IOUtils.stat(this.pathOf(key)).then(
+      ({ lastModified }) => lastModified,
+      () => undefined,
+    );
+  }
+
   // ---------- reading ----------
 
   /** The papers that have a file. */

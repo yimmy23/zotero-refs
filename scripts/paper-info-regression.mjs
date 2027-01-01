@@ -83,8 +83,9 @@ function environment() {
     "./types": types,
   });
   const windowTools = {
-    setTimeout: (callback) => {
-      globalThis.queueMicrotask(callback);
+    setTimeout: (callback, ms = 0) => {
+      // A source is not slow here unless a test holds it back.
+      if (ms < 1000) globalThis.queueMicrotask(callback);
       return 1;
     },
     clearTimeout: () => {},
@@ -99,7 +100,14 @@ function environment() {
     },
     "\nexport { sanitizeRef };\n",
   );
+  /** What is on disk, by the paper. */
+  const disk = new Map();
   const model = load("src/model/paperInfo.ts", {
+    "./answers": {
+      savedAnswers: async (ref) => disk.get(ref.identifiers.DOI),
+      keepAnswers: async (ref, answers) =>
+        disk.set(ref.identifiers.DOI, { answers: [...answers], fresh: true }),
+    },
     "../core/popupMetadata": metadata,
     "../core/subject": load("src/core/subject.ts", {
       "./storage": storage,
@@ -133,6 +141,7 @@ function environment() {
     abstracts,
     items,
     errors,
+    disk,
     Zotero,
   };
 }
@@ -541,20 +550,24 @@ test("OpenAlex keeps explicit co-corresponding flags and never guesses from last
 
 // ---------- who is asked, and when ----------
 
-test("a paper is there at once and grows with one repaint for answers that come together", async () => {
+test("a paper is there at once, grows with each answer, and nobody is asked for more than is missing", async () => {
   const env = environment();
   env.sources.thunks = [
     async () =>
       makeRef("openalex", {
-        abstract: "Synthetic remote abstract.",
         citationCount: 42,
         correspondingAuthors: ["B. Fixture"],
         oaUrl: "https://example.test/fulltext",
       }),
-    async () => makeRef("crossref", { primaryVenue: "Synthetic Journal" }),
     async () => {
       throw new Error("one source is down");
     },
+    async () =>
+      makeRef("crossref", {
+        primaryVenue: "Synthetic Journal",
+        abstract: "Synthetic remote abstract.",
+      }),
+    async () => assert.fail("everything is known by now"),
   ];
   const ref = makeRef("pdf", { text: "Synthetic raw citation." });
   const { news, stop } = env.watch(ref);
@@ -563,13 +576,13 @@ test("a paper is there at once and grows with one repaint for answers that come 
   assert.equal(first.info.title, ref.title);
   assert.equal(first.info.abstract, undefined);
   await tick();
-  assert.deepEqual(news, [true], "the row can show a count now");
+  assert.equal(news.filter(Boolean).length, 1, "the row can show a count");
   const { info, asking, ...found } = env.infoOf(ref);
   assert.equal(asking, false);
   assert.equal(info.abstract, "Synthetic remote abstract.");
   assert.equal(info.primaryVenue, "Synthetic Journal");
   assert.equal(info.oaUrl, "https://example.test/fulltext");
-  assert.equal(found.abstractSource, "openalex");
+  assert.equal(found.abstractSource, "crossref");
   assert.deepEqual(found.correspondingAuthors, ["B. Fixture"]);
   assert.deepEqual([ref.citationCount, ref.countedBy], [42, "openalex"]);
   assert.equal(env.errors.length, 1, "a source that fails is only logged");
@@ -591,6 +604,8 @@ test("someone who has left hears nothing, and finds the late answer when they re
     identifiers: { DOI: "10.5555/other" },
   });
   const first = env.watch(ref);
+  await tick();
+  const heard = first.news.length;
   first.stop();
   env.abstracts.fetchAbstract = async () => null;
   const second = env.watch(other);
@@ -598,7 +613,7 @@ test("someone who has left hears nothing, and finds the late answer when they re
     makeRef("europepmc", { abstract: "A verified abstract that came late." }),
   );
   await tick();
-  assert.deepEqual(first.news, []);
+  assert.equal(first.news.length, heard);
   assert.equal(env.infoOf(other).info.abstract, undefined);
   second.stop();
   const again = env.watch(ref);
@@ -609,6 +624,33 @@ test("someone who has left hears nothing, and finds the late answer when they re
   await tick();
   assert.equal(calls, 1, "what is known isn't asked again");
   again.stop();
+});
+
+test("what was answered once comes from disk, also for another list and after a restart", async () => {
+  const env = environment();
+  let calls = 0;
+  env.sources.thunks = [
+    async () => {
+      calls++;
+      return makeRef("openalex", { abstract: "Known.", citationCount: 7 });
+    },
+  ];
+  env.watch(makeRef()).stop();
+  await tick();
+  assert.equal(calls, 0, "who only passed by asks nobody");
+  env.watch(makeRef());
+  await tick();
+  const again = makeRef();
+  env.watch(again);
+  await tick();
+  assert.equal(calls, 1);
+  assert.equal(env.infoOf(again).info.abstract, "Known.");
+  assert.equal(again.citationCount, 7);
+  // Counts grow old: they are shown, and looked up once more.
+  env.disk.get("10.5555/synthetic").fresh = false;
+  env.watch(makeRef());
+  await tick();
+  assert.equal(calls, 2);
 });
 
 test("what failed gets another chance at the next look", async () => {
@@ -638,7 +680,7 @@ test("a retraction reaches the row, where adding asks first from then on", async
   await tick();
   assert.equal(ref.retracted, true);
   assert.equal(env.infoOf(ref).info.retracted, true);
-  assert.deepEqual(news, [true]);
+  assert.equal(news.filter(Boolean).length, 1);
   // Nothing new for the row: only the card is painted again.
   const plain = makeRef("crossref", {
     identifiers: { DOI: "10.5555/plain" },
@@ -649,7 +691,7 @@ test("a retraction reaches the row, where adding asks first from then on", async
   ];
   const quiet = env.watch(plain);
   await tick();
-  assert.deepEqual(quiet.news, [false]);
+  assert.ok(quiet.news.length && !quiet.news.includes(true));
   assert.equal(plain.citationCount, 3);
 });
 
@@ -746,7 +788,7 @@ test("compatible full names survive a shorter record of the same source in eithe
   }
 });
 
-test("a title-only abstract lookup is repeated once a source supplies the first author", async () => {
+test("an abstract is looked for by what the sources said about the paper", async () => {
   const env = environment();
   const base = makeRef("pdf", {
     identifiers: {},
@@ -766,7 +808,7 @@ test("a title-only abstract lookup is repeated once a source supplies the first 
   ];
   env.watch(base);
   await tick();
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   assert.equal(env.infoOf(base).info.abstract, "Verified by title.");
 });
 

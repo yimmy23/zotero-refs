@@ -1,9 +1,11 @@
 import type { Subject } from "../core/subject";
+import { collapseText } from "../core/text";
 import type { RefItem } from "../core/types";
 import type { Arrangement, Order } from "../model/arrange";
 import {
   askCitations,
   citationsOf,
+  findOwnCiters,
   hasCitationSource,
   leaveCitations,
   loadMoreCitations,
@@ -12,14 +14,17 @@ import {
 } from "../model/citations";
 import type { CitationList } from "../model/citations";
 import { mayAsk } from "../model/list";
+import { countMentions, mentionsOf } from "../model/mentions";
 import type { Change, ListView } from "../model/list";
 import {
   beginEdit,
   correctEntry,
   findReaderForItem,
+  forgetCorrection,
   isEditable,
   leaveReferences,
   loadReferences,
+  placeCorrection,
   referencesOf,
   showReferences,
   sourcesOf,
@@ -41,7 +46,7 @@ import type { Place } from "./actions";
 import type { MenuEntry } from "./menu";
 import type { Notice } from "./notices";
 import { editRow } from "./paperRow";
-import { numberOf, rawOf, sourceName } from "./paperText";
+import { numberOf, printedOf, rawOf, sourceName } from "./paperText";
 import { Sheet } from "./sheet";
 import type { Blank, Foot, SheetHost, Step } from "./sheet";
 
@@ -53,7 +58,7 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
   private settled = false;
 
   constructor(host: SheetHost) {
-    super(host, "references", ["printed", "cited", "newest"]);
+    super(host, "references", ["printed", "mentioned", "cited", "newest"]);
   }
 
   protected find(subject: Subject) {
@@ -82,6 +87,11 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     if (change !== "rows") return;
     this.numbers.clear();
     refs.forEach((ref, index) => this.numbers.set(ref, numberOf(ref, index)));
+    if (this.data) void countMentions(this.data);
+  }
+
+  protected mentions(ref: RefItem) {
+    return mentionsOf(ref);
   }
 
   protected number(ref: RefItem) {
@@ -214,7 +224,9 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     return (
       note && {
         kind: "info",
-        text: getString(`note-${note}`),
+        text: getString(`note-${note}`, {
+          args: { count: list.loose?.length ?? 0 },
+        }),
         action:
           note === "partial" || note === "unreviewed"
             ? this.retry()
@@ -249,7 +261,45 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
   }
 
   protected readings(): MenuEntry[] {
-    return this.data?.subject.item ? [this.fromPage()] : [];
+    const { data } = this;
+    if (!data?.subject.item) return [];
+    return [this.fromPage(), ...this.looseCorrections(data)];
+  }
+
+  /** What the user corrected, and what a new list has no entry for. */
+  private looseCorrections(data: ReferenceList): MenuEntry[] {
+    const { loose = [] } = data;
+    if (!loose.length) return [];
+    const chosen = this.box.selection.all();
+    const entry = chosen.length === 1 ? chosen[0] : undefined;
+    return [
+      {
+        label: getString("loose", { args: { count: loose.length } }),
+        icon: "edit",
+        lines: () =>
+          loose.map((correction) => ({
+            label: collapseText(printedOf(correction), 70),
+            lines: () => [
+              {
+                label: getString("loose-use", {
+                  args: { number: (entry && Number(this.number(entry))) || 0 },
+                }),
+                icon: "check",
+                disabled: !entry || !isEditable(data) || data.loading,
+                run: () => {
+                  const row = placeCorrection(data, correction, entry!);
+                  if (this.data === data) this.box.select(row);
+                },
+              },
+              {
+                label: getString("loose-delete"),
+                icon: "close",
+                run: () => forgetCorrection(data, correction),
+              },
+            ],
+          })),
+      },
+    ];
   }
 
   protected placeOf(data: ReferenceList): Place {
@@ -343,6 +393,29 @@ export class CitationsSheet extends Sheet<CitationList> {
     this.words = words ?? "";
   }
 
+  protected recounted(data: CitationList) {
+    super.recounted(data);
+    void findOwnCiters(data);
+  }
+
+  /** What the library has comes first. Nobody knows which are reviews. */
+  protected ahead({ own = [] }: CitationList) {
+    return this.reviews ? [] : own;
+  }
+
+  protected heads(rows: RefItem[]) {
+    const own = new Set(this.data?.own);
+    const first = rows[0];
+    if (!own.has(first)) return undefined;
+    const count = rows.filter((ref) => own.has(ref)).length;
+    const heads = new Map([
+      [first, this.group(getString("cited-own", { args: { count } }))],
+    ]);
+    const other = rows.find((ref) => !own.has(ref));
+    if (other) heads.set(other, this.group(getString("cited-online")));
+    return heads;
+  }
+
   protected task(): Arrangement {
     return { order: "printed", only: this.only, words: "" };
   }
@@ -406,12 +479,23 @@ export class CitationsSheet extends Sheet<CitationList> {
 
   foot(): Foot {
     const { data } = this;
-    if (!data?.refs.length) return { text: "" };
+    if (!data) return { text: "" };
+    if (!data.refs.length) {
+      // The library knows some, and the sources weren't asked or know none.
+      if (!this.rows.length || (data.exhausted && !data.failed))
+        return { text: "" };
+      const { title, step } = this.blank();
+      return { text: title, step };
+    }
     if (data.asking && data.loading)
       return { text: getString("busy-citations") };
     const seen = data.refs.length;
     const size = sizeOf(data);
-    const args = { seen, total: size ?? 0, shown: this.rows.length };
+    const args = {
+      seen,
+      total: size ?? 0,
+      shown: this.rows.filter((ref) => !data.own?.includes(ref)).length,
+    };
     const text =
       this.only !== "all"
         ? "foot-seen-some"

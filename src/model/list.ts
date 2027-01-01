@@ -26,6 +26,8 @@ export interface ListView {
 export interface PaperList {
   subject: Subject;
   refs: RefItem[];
+  /** Papers of the library that belong to the list, shown before it. */
+  own?: RefItem[];
   loading: boolean;
   views: Set<ListView>;
 }

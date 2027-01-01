@@ -10,13 +10,14 @@ import type { RefItem } from "../core/types";
 import { infoCandidates } from "../sources";
 import { cachedAbstract, fetchAbstract } from "../sources/abstract";
 import { setTimeout } from "../utils/window";
+import { keepAnswers, savedAnswers } from "./answers";
 import { holdingOf } from "./holdings";
 
 /**
  * Everything that is known about one paper: what its list says, what the
- * library says, and what the online sources add one after another. They are
- * asked while someone looks at the paper. Their answers are kept for as long
- * as the list is, so a second look starts with all of them.
+ * library says, and what the online sources add. They are asked one after
+ * another while someone looks at the paper, until enough is known. What they
+ * answer is kept on disk, so a second look asks nobody.
  */
 export interface PaperInfo extends PopupMetadata {
   /** The user's own tags, if the library has the paper. */
@@ -41,6 +42,10 @@ interface Known {
   open: number;
   /** What the abstract was looked for by; each way is tried once. */
   sought: Set<string>;
+  /** Somebody goes from source to source for it. */
+  running?: boolean;
+  /** When all of them had been asked. */
+  asked?: number;
   news: boolean;
   timer?: number;
 }
@@ -84,17 +89,66 @@ export function watchPaper(ref: RefItem, watcher: Watcher): () => void {
   }
   const { watchers } = known;
   watchers.add(watcher);
-  // What was answered before is answered from memory, and what failed gets
-  // another chance.
-  if (!known.open) {
-    known.sought.clear();
-    for (const question of infoCandidates(ref).thunks)
-      void hear(ref, known, question);
-    seekAbstract(ref, known);
-  }
+  if (!known.running) void ask(ref, known);
   return () => {
     watchers.delete(watcher);
   };
+}
+
+/** What the card and the row show. Who knows it all isn't asked again. */
+function isEnough(ref: RefItem): boolean {
+  const { info } = infoOf(ref);
+  return !!(
+    info.title &&
+    info.authors.length &&
+    info.abstract &&
+    info.citationCount !== undefined
+  );
+}
+
+/** A source that is slower than this, in ms, is no longer waited for. */
+const PATIENCE = 2500;
+/** What nobody knew is not asked again for this long. */
+const AGAIN = 5 * 60 * 1000;
+
+const patience = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, PATIENCE));
+
+/**
+ * Go from one source to the next until enough is known, and stop when
+ * nobody looks any more. Each of them counts its requests, and the first one
+ * mostly has everything.
+ */
+async function ask(ref: RefItem, known: Known) {
+  known.running = true;
+  known.open++;
+  try {
+    const before = known.answers.length ? undefined : await savedAnswers(ref);
+    for (const answer of before?.answers ?? []) accept(ref, known, answer);
+    if (before) {
+      teach(ref, known);
+      tellSoon(known);
+    }
+    const fresh = !before || before.fresh;
+    if (fresh && isEnough(ref)) return;
+    const { answers, asked = 0 } = known;
+    if (fresh && answers.length && Date.now() - asked < AGAIN) return;
+    known.sought.clear();
+    let first = !fresh;
+    for (const question of infoCandidates(ref).thunks) {
+      if (!known.watchers.size || (!first && isEnough(ref))) break;
+      first = false;
+      await Promise.race([hear(ref, known, question), patience()]);
+    }
+    if (known.watchers.size) known.asked = Date.now();
+    await seekAbstract(ref, known);
+  } catch (error) {
+    ztoolkit.log("[paperInfo] the sources could not be asked", error);
+  } finally {
+    known.running = false;
+    known.open--;
+    tellSoon(known);
+  }
 }
 
 async function hear(
@@ -110,10 +164,12 @@ async function hear(
     ztoolkit.log("[paperInfo] a source failed", error);
   }
   known.open--;
-  // The answer may name the paper better than its list does.
-  seekAbstract(ref, known);
-  if (!known.open) teach(ref, known);
+  teach(ref, known);
   tellSoon(known);
+  if (known.answers.length) keepAnswers(ref, known.answers);
+  // Most sources have a record of a paper but not its abstract, and the
+  // answer may name the paper better than its list does.
+  if (known.answers.length) await seekAbstract(ref, known);
 }
 
 function accept(ref: RefItem, known: Known, answer: RefItem) {
@@ -144,8 +200,8 @@ function teach(ref: RefItem, known: Known) {
   known.news = true;
 }
 
-/** Many sources have a record of a paper but not its abstract. */
-function seekAbstract(ref: RefItem, known: Known) {
+/** Ask those who are known for abstracts, if that is all that is missing. */
+async function seekAbstract(ref: RefItem, known: Known) {
   if (!known.watchers.size) return;
   const { info } = infoOf(ref);
   if (info.abstract) return;
@@ -159,7 +215,7 @@ function seekAbstract(ref: RefItem, known: Known) {
   ]);
   if (known.sought.has(key)) return;
   known.sought.add(key);
-  void hear(ref, known, () => fetchAbstract(info));
+  await hear(ref, known, () => fetchAbstract(info));
 }
 
 /** Sources that answer at the same time are worth only one repaint. */

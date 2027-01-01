@@ -2,8 +2,14 @@ import { formatReferences } from "../core/refExport";
 import type { ExportFormat } from "../core/refExport";
 import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
+import { keysOf, workOf } from "../core/workKeys";
 import { arrange } from "../model/arrange";
-import type { Arrangement, Only, Order } from "../model/arrange";
+import type { Arrangement, Knowledge, Only, Order } from "../model/arrange";
+import {
+  citationsKnown,
+  citedWithin,
+  onCitedWithin,
+} from "../model/citedWithin";
 import { holdingOf, takeStock } from "../model/holdings";
 import { isDue } from "../model/list";
 import type { Change, ListView, PaperList } from "../model/list";
@@ -80,6 +86,16 @@ export interface SheetHost {
   identify?(): void;
 }
 
+/** Is a paper of the list one of these, too? */
+function isAmong(papers: readonly RefItem[], ref: RefItem): boolean {
+  const item = holdingOf(ref)?.item;
+  if (item) return papers.some(({ libItemID }) => libItemID === item.id);
+  const keys = new Set(keysOf(workOf(ref)));
+  return papers.some((paper) =>
+    keysOf(workOf(paper)).some((key) => keys.has(key)),
+  );
+}
+
 /** Where a list was when it was last on screen. */
 const positions = new WeakMap<PaperList, Position<RefItem>>();
 
@@ -102,6 +118,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   words = "";
   protected data?: L;
   protected view?: ListView;
+  private deaf?: () => void;
   /** The warning that is on screen, or was put away by the user. */
   private warned = "";
   /** What a search goes through, as long as nothing new is known. */
@@ -149,6 +166,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   /** The user turned to another one. */
   protected closed(_data: L, _view: ListView) {}
 
+  /** More is known about who in the library cites what. */
+  protected recounted(_data: L) {
+    this.update("facts");
+  }
+
   /** News about the list, before anything is drawn. */
   protected heard(_data: L, _change: Change) {}
 
@@ -170,6 +192,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       };
       this.view = view;
       this.place = this.placeOf(data);
+      const counted = () => {
+        if (this.view === view) this.recounted(data);
+      };
+      this.deaf = onCitedWithin(counted);
+      void citationsKnown().then(counted);
     }
     this.begin(data, this.view!);
     if (other && this.open) this.box.position = positions.get(data);
@@ -179,7 +206,8 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     const { data, view } = this;
     if (!data || !view) return;
     this.remember();
-    this.data = this.view = undefined;
+    this.deaf?.();
+    this.data = this.view = this.deaf = undefined;
     this.only = "all";
     this.words = this.warned = "";
     this.held.clear();
@@ -239,6 +267,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     return undefined;
   }
 
+  /** Papers that are shown before the list itself. */
+  protected ahead(_data: L): readonly RefItem[] {
+    return [];
+  }
+
   /** Headings before some of the rows. */
   protected heads(_rows: RefItem[]): Map<RefItem, HTMLElement> | undefined {
     return undefined;
@@ -253,24 +286,33 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   private arrange(news: boolean) {
     const { data } = this;
     if (!data) return;
+    const ahead = this.ahead(data);
+    const known: Knowledge = {
+      held: (ref) => {
+        const known = this.held.get(ref);
+        const holding = holdingOf(ref);
+        if (known !== undefined || !holding) return known;
+        this.held.set(ref, !!holding.item);
+        return !!holding.item;
+      },
+      mentions: (ref) => this.mentions(ref),
+      text: (ref) => {
+        const known = this.texts.get(ref);
+        if (known !== undefined) return known;
+        const text = searchText(ref, this.number(ref));
+        this.texts.set(ref, text);
+        return text;
+      },
+    };
+    const { order, only, words } = this;
+    const others = ahead.length
+      ? data.refs.filter((ref) => !isAmong(ahead, ref))
+      : data.refs;
     this.put(
-      arrange(data.refs, this.task(), {
-        held: (ref) => {
-          const known = this.held.get(ref);
-          const holding = holdingOf(ref);
-          if (known !== undefined || !holding) return known;
-          this.held.set(ref, !!holding.item);
-          return !!holding.item;
-        },
-        mentions: (ref) => this.mentions(ref),
-        text: (ref) => {
-          const known = this.texts.get(ref);
-          if (known !== undefined) return known;
-          const text = searchText(ref, this.number(ref));
-          this.texts.set(ref, text);
-          return text;
-        },
-      }),
+      [
+        ...arrange(ahead, { order, only, words }, known),
+        ...arrange(others, this.task(), known),
+      ],
       news,
     );
   }
@@ -289,6 +331,14 @@ export abstract class Sheet<L extends PaperList = PaperList> {
 
   protected group(text: string) {
     return el(this.host.doc, "div", "refs-group", text);
+  }
+
+  /** The paper that goes by this name (core/workKeys). */
+  named(key: string): RefItem | undefined {
+    const { data } = this;
+    return [...(data?.own ?? []), ...(data?.refs ?? [])].find((ref) =>
+      keysOf(workOf(ref)).includes(key),
+    );
   }
 
   /** Bring papers into view and choose them, whatever is shown now. */
@@ -349,16 +399,27 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       run: () => this.narrow(this.only === part ? "all" : part),
     });
     return [
-      ...this.orders.map((order) => ({
-        label: this.orderName(order),
-        checked: order === this.order,
-        run: () => this.sort(order),
-      })),
+      ...this.orders
+        .filter((order) => this.sorts(order))
+        .map((order) => ({
+          label: this.orderName(order),
+          checked: order === this.order,
+          run: () => this.sort(order),
+        })),
       null,
       only("absent"),
       only("held"),
       ...this.filters(),
     ];
+  }
+
+  /** Is enough known for this order? */
+  private sorts(order: Order): boolean {
+    return (
+      order !== "mentioned" ||
+      order === this.order ||
+      !!this.data?.refs.some((ref) => this.mentions(ref) !== undefined)
+    );
   }
 
   protected orderName(order: Order): string {
@@ -514,6 +575,8 @@ export abstract class Sheet<L extends PaperList = PaperList> {
         }
       },
       number: (ref) => this.number(ref),
+      mentions: (ref) => this.mentions(ref),
+      within: (ref) => citedWithin(ref, data.subject.libraryID),
       follow: host.follow?.bind(host),
     };
   }

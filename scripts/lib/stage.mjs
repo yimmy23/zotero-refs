@@ -162,6 +162,7 @@ export function stage(window, options = {}) {
       for (const { key, run } of [...prefObservers.values()])
         if (key === full(name, global)) run(value);
     },
+    clear: (name, global) => prefs.delete(full(name, global)),
     registerObserver(name, run, global) {
       const id = {};
       prefObservers.set(id, { key: full(name, global), run });

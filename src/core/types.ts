@@ -58,6 +58,8 @@ export interface RefItem {
   abstract?: string;
   publishDate?: string;
   primaryVenue?: string;
+  /** The journal as it abbreviates itself. */
+  venueShort?: string;
   issn?: string;
   /** which source produced this metadata */
   source?: SourceID;

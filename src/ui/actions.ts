@@ -32,6 +32,7 @@ import { shortcut } from "./menu";
 import type { MenuEntry } from "./menu";
 import type { Notice, NoticeStack } from "./notices";
 import { copyText, nameOf, titleOf } from "./paperText";
+import { readingOf, showInZest } from "./zest";
 
 /**
  * Everything that can be done with papers of a list. Each action is the same
@@ -51,6 +52,10 @@ export interface Place {
   copied(refs: RefItem[]): void;
   /** The number of an entry in the printed list. */
   number?(ref: RefItem): string;
+  /** How often the paper in view mentions it, where that is known. */
+  mentions?(ref: RefItem): number | undefined;
+  /** How many papers of the library cite it, as far as their lists were read. */
+  within?(ref: RefItem): number;
   /** Look at what this paper cites and who cites it. */
   follow?(ref: RefItem): void;
   /** Correct a printed citation, where the list allows it. */
@@ -493,8 +498,11 @@ export async function unlinkPapers(place: Place, wanted: readonly RefItem[]) {
 
 /** The button at the end of a row does whatever is next for the paper. */
 export async function nextStep(place: Place, ref: RefItem) {
+  const item = holdingOf(ref)?.item;
   if (isLoose(place, ref)) await addPapers(place, [ref]);
-  else await revealPaper(place, ref);
+  // The mark is its reading status, and that is kept by Zest.
+  else if (!item || !readingOf(item) || !(await showInZest(item.id, "reading")))
+    await revealPaper(place, ref);
 }
 
 // ---------- the menu ----------

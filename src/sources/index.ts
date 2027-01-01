@@ -43,8 +43,8 @@ export { lookUpWorks } from "./openalex";
 export type According = "arXiv" | "DOI" | "PMID" | "Title";
 
 /**
- * Remote metadata candidates for the hover popup, ordered. The caller
- * prepends its own "local info" candidate at index 0.
+ * Who can be asked about a paper, in the order in which to ask: who knows
+ * most and costs least comes first.
  */
 export function infoCandidates(ref: RefItem): {
   according: According;
@@ -66,10 +66,11 @@ export function infoCandidates(ref: RefItem): {
     return {
       according: "DOI",
       thunks: [
-        ...(ids.PMID ? [() => pubmed.getInfoByPMID(ids.PMID!)] : []),
-        () => semanticscholar.getInfoByDOI!(DOI),
-        () => crossref.getInfoByDOI!(DOI),
+        // A single work costs nothing there, and it mostly has everything.
         () => openalex.getInfoByDOI!(DOI),
+        ...(ids.PMID ? [() => pubmed.getInfoByPMID(ids.PMID!)] : []),
+        () => crossref.getInfoByDOI!(DOI),
+        () => semanticscholar.getInfoByDOI!(DOI),
         () => readpaper.getInfoByTitleWithDOI(ref.title || ref.text || "", DOI),
       ],
     };
@@ -79,9 +80,9 @@ export function infoCandidates(ref: RefItem): {
     return {
       according: "PMID",
       thunks: [
+        () => openalex.getInfoByPMID!(PMID),
         () => pubmed.getInfoByPMID!(PMID),
         () => semanticscholar.getInfoByPMID!(PMID),
-        () => openalex.getInfoByPMID!(PMID),
       ],
     };
   }
@@ -107,10 +108,11 @@ export function infoCandidates(ref: RefItem): {
       // PubMed by [Title]: only answers for MEDLINE-indexed papers, but
       // when it does its abstract coverage beats every other source
       exact(() => pubmed.getInfoByTitle(title)),
-      exact(() => openalex.getInfoByTitle!(title, refText)),
       exact(() => semanticscholar.getInfoByTitle!(title, refText)),
       exact(() => readpaper.getInfoByTitle!(title, refText)),
       exact(() => connectedpapers.getInfoByTitle!(title, refText)),
+      // A search uses up far more of what it allows than all the others.
+      exact(() => openalex.getInfoByTitle!(title, refText)),
     ],
   };
 }

@@ -2,6 +2,9 @@ import type { RefItem } from "../core/types";
 import { hueOf } from "./hues";
 import type { Hue } from "./hues";
 
+/** The sections Zest has for a paper in the side pane. */
+export type ZestSection = "reading" | "annotations" | "info";
+
 /**
  * What Refs reads from Zest when both are installed: the reading status of a
  * paper, the ranks of its journal and the accent colour. Nothing is ever
@@ -10,6 +13,8 @@ import type { Hue } from "./hues";
  */
 
 interface ZestAPI {
+  show?(place: { itemID: number; section: ZestSection }): Promise<boolean>;
+  annotationCount?(item: Zotero.Item): number;
   readStatus?(item: Zotero.Item): string;
   /** Pages read, in percent. */
   readingProgress?(item: Zotero.Item): number;
@@ -43,6 +48,25 @@ export function zestAccent(): string | undefined {
       ? accent
       : undefined;
   });
+}
+
+/** Can Zest be asked to show a paper? Older versions can't. */
+export const zestShows = () =>
+  ask((api) => typeof api.show === "function") === true;
+
+/** Turn to a paper in Zest. False if that isn't possible. */
+export async function showInZest(itemID: number, section: ZestSection) {
+  try {
+    return (await ask((api) => api.show?.({ itemID, section }))) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The user's annotations, if there is a place to look at them. */
+export function annotationsOf(item: Zotero.Item): number {
+  if (!zestShows()) return 0;
+  return ask((api) => Number(api.annotationCount?.(item))) || 0;
 }
 
 export interface Reading {

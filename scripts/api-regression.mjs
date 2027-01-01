@@ -97,7 +97,7 @@ const tests = [
       const { refs, addon } = app;
       const item = app.paper({ title: "Host", DOI: "10.1000/host" });
       await app.save(item, "FUSED", [known()]);
-      assert.equal(refs.version, 1);
+      assert.equal(refs.version, 2);
       assert.throws(() => {
         refs.savedReferences = undefined;
       });

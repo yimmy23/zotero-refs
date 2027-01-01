@@ -314,12 +314,23 @@ test("identity preserves case, whitespace, canonical accents and typographic das
 });
 
 test("local same-title author/year contradictions veto DOI backfill", async () => {
-  for (const target of [ref({ authors: ["Jones A"] }), ref({ year: "2021" })]) {
+  for (const target of [ref({ authors: ["Jones A"] }), ref({ year: "2022" })]) {
     const f = fixture();
     f.create({ title: target.title, DOI: "10.5555/wrong", date: "2020" });
     assert.equal(await f.libraryIndex.match(target), undefined);
     assert.equal(target.identifiers.DOI, undefined);
   }
+});
+
+test("the same title and author a year apart are one paper, online and in print", async () => {
+  const f = fixture();
+  const item = f.create({
+    title: ref().title,
+    DOI: "10.5555/print",
+    date: "2020",
+  });
+  const found = await f.libraryIndex.match(ref({ year: "2019" }));
+  assert.equal(found?.id, item.id);
 });
 
 test("author-specific prefix negatives cannot poison a later correct match", async () => {

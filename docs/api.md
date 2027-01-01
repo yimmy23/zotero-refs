@@ -2,8 +2,9 @@
 
 `Zotero.Refs.api` gives other plugins the reference lists that Refs has read.
 It only reads: nothing in the library changes, and neither keys nor settings
-can be reached through it. Zest uses it to count which works the papers of a
-collection share.
+can be reached through it. It can also turn Refs to a paper on screen. Zest
+uses it to count which works the papers of a collection share, and how often a
+paper is cited within the library.
 
 ## Is it there?
 
@@ -21,7 +22,8 @@ if (refs?.version >= 1) {
 | Refs can answer                                                | an object     | `version` ≥ 1     |
 
 `version` goes up when something is added. What is described here keeps its
-name and its meaning.
+name and its meaning. Version 2 added `citedWithin`, `citingItems`, `coverage`
+and `show`. Look for the function you need rather than for a number.
 
 Look it up each time instead of keeping it: an update of Refs puts a new object
 in its place. One that was kept answers `null` for every paper from then on.
@@ -150,6 +152,38 @@ were not read yet are `null`.
 A list without entries and with `complete: false` means that the sources could
 not be reached. Asking again later may help. `null` means that none of them has
 a list.
+
+## Who cites a paper within the library
+
+```js
+const counts = await refs.citedWithin(itemIDs); // 7, 0 or null
+const papers = await refs.citingItems(itemID); // [{ itemID, entry }]
+const { read, papers: all } = await refs.coverage(libraryID);
+```
+
+These answer from the lists that Refs has read, for papers of one library.
+Nothing is asked online. So 7 means "at least 7": say what the number covers,
+for example "7 of the 312 papers that were read". `null` means that no paper of
+that library has a list yet, which is not 0.
+
+`entry` is the key under which the list of the citing paper has the item. The
+first question after Zotero has started goes through all saved lists. That
+takes a moment, and Zotero stays responsive.
+
+When a list was read, the counts of the papers it cites are different, not
+only those of the paper itself. So ask again for all papers that are on screen.
+
+## Turning to a paper
+
+```js
+const done = await refs.show({ itemID, list: "citations", entry });
+```
+
+Selects the item in the library and turns the side pane to one of its lists:
+`"references"`, `"citations"` or `"related"`. With `entry`, one of the keys of
+an entry, that entry is selected as soon as the list is there. Only call it
+when the user clicked on something that leads there. `false` means that it was
+not possible.
 
 ## Being told
 

@@ -3,6 +3,7 @@ import { itemSubject } from "../core/subject";
 import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
 import { numberText, shortNumber } from "../utils/format";
+import { captureLibrarySelection } from "../utils/window";
 import { guard, guardAsync } from "../utils/guard";
 import { getLocaleID, getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
@@ -150,6 +151,31 @@ export class Pane implements SheetHost {
     for (const sheet of this.sheets) sheet.sighted();
   }
 
+  /** Is this the paper in view, where the user can see it? */
+  shows(itemID: number): boolean {
+    return (
+      this.subject?.item?.id === itemID &&
+      this.element.getClientRects().length > 0
+    );
+  }
+
+  /** Turn to a list, and to one of its papers as soon as it is there. */
+  async turn(relation: Relation, entry?: string): Promise<boolean> {
+    const sheet = this.sheets.find((one) => one.relation === relation);
+    const { subject } = this;
+    if (!sheet || !subject) return false;
+    const section = this.element.closest("collapsible-section") as
+      (Element & { open?: boolean }) | null;
+    if (section) section.open = true;
+    this.turnTo(sheet);
+    if (!entry) return true;
+    const found = await until(() =>
+      this.subject === subject ? sheet.named(entry) : undefined,
+    );
+    if (found && this.subject === subject) sheet.reveal([found]);
+    return !!found;
+  }
+
   visible() {
     const { element } = this;
     const section = element.closest("collapsible-section") as
@@ -187,8 +213,10 @@ export class Pane implements SheetHost {
     else this.count();
   }
 
-  row(ref: RefItem, { list: { subject }, number }: Place) {
+  row(ref: RefItem, { list: { subject }, number, mentions, within }: Place) {
     return paperRow(this.doc, ref, {
+      mentions,
+      within,
       number: (ref) => number?.(ref) ?? "",
       linkable: !!subject.item,
       editable: canEdit(subject.libraryID),
@@ -208,6 +236,14 @@ export class Pane implements SheetHost {
     return [
       ...this.sheet.moreMenu(),
       null,
+      {
+        label: getString("compact"),
+        checked: getPref("compactList") !== false,
+        run: () => {
+          setPref("compactList", getPref("compactList") === false);
+          this.paint();
+        },
+      },
       { label: getString("how-to"), icon: "info", run: () => this.help() },
       { label: getString("settings"), icon: "gear", run: openSettings },
     ];
@@ -312,6 +348,7 @@ export class Pane implements SheetHost {
     const { sheet, field, scroller, element } = this;
     this.count();
     element.classList.toggle("is-busy", sheet.busy);
+    element.classList.toggle("is-compact", getPref("compactList") !== false);
     this.header?.setSectionButtonStatus("refresh", { disabled: sheet.busy });
     scroller.setAttribute("aria-busy", String(sheet.busy));
     scroller.setAttribute("aria-label", getString(`tab-${sheet.relation}`));
@@ -383,7 +420,68 @@ function openSettings() {
 // ---------- the section in Zotero's side pane ----------
 
 /** The library and every reader tab have a side pane of their own. */
-const panes = new WeakMap<HTMLElement, Pane>();
+const panes = new Map<HTMLElement, Pane>();
+let paneID: string | false = false;
+
+export function forgetPanes() {
+  for (const pane of panes.values()) pane.dispose();
+  panes.clear();
+}
+
+/** What another place can ask the side pane to show. */
+export interface Target {
+  list?: Relation;
+  /** One of the keys of a paper in that list (core/workKeys). */
+  entry?: string;
+}
+
+/** Zotero draws a section when it comes into view, and lists are read first. */
+const PATIENCE = 6000;
+
+async function until<T>(look: () => T | undefined): Promise<T | undefined> {
+  const end = Date.now() + PATIENCE;
+  for (;;) {
+    if (!addon.data.alive) return undefined;
+    const found = look();
+    if (found || Date.now() > end) return found;
+    await Zotero.Promise.delay(60);
+  }
+}
+
+/** Show what is known about the references of an item. False if it can't be. */
+export async function showPaper(
+  win: _ZoteroTypes.MainWindow,
+  item: Zotero.Item,
+  { list = "references", entry }: Target,
+): Promise<boolean> {
+  const { ZoteroPane } = win as any;
+  const itemPane = ZoteroPane?.itemPane;
+  if (!itemPane || !paneID || !item.isRegularItem()) return false;
+  const chosen = ZoteroPane.getSelectedItems?.(true) ?? [];
+  const inFront = String((win as any).Zotero_Tabs?.selectedType ?? "library");
+  if (
+    !inFront.startsWith("library") ||
+    chosen.length !== 1 ||
+    chosen[0] !== item.id
+  )
+    await captureLibrarySelection(win.document)(item.id);
+  itemPane.collapsed = false;
+  // It is drawn only once it can be seen.
+  const scroll = () => {
+    for (const details of win.document.querySelectorAll("item-details"))
+      if (details.getClientRects().length)
+        void (details as any).scrollToPane?.(paneID, "instant");
+  };
+  scroll();
+  const pane = await until(() =>
+    [...panes.values()].find(
+      (one) => one.doc === win.document && one.shows(item.id),
+    ),
+  );
+  if (!pane) return false;
+  scroll();
+  return pane.turn(list, entry);
+}
 
 function paneIn(body: HTMLElement): Pane {
   let pane = panes.get(body);
@@ -397,7 +495,7 @@ function paneIn(body: HTMLElement): Pane {
 
 export function registerPane() {
   const icons = `chrome://${config.addonRef}/content/icons`;
-  return registerItemSection({
+  paneID = registerItemSection({
     paneID: "references",
     pluginID: config.addonID,
     header: {

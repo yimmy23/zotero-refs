@@ -212,6 +212,7 @@ export const pubmed: MetaSource & {
       year,
       issn: cleanText(result.issn || result.essn),
       primaryVenue: cleanText(result.fulljournalname),
+      venueShort: cleanText(result.source) || undefined,
       abstract,
       source: "pubmed",
       type: "journalArticle",

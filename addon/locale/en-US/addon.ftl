@@ -83,6 +83,8 @@ row-copy = Copy citation
 row-more = More actions
 row-edit = Correct this citation
 row-edit-hint = Enter to save, Esc to cancel
+row-mentions = Mentioned { $count } times in this paper
+row-within = Cited by { $count } papers in your library
 reading-unread = Unread
 reading-to-read = To read
 reading-reading = Reading
@@ -197,6 +199,14 @@ search = Search
 sort = Sort and filter
 close = Close
 settings = Settings…
+compact = Compact list
+loose = Corrections without an entry ({ $count })
+loose-use =
+    { $number ->
+        [0] Use for the selected entry
+       *[other] Use for entry { $number }
+    }
+loose-delete = Delete this correction
 how-to = How to use
 how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
 
@@ -252,6 +262,8 @@ busy-more = Loading…
 foot-no-id = Add a DOI to get recommendations, too
 foot-silent = No answer from { $source }
 related-own = Related in Zotero
+cited-own = In your library ({ $count })
+cited-online = Found online
 related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
 
 # what is going on and what went wrong
@@ -265,7 +277,11 @@ failed-related = The sources of recommendations did not answer
 note-partial = This list is not complete yet
 note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
 note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
-note-kept = Your corrections do not match the new result, so the list was kept as it was
+note-loose =
+    { $count ->
+        [1] One of your corrections fits no entry of this list. Find it under “More”.
+       *[other] { $count } of your corrections fit no entry of this list. Find them under “More”.
+    }
 
 # when there is nothing to show
 read-now = Read now
@@ -313,6 +329,17 @@ card-references =
     { $count ->
         [one] reference
        *[other] references
+    }
+card-mentions =
+    { $count ->
+        [one] mention here
+       *[other] mentions here
+    }
+card-within = in your library cite it
+card-notes =
+    { $count ->
+        [one] 1 annotation
+       *[other] { $count } annotations
     }
 card-asking = Looking for the abstract…
 card-from = From { $source }

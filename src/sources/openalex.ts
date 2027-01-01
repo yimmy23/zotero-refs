@@ -149,6 +149,8 @@ function mapWork(w: any): RefItem {
     primaryVenue: cleanText(w.primary_location?.source?.display_name),
     citationCount:
       typeof w.cited_by_count === "number" ? w.cited_by_count : undefined,
+    // A zero there mostly means that nobody has looked.
+    referenceCount: w.referenced_works_count || undefined,
     oaUrl,
     url,
     abstract: reconstructAbstract(w.abstract_inverted_index),

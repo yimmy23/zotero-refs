@@ -507,9 +507,11 @@ export function mergePopupMetadata(
   const field = (
     key: "title" | "issn" | "primaryVenue" | "type" | "description",
   ) => all.map((c) => cleanText(c.info[key])).find(Boolean);
-  const authorOwner = all.find(
-    (candidate) => names(candidate.info.authors, false).length,
-  );
+  const named = all.filter(({ info }) => names(info.authors, false).length);
+  // A deposited reference list names only the first author of each paper.
+  const short = ({ info }: PopupCandidate) =>
+    info === reference && names(info.authors, false).length === 1;
+  const authorOwner = named.find((one) => !short(one)) ?? named[0];
   const authors = names(authorOwner?.info.authors, false);
   const date = all.find((c) => c.info.publishDate || c.info.year)?.info;
   const abstractText = (candidate: PopupCandidate) =>
