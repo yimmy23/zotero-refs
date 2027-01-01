@@ -160,6 +160,7 @@ export function stage(window, options = {}) {
   const prefs = new Map(Object.entries(options.prefs ?? {}));
   const prefObservers = new Map();
   const full = (name, global) => (global ? name : prefix + name);
+  const shipped = new Map(prefs);
   const Prefs = {
     get: (name, global) => prefs.get(full(name, global)),
     set(name, value, global) {
@@ -168,6 +169,8 @@ export function stage(window, options = {}) {
         if (key === full(name, global)) run(value);
     },
     clear: (name, global) => prefs.delete(full(name, global)),
+    prefHasUserValue: (name, global) =>
+      prefs.get(full(name, global)) !== shipped.get(full(name, global)),
     registerObserver(name, run, global) {
       const id = {};
       prefObservers.set(id, { key: full(name, global), run });

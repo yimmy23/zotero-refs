@@ -315,6 +315,7 @@ export type FluentMessageId =
   | 'show-failed'
   | 'show-more'
   | 'show-more-unknown'
+  | 'snow-hint'
   | 'snow-off'
   | 'snow-wish'
   | 'sort'

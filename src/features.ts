@@ -87,6 +87,7 @@ export const features: Feature[] = [
   },
   winter({
     wish: () => getString("snow-wish"),
+    hint: () => getString("snow-hint"),
     menu: (win, event, off) =>
       openMenu(
         win.document,
