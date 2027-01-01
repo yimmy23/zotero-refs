@@ -574,6 +574,70 @@ test("Only not-found failures receive negative caching, and refresh can bypass t
   );
 });
 
+test("A source that fails again and again is left alone for a while", async () => {
+  let now = 1_000_000;
+  const clock = class extends Date {
+    static now() {
+      return now;
+    }
+  };
+  const refusal = (status) => () => ({
+    status,
+    response: {},
+    getResponseHeader: () => null,
+  });
+  let answer = () => {
+    throw new Error("offline");
+  };
+  const f = await fixture(() => answer(), { Date: clock });
+  const ask = (path, host = "example.test") =>
+    f.http.getJSON(`https://${host}/${path}`);
+  for (const path of ["a", "b", "c", "d", "e"]) await ask(path);
+  assert.equal(f.calls.length, 4, "three tries, one more, then none");
+  await ask("a", "other.test");
+  assert.equal(f.calls.length, 7, "another source is judged by itself");
+  now += 15_001;
+  await ask("f");
+  await ask("g");
+  assert.equal(f.calls.length, 8, "it is tried once after the pause");
+  now += 15_001;
+  answer = () => ok({ value: 1 });
+  assert.equal((await ask("h")).value, 1);
+  answer = refusal(503);
+  await ask("i");
+  await ask("j");
+  await ask("k");
+  assert.equal(f.calls.length, 13, "an answer brings the tries back");
+  now += 120_000;
+  answer = refusal(429);
+  await ask("l");
+  await ask("m");
+  now += 29_000;
+  await ask("n");
+  assert.equal(f.calls.length, 16, "too many: half a minute, at once");
+});
+
+test("A source that never answers leaves time for the others", async () => {
+  let now = 1_000_000;
+  const clock = class extends Date {
+    static now() {
+      return now;
+    }
+  };
+  const asked = [];
+  const f = await fixture(
+    ({ url, options }) => {
+      asked.push(url.hostname);
+      if (url.hostname === "api.openalex.org") return failure(404);
+      now += options.timeout;
+      throw new Error("timeout");
+    },
+    { Date: clock },
+  );
+  await f.getReferencesByAPI(host);
+  assert.ok(asked.includes("api.openalex.org"), String(asked));
+});
+
 test("Long numeric and date Retry-After return promptly without early retries, including refresh", async () => {
   // The date header drops milliseconds, so measure from before it is built.
   const before = Date.now();

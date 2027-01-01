@@ -72,7 +72,7 @@ function ownCiters({ item }: Subject): RefItem[] {
 /** Look again who in the library cites the paper. */
 export async function findOwnCiters(list: CitationList) {
   if (!list.subject.item) return;
-  await citationsKnown();
+  await citationsKnown(list.subject.libraryID);
   if (!isCurrent(list)) return;
   const known = new Map(list.own?.map((ref) => [ref.libItemID, ref]));
   const found = ownCiters(list.subject);

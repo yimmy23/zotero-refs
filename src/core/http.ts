@@ -96,6 +96,13 @@ async function untilDeadline<T>(
  */
 const MAX_QUEUE_WAIT = 3000;
 
+/** Each paper chosen asks every source: one that is down isn't tried thrice. */
+const FAILING_FOR = 60_000;
+/** How long to wait where a source says "too many" but not for how long. */
+const TOO_MANY_WAIT = 30_000;
+/** How long to leave a source alone that failed one request after another. */
+const FAILED_WAIT = 15_000;
+
 class HostGate {
   private active = 0;
   private queue: Array<{ wake: () => void; at: number }> = [];
@@ -103,12 +110,42 @@ class HostGate {
   private leaving: Array<() => void> = [];
   private starting: Promise<void> = Promise.resolve();
   private deferred?: RequestFailure;
+  /** Every try of a request failed: until then, one try each. */
+  private failingUntil = 0;
+  /** Left alone: until then requests get this answer at once. */
+  private resting?: RequestFailure;
   constructor(private readonly limit: Limit) {}
 
   get cooldown(): RequestFailure | undefined {
     return this.deferred?.retryAt && this.deferred.retryAt > Date.now()
       ? this.deferred
       : undefined;
+  }
+
+  get rest(): RequestFailure | undefined {
+    return this.resting && this.resting.retryAt! > Date.now()
+      ? this.resting
+      : undefined;
+  }
+
+  get failing() {
+    return this.failingUntil > Date.now();
+  }
+
+  /**
+   * What came of a request in the end. The first failure leaves room for a
+   * second request, by a reader who tries again. From then on there is a pause.
+   */
+  settled(answered: boolean, failure?: RequestFailure) {
+    if (failure && !failure.retryAt) {
+      const tooMany = failure.status === 429;
+      if (tooMany || this.failing) {
+        failure.retryAt = Date.now() + (tooMany ? TOO_MANY_WAIT : FAILED_WAIT);
+        this.resting = failure;
+        if (tooMany) keepQuiet(this.limit.host, failure.retryAt);
+      }
+    }
+    this.failingUntil = answered ? 0 : Date.now() + FAILING_FOR;
   }
 
   defer(error: RequestFailure) {
@@ -119,6 +156,7 @@ class HostGate {
 
   async acquire(deadline: Deadline = Infinity): Promise<boolean> {
     if (
+      this.rest ||
       Date.now() >= deadlineAt(deadline) ||
       (this.cooldown?.retryAt || 0) >= deadlineAt(deadline)
     )
@@ -147,7 +185,8 @@ class HostGate {
     // Serialize actual starts so waking overdue timers never creates a burst.
     let expired = false;
     const start = this.starting.then(async () => {
-      if (expired || Date.now() >= deadlineAt(deadline)) return false;
+      if (expired || this.rest || Date.now() >= deadlineAt(deadline))
+        return false;
       // Zest asks the same services from the same address, so its requests
       // and its back-offs count here as well (kit/limits).
       while (true) {
@@ -354,7 +393,10 @@ class Http {
     const maxRetries = options.retries ?? 2;
     for (let attempt = 0; ; attempt++) {
       if (!(await gate.acquire(deadline))) {
-        return { ok: false, error: gate.cooldown || deadlineFailure() };
+        return {
+          ok: false,
+          error: gate.rest || gate.cooldown || deadlineFailure(),
+        };
       }
       let failure: RequestFailure;
       let extendedTimeout = false;
@@ -380,8 +422,10 @@ class Http {
         const status = xhr.status;
         if (Date.now() >= deadline())
           return { ok: false, error: deadlineFailure() };
-        if (status >= 200 && status < 300)
+        if (status >= 200 && status < 300) {
+          gate.settled(true);
           return { ok: true, data: xhr.response ?? xhr.responseText };
+        }
         failure = {
           kind:
             status === 404 || status === 410
@@ -427,8 +471,14 @@ class Http {
         attempt--;
         continue;
       }
-      if (!failure.recoverable || attempt >= maxRetries)
+      if (!failure.recoverable) {
+        gate.settled(true);
         return { ok: false, error: failure };
+      }
+      if (attempt >= maxRetries || gate.failing) {
+        gate.settled(false, failure);
+        return { ok: false, error: failure };
+      }
       // A long Retry-After is a recoverable answer, never a day-long UI promise
       // and never permission to retry earlier than the server allowed.
       if (Date.now() + retryWait >= deadline()) {

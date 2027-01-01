@@ -15,11 +15,11 @@ if (refs?.version >= 1) {
 }
 ```
 
-| Situation                                                      | `Zotero.Refs` | `Zotero.Refs.api` |
-| -------------------------------------------------------------- | ------------- | ----------------- |
-| Refs is not installed or switched off                          | `undefined`   |                   |
-| Refs is still starting, or older than this interface (≤ 1.5.1) | an object     | `undefined`       |
-| Refs can answer                                                | an object     | `version` ≥ 1     |
+| Situation                                            | `Zotero.Refs` | `Zotero.Refs.api` |
+| ---------------------------------------------------- | ------------- | ----------------- |
+| Refs is not installed or switched off                | `undefined`   |                   |
+| Refs is still starting, or older than this interface | an object     | `undefined`       |
+| Refs can answer                                      | an object     | `version` ≥ 1     |
 
 `version` goes up when something is added. What is described here keeps its
 name and its meaning. Version 2 added `citedWithin`, `citingItems`, `coverage`
@@ -193,8 +193,7 @@ const pages = refs.pages(); // [{ id, title, icon, url }]
 
 Pages of Refs that can be shown in a frame of a privileged window, such as
 `"trail"` (citation trail). Look again after Refs was updated or switched off.
-The frame and the page send each other strings with `postMessage`, each a JSON
-object:
+The frame and the page send each other strings, each a JSON object:
 
 | From  | Message                       | Meaning                                       |
 | ----- | ----------------------------- | --------------------------------------------- |
@@ -202,6 +201,19 @@ object:
 | frame | `{"type":"paper","itemID":1}` | Look at this paper.                           |
 | page  | `{"type":"paper","itemID":1}` | A paper of the library was chosen in the page |
 | page  | `{"type":"bye"}`              | Refs stops. Take the frame away.              |
+
+Send them as a `message` event that names its sender. A `postMessage` from the
+code of a plugin arrives without one, and the page ignores it:
+
+```js
+const page = frame.contentWindow;
+page.dispatchEvent(
+  new page.MessageEvent("message", {
+    data: JSON.stringify({ type: "paper", itemID }),
+    source: window, // the window that holds the frame
+  }),
+);
+```
 
 ## Being told
 

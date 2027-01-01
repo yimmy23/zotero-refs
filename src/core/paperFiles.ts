@@ -127,9 +127,15 @@ export class PaperFiles {
     (await this.listed()).clear();
   }
 
-  /** The papers something is kept of, written down or not, as `1/ABCD2345`. */
+  /**
+   * The papers something is kept of, as `1/ABCD2345`: written down or not,
+   * or still in the one file of an earlier version.
+   */
   async keys(): Promise<string[]> {
-    return [...new Set([...(await this.listed()), ...this.changed])];
+    const earlier = (await this.fromBefore())?.keys() ?? [];
+    return [
+      ...new Set([...(await this.listed()), ...this.changed, ...earlier]),
+    ];
   }
 
   /** When the file of a paper was written; undefined if that is still due. */
@@ -162,11 +168,7 @@ export class PaperFiles {
   }
 
   private async read(key: string): Promise<{ kept: Kept; moved?: true }> {
-    this.earlier ??= this.readEarlier().catch((error) => {
-      ztoolkit.log("[storage] the lists of an earlier version", error);
-      return undefined;
-    });
-    const old = (await this.earlier)?.get(key);
+    const old = (await this.fromBefore())?.get(key);
     const own = (await this.listed()).has(key)
       ? await this.load(key)
       : undefined;
@@ -291,6 +293,14 @@ export class PaperFiles {
 
   private get mark() {
     return PathUtils.join(this.folder, "moved.json");
+  }
+
+  /** What has not moved yet. The file is read once. */
+  private fromBefore() {
+    return (this.earlier ??= this.readEarlier().catch((error) => {
+      ztoolkit.log("[storage] the lists of an earlier version", error);
+      return undefined;
+    }));
   }
 
   /**

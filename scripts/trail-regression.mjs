@@ -221,9 +221,14 @@ runPanes([
       const frame = page.document.createElement("iframe");
       page.document.body.append(frame);
       const inner = frame.contentWindow;
-      window.addEventListener("message", ({ data }) =>
-        sent.push(JSON.parse(data)),
-      );
+      // Zest only listens to the frame itself.
+      window.addEventListener("message", ({ data, source }) => {
+        if (source === inner) sent.push(JSON.parse(data));
+      });
+      // A plugin has no window of its own, so nobody sent what it posts.
+      for (const one of [window, inner])
+        one.postMessage = (data) =>
+          one.dispatchEvent(new one.MessageEvent("message", { data }));
       plugin.default.onPageLoad(inner);
       await until(() => sent.length === 1);
       assert.deepEqual(sent, [{ type: "ready" }]);

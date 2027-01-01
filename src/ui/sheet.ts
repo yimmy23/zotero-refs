@@ -206,7 +206,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
         if (this.view === view) this.recounted(data);
       };
       this.deaf = onCitedWithin(counted);
-      void citationsKnown().then(counted);
+      void citationsKnown(data.subject.libraryID).then(counted);
     }
     this.begin(data, this.view!);
     if (other && this.open) this.box.position = positions.get(data);

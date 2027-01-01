@@ -296,7 +296,8 @@ async function readLists(
 // ---------- who cites whom in the library ----------
 
 async function countCiting(papers: Papers): Promise<Array<number | null>> {
-  await citationsKnown();
+  for (const id of new Set(papers.map((paper) => paper?.libraryID)))
+    if (id !== undefined) await citationsKnown(id);
   const rest = breather();
   const read = new Map<number, number>();
   const counts: Array<number | null> = [];
@@ -318,8 +319,8 @@ async function countCiting(papers: Papers): Promise<Array<number | null>> {
 }
 
 async function describeCiting(itemID: number): Promise<Citing[]> {
-  await citationsKnown();
   const paper = papersOf([itemID])[0];
+  if (paper) await citationsKnown(paper.libraryID);
   if (!paper || !isRunning()) return [];
   const found: Citing[] = [];
   for (const id of citingItems(paper)) {
@@ -332,7 +333,7 @@ async function describeCiting(itemID: number): Promise<Citing[]> {
 }
 
 async function countPapers(libraryID: number) {
-  await citationsKnown();
+  await citationsKnown(libraryID);
   const count = await Zotero.DB.valueQueryAsync(
     `SELECT COUNT(*) FROM items WHERE libraryID = ?
      AND itemID NOT IN (SELECT itemID FROM deletedItems)

@@ -134,12 +134,23 @@ export async function getReferencesByAPI(
 ): Promise<ReferenceAPIResult | null> {
   options = { ...options, deadline: options.deadline ?? Date.now() + 30000 };
   let incomplete: ReferenceAPIResult | null = null;
-  const lookup = async (src: MetaSource, ids: Identifiers, title: string) => {
+  /** `after`: how many sources are still to come, and need time as well. */
+  const lookup = async (
+    src: MetaSource,
+    ids: Identifiers,
+    title: string,
+    after = 0,
+  ) => {
+    const now = Date.now();
+    const own = {
+      ...options,
+      deadline: now + (options.deadline! - now) / (after + 1),
+    };
     if (src.getReferencesResult) {
       const { items, ...state } = await src.getReferencesResult(
         ids,
         title,
-        options,
+        own,
       );
       const result = { ...state, refs: items, source: src.id };
       if (state.status === "ok" && items.length) return result;
@@ -153,7 +164,7 @@ export async function getReferencesByAPI(
         incomplete = result;
       return null;
     }
-    const refs = await src.getReferences?.(ids, title, options);
+    const refs = await src.getReferences?.(ids, title, own);
     return refs?.length
       ? { refs, source: src.id, status: "ok" as const }
       : null;
@@ -165,14 +176,15 @@ export async function getReferencesByAPI(
     const chain = ids.DOI
       ? [crossref, semanticscholar, openalex]
       : [semanticscholar, openalex];
-    for (const src of chain) {
+    for (const [at, src] of chain.entries()) {
       onStatus?.(
         getString("panel-requesting-source", {
           args: { source: SOURCE_NAME[src.id] || src.id },
         }),
       );
       try {
-        const result = await lookup(src, ids, title);
+        const after = chain.length - 1 - at;
+        const result = await lookup(src, ids, title, after);
         if (result) return result;
       } catch (e) {
         ztoolkit.log(`[sources] ${src.id} references failed`, e);
@@ -197,9 +209,15 @@ export async function getReferencesByAPI(
       options,
     );
     if (doi) {
-      for (const src of [crossref, semanticscholar, openalex]) {
+      const chain = [crossref, semanticscholar, openalex];
+      for (const [at, src] of chain.entries()) {
         try {
-          const result = await lookup(src, { DOI: doi }, title);
+          const result = await lookup(
+            src,
+            { DOI: doi },
+            title,
+            chain.length - 1 - at,
+          );
           if (result) return result;
         } catch {
           // try the next source

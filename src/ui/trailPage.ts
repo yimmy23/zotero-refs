@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { post } from "../kit/messages";
 import { guard } from "../utils/guard";
 import { getString } from "../utils/locale";
 import { clearTimeout, setTimeout } from "../utils/window";
@@ -116,7 +117,7 @@ export function openPage(win: Window) {
   doc.documentElement!.append(own);
 
   const tell = (message: object) => {
-    if (embedded) win.parent?.postMessage(JSON.stringify(message), "*");
+    if (embedded) post(win, win.parent!, message);
   };
   const trail = new Trail(doc, {
     main: () => mainOf(win),
@@ -204,8 +205,7 @@ export async function openTrail(main: Window, item: Zotero.Item) {
 export function closePages() {
   for (const page of [...pages.values()]) {
     page.stop();
-    if (page.embedded)
-      page.win.parent?.postMessage(JSON.stringify({ type: "bye" }), "*");
+    if (page.embedded) post(page.win, page.win.parent!, { type: "bye" });
     else page.win.close();
   }
   if (opened && !opened.closed) opened.close();

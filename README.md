@@ -1,6 +1,6 @@
 # Refs
 
-**简体中文** · [English](#english) · [更新说明 · Changes](CHANGELOG.md)
+**简体中文** · [English](#english) · [使用教程](docs/guide.zh-CN.md) · [Guide](docs/guide.en.md) · [更新说明 · Changes](CHANGELOG.md)
 
 看清一篇论文建立在哪些工作上、之后又是谁引用了它。
 
@@ -36,6 +36,8 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 | 正文里按住 Alt 点击引文 | 在分栏里打开目标，保留阅读位置                             |
 
 改正过的引文单独保存，重新读取后仍然有效。撤稿的文献有红色标记，加入前会再次确认。
+
+完整说明见[使用教程](docs/guide.zh-CN.md)。
 
 ## 联网与密钥
 
@@ -99,6 +101,8 @@ On Zotero 7 to 9, use [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 | Alt+click a citation in the PDF | Opens the destination in a split view and keeps your place                   |
 
 Corrections are kept apart from the lists and survive reading them again. Retracted papers are marked in red and ask before they are added.
+
+For everything else, see the [guide](docs/guide.en.md).
 
 ### Online services and keys
 

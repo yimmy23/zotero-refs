@@ -37,8 +37,19 @@ const keyOfItem = new Map<number, string>();
 const citing = new Map<number, number | number[]>();
 const listeners = new Set<() => void>();
 
-let building: Promise<void> | undefined;
-let ready = false;
+/**
+ * Each library is gone through when someone asks about it. Zotero loads a
+ * group only when it is opened, and then it can be a long while after the
+ * first question about another library.
+ */
+interface Library {
+  known: Promise<void>;
+  ready: boolean;
+}
+const libraries = new Map<number, Library>();
+type Saved = Record<string, [saved: number, identity: string, number[]]>;
+/** What was known when Zotero was last closed. */
+let before: Promise<Saved> | undefined;
 let stale = false;
 let timer: number | undefined;
 let stop: (() => void) | undefined;
@@ -149,40 +160,44 @@ const pathOfIndex = () =>
     "citing.json",
   );
 
-async function build() {
-  const alive = () => addon.data.alive && building !== undefined;
+const readIndex = (): Promise<Saved> =>
+  IOUtils.readUTF8(pathOfIndex(), { decompress: true })
+    .then(JSON.parse)
+    .then(
+      (file) => (file?.v === VERSION && file.papers) || {},
+      () => ({}),
+    );
+
+const libraryOf = (key: string) => Number(key.split("/")[0]);
+
+async function build(libraryID: number, state: Library) {
+  const alive = () => addon.data.alive && libraries.get(libraryID) === state;
   const rest = breather();
-  const before: Record<string, [saved: number, identity: string, number[]]> =
-    await IOUtils.readUTF8(pathOfIndex(), { decompress: true })
-      .then(JSON.parse)
-      .then(
-        (file) => (file?.v === VERSION && file.papers) || {},
-        () => ({}),
-      );
+  const library = Zotero.Libraries.get(libraryID);
+  if (!library) return;
+  // Its items can't be asked for before. This loads them, if need be.
+  await library.waitForDataLoad("item");
+  const saves = await before!;
   for (const key of await refStorage.keys()) {
     await rest();
     if (!alive()) return;
     // Its list was read while this was going on.
-    if (papers.has(key)) continue;
+    if (libraryOf(key) !== libraryID || papers.has(key)) continue;
     try {
-      const [library, itemKey] = key.split("/");
-      const item = Zotero.Items.getByLibraryAndKey(Number(library), itemKey);
+      const item = Zotero.Items.getByLibraryAndKey(
+        libraryID,
+        key.split("/")[1],
+      );
       if (!item || item.deleted) continue;
       const saved = await refStorage.writtenAt(key);
-      const [time, identity, names] = before[key] ?? [];
+      const [time, identity, names] = saves[key] ?? [];
       if (
         saved !== undefined &&
         time === saved &&
         Array.isArray(names) &&
         identity === itemStateKey(item)
       )
-        put(key, {
-          id: item.id,
-          libraryID: item.libraryID,
-          identity,
-          names,
-          saved,
-        });
+        put(key, { id: item.id, libraryID, identity, names, saved });
       else {
         await readPaper(item, saved);
         stale = true;
@@ -191,21 +206,28 @@ async function build() {
       ztoolkit.log(`[citedWithin] ${key} is left out`, error);
     }
   }
-  ready = true;
+  if (!alive()) return;
+  state.ready = true;
   if (stale) later();
 }
 
-/** Everything that was read before is in it once this is done. */
-export function citationsKnown(): Promise<void> {
+/** Everything that was read before in this library is in it once it is done. */
+export function citationsKnown(libraryID: number): Promise<void> {
   if (!addon.data.alive) return Promise.resolve();
-  if (!building) {
-    stop = onReferences((item) => void renew(item));
-    building = build().catch((error) => {
+  stop ??= onReferences((item) => void renew(item));
+  before ??= readIndex();
+  let state = libraries.get(libraryID);
+  if (!state) {
+    state = { ready: false, known: Promise.resolve() };
+    libraries.set(libraryID, state);
+    state.known = build(libraryID, state).catch((error) => {
       ztoolkit.log("[citedWithin] the lists could not be gone through", error);
     });
   }
-  return building;
+  return state.known;
 }
+
+const isReady = (libraryID: number) => libraries.get(libraryID)?.ready === true;
 
 async function renew(item: Zotero.Item) {
   try {
@@ -215,7 +237,8 @@ async function renew(item: Zotero.Item) {
   }
   stale = true;
   later();
-  if (ready) for (const listener of [...listeners]) listener();
+  if (isReady(item.libraryID))
+    for (const listener of [...listeners]) listener();
 }
 
 /** Hear that the numbers may be different now. */
@@ -229,7 +252,7 @@ export function onCitedWithin(listener: () => void): () => void {
 /** The papers whose lists have this work. Empty until everything is known. */
 function citersOf(work: Work, libraryID: number): Set<number> {
   const found = new Set<number>();
-  if (!ready) return found;
+  if (!isReady(libraryID)) return found;
   for (const name of namesFor(libraryID, work)) {
     const known = citing.get(name);
     if (known === undefined) continue;
@@ -316,9 +339,13 @@ function later() {
 async function write() {
   clearTimeout(timer);
   timer = undefined;
-  if (!stale || !ready) return;
+  if (!stale || !before) return;
   stale = false;
   const file: Record<string, unknown> = {};
+  // Libraries that nobody asked about keep what was known of them.
+  for (const [key, known] of Object.entries(await before))
+    if (!isReady(libraryOf(key)) && Zotero.Libraries.get(libraryOf(key)))
+      file[key] = known;
   for (const [key, paper] of papers) {
     paper.saved ??= await refStorage.writtenAt(key);
     if (paper.saved !== undefined)
@@ -341,8 +368,9 @@ export async function closeCitedWithin() {
   stop?.();
   await write();
   clearTimeout(timer);
-  timer = stop = building = undefined;
-  ready = stale = false;
+  timer = stop = before = undefined;
+  stale = false;
+  libraries.clear();
   papers.clear();
   keyOfItem.clear();
   citing.clear();
