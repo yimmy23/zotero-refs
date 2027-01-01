@@ -511,4 +511,61 @@ for (const [input, year] of [
   });
   assert.equal(refTextToInfo(input).year, year);
 }
+// MDPI and ACS set names apart by semicolons: the comma is inside a name.
+for (const [input, title, authors, year, publicationVenue] of [
+  [
+    "Siegel, R.L.; Miller, K.D.; Wagle, N.S.; Jemal, A. Cancer statistics, 2023. CA A Cancer J. Clin. 2023, 73, 17–48. [Google Scholar] [CrossRef]",
+    "Cancer statistics, 2023",
+    ["Siegel, R.L.", "Miller, K.D.", "Wagle, N.S.", "Jemal, A."],
+    "2023",
+    "CA A Cancer J. Clin",
+  ],
+  [
+    "Pignon, J.-P.; Tribodet, H.; Douillard, J.-Y.; Seymour, L.; et al. Lung adjuvant cisplatin evaluation: A pooled analysis by the LACE Collaborative Group. J. Clin. Oncol. 2008, 26, 3552–3559.",
+    "Lung adjuvant cisplatin evaluation: A pooled analysis by the LACE Collaborative Group",
+    ["Pignon, J.-P.", "Tribodet, H.", "Douillard, J.-Y.", "Seymour, L. et al."],
+    "2008",
+    "J. Clin. Oncol",
+  ],
+  [
+    "de Castro, G., Jr.; van der Berg, H.; O’Brien, M. An example of a trial. Lancet 2016, 387, 1540–1550.",
+    "An example of a trial",
+    ["de Castro, G., Jr.", "van der Berg, H.", "O’Brien, M."],
+    "2016",
+    "Lancet",
+  ],
+  [
+    "Huang, J.; Zheng, Y.-G. Enzyme catalysis in water. J. Am. Chem. Soc. 2015, 137, 5326–5330.",
+    "Enzyme catalysis in water",
+    ["Huang, J.", "Zheng, Y.-G."],
+    "2015",
+    "J. Am. Chem. Soc",
+  ],
+  [
+    "Thió-Henestrosa, S.; Martín-Fernández, J.A. Detailed guide to CoDaPack: A freeware compositional software. In Compositional Data Analysis in the Geosciences: From Theory to Practice; Buccianti, A., Ed.; Geological Society: London, UK, 2006; pp. 101–118.",
+    "Detailed guide to CoDaPack: A freeware compositional software",
+    ["Thió-Henestrosa, S.", "Martín-Fernández, J.A."],
+    "2006",
+    "Compositional Data Analysis in the Geosciences: From Theory to Practice",
+  ],
+])
+  test(`Names between semicolons: ${input.slice(0, 40)}`, input, {
+    title,
+    authors,
+    year,
+    publicationVenue,
+  });
+// Without a printed title nothing is made up.
+for (const input of [
+  "Hirokawa, Y.; Morie, T.; Yamazaki, H. Bioorg. Med. Chem. Lett. 1998, 8, 619.",
+  "Sharma, U. K.; Van der Eycken, E. V. Chem.–Eur. J. 2015, 21, 4908.",
+  "Kato, S.; Sato, T. Tetrahedron Lett. 1998, 8, 619.",
+  "Sasser, J. N.; Freckman, D. W. In Vistas on Nematology: A Commemoration; Veech, J. A., Ed.; Society of Nematologists: Maryland, 1987, p. 7.",
+])
+  test(`No printed title: ${input.slice(0, 40)}`, input, {
+    title: input,
+    authors: undefined,
+    year: undefined,
+    publicationVenue: undefined,
+  });
 console.log(`\n${passed} raw-citation regression tests passed.`);

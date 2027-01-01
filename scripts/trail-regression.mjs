@@ -85,6 +85,32 @@ runPanes([
       // 60 papers in six years are bars, the rest are dots
       await until(() => page.dots() >= 3, "the dots");
       assert.match(page.all(".refs-timeline-own + text").map(text)[0], /2018/);
+      // a full year needs all the height; a few dots leave it to the list
+      const heightOf = async (count) => {
+        const line = new page.it.line.constructor(page.document, {});
+        line.show({
+          dots: Array.from({ length: count }, (_, at) => ({
+            ref: {
+              identifiers: {},
+              authors: [],
+              year: "2001",
+              title: `x${at}`,
+            },
+            relation: "references",
+            held: false,
+          })),
+          own: 2018,
+        });
+        const svg = () => line.element.querySelector("svg");
+        await until(svg, "the line");
+        const height = Number(svg().getAttribute("height"));
+        line.dispose();
+        return height;
+      };
+      assert.equal(await heightOf(1), await heightOf(3));
+      assert.ok((await heightOf(3)) < (await heightOf(8)));
+      assert.ok((await heightOf(8)) < (await heightOf(12)));
+      assert.equal(await heightOf(12), await heightOf(60));
     },
   ],
   [

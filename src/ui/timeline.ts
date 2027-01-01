@@ -12,7 +12,10 @@ import type { Relation } from "./sheet";
 const SVG = "http://www.w3.org/2000/svg";
 const STEP = 8;
 const RADIUS = 3.2;
-const HEIGHT = MOST_DOTS * STEP + 14;
+/** With the words "published in" above the dots. */
+const heightFor = (rows: number) => rows * STEP + 14;
+/** A line with a dot or two is not made lower than this. */
+const FEWEST_ROWS = 3;
 const SIDE = 10;
 /** Between two written years, in px. */
 const LABEL = 46;
@@ -43,6 +46,7 @@ export class Timeline {
   private state: TimelineState = { dots: [] };
   private columns: Array<Column<Relation>> = [];
   private drawn = "";
+  private height = heightFor(FEWEST_ROWS);
   private timer?: number;
   private readonly room?: ResizeObserver;
   private drag?: { from: number; to: number; pointer: number; x: number };
@@ -98,6 +102,11 @@ export class Timeline {
     const { dots, own, years, chosen } = this.state;
     this.columns = timeline(dots, own, width - 2 * SIDE);
     const { columns, step } = this;
+    const most = columns.reduce((n, one) => Math.max(n, one.dots.length), 0);
+    // no higher than the fullest year needs: the list below has the room
+    const height = (this.height = heightFor(
+      Math.min(MOST_DOTS, Math.max(FEWEST_ROWS, most)),
+    ));
     const shown = drag ? this.between(drag.from, drag.to) : years;
     const now = JSON.stringify([
       width,
@@ -125,9 +134,9 @@ export class Timeline {
       return element;
     };
     const svg = node("svg", {
-      viewBox: `0 0 ${width} ${HEIGHT + 17}`,
+      viewBox: `0 0 ${width} ${height + 17}`,
       width,
-      height: HEIGHT + 17,
+      height: height + 17,
     });
     if (!columns.length) return this.element.replaceChildren();
     const left = (at: number) => SIDE + at * step;
@@ -142,7 +151,7 @@ export class Timeline {
             x: left(a),
             y: 0,
             width: step * (b - a + 1),
-            height: HEIGHT,
+            height: height,
             rx: 3,
           }),
         );
@@ -152,8 +161,8 @@ export class Timeline {
         class: "refs-timeline-ground",
         x1: 0,
         x2: width,
-        y1: HEIGHT,
-        y2: HEIGHT,
+        y1: height,
+        y2: height,
       }),
     );
     if (own !== undefined) {
@@ -166,7 +175,7 @@ export class Timeline {
           x1: x,
           x2: x,
           y1: 2,
-          y2: HEIGHT,
+          y2: height,
         }),
         node(
           "text",
@@ -179,7 +188,6 @@ export class Timeline {
         ),
       );
     }
-    const most = columns.reduce((n, one) => Math.max(n, one.dots.length), 0);
     columns.forEach((column, at) => {
       const middle = left(at) + step / 2;
       if (column.dots.length > MOST_DOTS)
@@ -196,7 +204,7 @@ export class Timeline {
       svg.append(
         node(
           "text",
-          { x: left(at) + step / 2, y: HEIGHT + 13, "text-anchor": "middle" },
+          { x: left(at) + step / 2, y: height + 13, "text-anchor": "middle" },
           String(from),
         ),
       );
@@ -212,7 +220,7 @@ export class Timeline {
     at: number,
   ) {
     const { ref, relation, held } = dot;
-    const y = HEIGHT - 6 - row * STEP;
+    const y = this.height - 6 - row * STEP;
     const mark = node(
       "g",
       {
@@ -238,7 +246,7 @@ export class Timeline {
     );
     const width = Math.min(14, this.step - 2);
     const parts: Element[] = [];
-    let y = HEIGHT;
+    let y = this.height;
     for (const relation of Object.keys(RELATION_HUE) as Relation[]) {
       const some = dots.filter((dot) => dot.relation === relation);
       const held = some.filter((dot) => dot.held).length;
@@ -347,7 +355,7 @@ type Draw = (
 ) => Element;
 
 export const timelineCSS = `
-.refs-timeline { min-height: ${HEIGHT + 17}px; overflow: hidden; touch-action: none; user-select: none; }
+.refs-timeline { min-height: ${heightFor(FEWEST_ROWS) + 17}px; overflow: hidden; touch-action: none; user-select: none; }
 .refs-timeline > svg { display: block; }
 .refs-timeline text { fill: var(--refs-note); font-size: var(--refs-font-label); font-variant-numeric: tabular-nums; }
 .refs-timeline-ground { stroke: var(--fill-quarternary); }

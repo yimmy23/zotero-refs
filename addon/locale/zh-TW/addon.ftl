@@ -341,4 +341,5 @@ section-trail =
     .tooltiptext = 引文脈絡
 blank-years = 這 { $count } 條都不在選取的年份裡。
 snow-wish = 新年快樂
+snow-hint = 請拍拍我
 snow-off = 收起冬日小驚喜

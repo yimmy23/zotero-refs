@@ -361,4 +361,5 @@ section-trail =
     .tooltiptext = Связи цитирования
 blank-years = Среди этих { $count } нет работ за выбранные годы.
 snow-wish = С Новым годом
+snow-hint = Похлопайте меня
 snow-off = Убрать зимний сюрприз

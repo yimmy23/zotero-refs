@@ -149,6 +149,33 @@ await runPanes([
     },
   ],
   [
+    "closing the section doesn't scroll the side pane",
+    async () => {
+      const app = await loaded();
+      const { body, box } = app.section;
+      const details = body.closest("item-details");
+      // as Zotero nests them: what scrolls, the section, its foldable part
+      const holder = body.ownerDocument.createElement(
+        "item-pane-custom-section",
+      );
+      box.replaceWith(holder);
+      holder.append(box);
+      const scroller = holder.parentElement;
+      details._minScrollHeight = 0;
+      for (const [name, value] of [
+        ["scrollTop", 1500],
+        ["clientHeight", 700],
+      ])
+        Object.defineProperty(scroller, name, { value });
+      box.setAttribute("open", "");
+      await app.section.toggle(true);
+      assert.equal(details._minScrollHeight, 0);
+      box.removeAttribute("open");
+      await app.section.toggle(false);
+      assert.equal(details._minScrollHeight, 2200);
+    },
+  ],
+  [
     "the same paper once more changes nothing",
     async () => {
       const app = await loaded();
