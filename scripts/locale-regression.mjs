@@ -21,7 +21,9 @@ function messages(locale, file) {
     if (attribute) found[id].push(attribute[1]);
     for (const [name] of line.matchAll(/\$\w+/g)) found[id].push(name);
   }
-  for (const parts of Object.values(found)) parts.sort();
+  // How many plural forms a message has, and so how often it names its
+  // number, depends on the language.
+  for (const key in found) found[key] = [...new Set(found[key])].sort();
   return found;
 }
 

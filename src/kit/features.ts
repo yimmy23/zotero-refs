@@ -26,12 +26,14 @@ type Report = (what: string, error: unknown) => void;
 
 export class Features {
   private readonly ends: Array<[string, Stop]> = [];
+  private readonly known: Feature[] = [];
   private readonly windows = new Map<
     _ZoteroTypes.MainWindow,
     Array<[string, Stop]>
   >();
-  private started = false;
+  private starting?: Promise<void>;
   private ended = false;
+  private over = false;
 
   constructor(
     private readonly list: readonly Feature[],
@@ -40,16 +42,23 @@ export class Features {
 
   /** False when it was ended meanwhile. */
   async start(): Promise<boolean> {
-    for (const { id, start, registered } of this.list) {
-      if (this.ended) return false;
-      await this.attempt(`${id} can't be registered`, () => registered?.());
+    await (this.starting ??= this.startAll());
+    return !this.ended;
+  }
+
+  private async startAll() {
+    for (const feature of this.list) {
+      if (this.ended) return;
+      const { id, start, registered } = feature;
+      if (registered) {
+        await this.attempt(`${id} can't be registered`, registered);
+        this.known.push(feature);
+      }
       const stop = await this.attempt(`${id} can't start`, () => start?.());
-      // It took its time, and the plugin was switched off in between.
-      if (this.ended) await this.attempt(`${id} can't end`, () => stop?.());
+      // It took longer than anybody waits for.
+      if (this.over) await this.attempt(`${id} can't end`, () => stop?.());
       else if (stop) this.ends.push([id, stop]);
     }
-    this.started = !this.ended;
-    return this.started;
   }
 
   openWindow(win: _ZoteroTypes.MainWindow) {
@@ -79,22 +88,32 @@ export class Features {
 
   /** Zotero swept away what is registered under this plugin's ID. */
   async registerAgain() {
-    if (!this.started || this.ended) return;
-    for (const { id, registered } of this.list)
-      if (registered)
-        await this.attempt(`${id} can't be registered again`, registered);
+    for (const { id, registered } of [...this.known]) {
+      if (this.ended) return;
+      await this.attempt(`${id} can't be registered again`, registered!);
+    }
   }
 
-  async end() {
+  /**
+   * What is just starting gets until `patience` is over, so that its end
+   * doesn't come before its start. Nothing else starts from now on.
+   */
+  async end(patience: Promise<unknown>) {
     if (this.ended) return;
     this.ended = true;
+    await Promise.race([this.starting, patience]);
+    this.over = true;
     for (const win of [...this.windows.keys()].reverse()) this.closeWindow(win);
     for (const [id, stop] of this.ends.splice(0).reverse())
       await this.attempt(`${id} can't end`, () => stop?.());
   }
 
-  async quit() {
-    for (const { id, quit } of this.list)
+  /** In the opposite order as well: what writes first, then the files. */
+  async quit(patience: Promise<unknown>) {
+    if (this.ended) return;
+    this.ended = true;
+    await Promise.race([this.starting, patience]);
+    for (const { id, quit } of [...this.list].reverse())
       if (quit) await this.attempt(`${id} can't be saved`, quit);
   }
 
