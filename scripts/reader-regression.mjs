@@ -1014,6 +1014,10 @@ function addonLifecycleFixture() {
     "./model/papers": { forgetPapers: noop },
     "./ui/trailPage": { openPage: noop },
     "./utils/guard": { guard: (_name, run) => run },
+    "./kit/snow": {
+      winter: () => ({ id: "winter", start: noop, stop: noop }),
+    },
+    "./ui/menu": { openMenu: noop },
     "./ui/start": {
       startUI: () => {
         events.push("interface");

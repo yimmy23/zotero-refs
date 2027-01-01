@@ -373,3 +373,5 @@ trail-read =
 section-trail =
     .tooltiptext = Fil des citations
 blank-years = Aucun de ces { $count } ne date des années choisies.
+snow-wish = Bonne année
+snow-off = Ranger la surprise d’hiver

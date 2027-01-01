@@ -111,3 +111,5 @@ pref-review-stop-answer = 끔을 선택해도 저장된 키는 유지됩니다. 
 pref-test-model = 연결 테스트
 pref-test-key = 키 확인
 pref-test-cost = 테스트는 가상의 예시 하나를 사용하며 소액의 요금이 발생할 수 있습니다. 라이브러리 내용은 전송하지 않습니다.
+pref-snow =
+    .label = 작은 겨울 깜짝 선물(Zest와 공유)

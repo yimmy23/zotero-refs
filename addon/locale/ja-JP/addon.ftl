@@ -340,3 +340,5 @@ trail-read = { $count } 件のリストを読み取り済み
 section-trail =
     .tooltiptext = 引用の流れ
 blank-years = この { $count } 件に、選択した年のものはありません。
+snow-wish = 明けましておめでとうございます
+snow-off = 冬のお楽しみをしまう

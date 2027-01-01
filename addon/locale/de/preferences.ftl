@@ -111,3 +111,5 @@ pref-review-stop-answer = „Aus“ behält Ihre gespeicherten Schlüssel. Um ei
 pref-test-model = Verbindung testen
 pref-test-key = Schlüssel überprüfen
 pref-test-cost = Tests verwenden ein künstliches Beispiel und können geringe Kosten verursachen. Bibliotheksinhalte werden nicht gesendet.
+pref-snow =
+    .label = Eine kleine Winterüberraschung (gemeinsam mit Zest)

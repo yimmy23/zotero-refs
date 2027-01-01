@@ -85,3 +85,14 @@ export function huesCSS(prefix: string): string {
     }).join("\n");
   return `${rules("light")}\n@media (prefers-color-scheme: dark) {\n${rules("dark")}\n}`;
 }
+
+/** A picture, not a label: snow on both grounds, and what a snowman wears. */
+export const WINTER = {
+  light: { flake: "#8fc3e6", bank: "#eaf4fb", edge: "#a9cce3" },
+  dark: { flake: "#e4f1fb", bank: "#c9dbe9", edge: "#eef6fc" },
+  ball: "#fff",
+  line: "#9db4c6",
+  coal: "#374151",
+  hat: "#667085",
+  twig: "#8a6a4f",
+};

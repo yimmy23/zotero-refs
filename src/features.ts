@@ -3,6 +3,7 @@ import { closeAPI, openAPI } from "./api";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
 import type { Feature } from "./kit/features";
+import { winter } from "./kit/snow";
 import { closeAnswers } from "./model/answers";
 import { closeCitedWithin, itemsEdited, itemsGone } from "./model/citedWithin";
 import { closeCorrections } from "./model/corrections";
@@ -16,9 +17,11 @@ import {
   onReaderTabSelect,
   sweepReaders,
 } from "./pdf/readerHook";
+import { openMenu } from "./ui/menu";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
 import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
+import { getString } from "./utils/locale";
 import { cancelAllTimers } from "./utils/window";
 
 /**
@@ -82,6 +85,15 @@ export const features: Feature[] = [
       return () => closeWindow(win as unknown as Window);
     },
   },
+  winter({
+    wish: () => getString("snow-wish"),
+    menu: (win, event, off) =>
+      openMenu(
+        win.document,
+        [{ label: getString("snow-off"), run: off }],
+        event,
+      ),
+  }),
   {
     id: "item menu",
     registered: registerItemMenus,

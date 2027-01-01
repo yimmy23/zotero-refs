@@ -111,3 +111,5 @@ pref-review-stop-answer = Kad izaberete Isključeno, sačuvani ključevi ostaju.
 pref-test-model = Proveri vezu
 pref-test-key = Proveri ključ
 pref-test-cost = Za proveru se koristi jedan izmišljen primer, što može da košta mali iznos. Sadržaj biblioteke se ne šalje.
+pref-snow =
+    .label = Malo zimsko iznenađenje (zajedničko sa Zest)
