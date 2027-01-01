@@ -195,12 +195,31 @@ export class Trail {
     this.paint();
   }
 
-  private dots(): Array<Dot<Relation>> {
-    return this.pane
-      .lists()
-      .flatMap(({ relation, refs }) =>
-        refs.map((ref) => ({ ref, relation, held: !!holdingOf(ref)?.item })),
-      );
+  /**
+   * One dot for a paper, whichever lists have it: a recommendation is often
+   * one of the references, too. The first list that has it gives the colour.
+   * `drawn` leads from each row of a later list to the dot that stands for it.
+   */
+  private dots() {
+    const dots: Array<Dot<Relation>> = [];
+    const drawn = new Map<RefItem, RefItem>();
+    const known = new Map<string, RefItem>();
+    for (const { relation, refs } of this.pane.lists()) {
+      const fresh: Array<[name: string, ref: RefItem]> = [];
+      for (const ref of refs) {
+        const item = holdingOf(ref)?.item;
+        const names = keysOf(workOf(ref));
+        if (item) names.push(`item:${item.id}`);
+        const twin = names.map((name) => known.get(name)).find(Boolean);
+        if (twin) drawn.set(ref, twin);
+        else dots.push({ ref, relation, held: !!item });
+        for (const name of names) fresh.push([name, twin ?? ref]);
+      }
+      // Rows of one list are all drawn, as the table shows them all.
+      for (const [name, ref] of fresh)
+        if (!known.has(name)) known.set(name, ref);
+    }
+    return { dots, drawn };
   }
 
   private paint() {
@@ -215,12 +234,12 @@ export class Trail {
       .filter(Boolean)
       .join(" · ");
     this.title.title = titleOf(own) ?? "";
-    const dots = this.dots();
+    const { dots, drawn } = this.dots();
     this.line.show({
       dots,
       own: yearOfPaper(own),
       years: this.years,
-      chosen: this.chosen,
+      chosen: this.chosen && (drawn.get(this.chosen) ?? this.chosen),
     });
     const counts = this.pane.lists().map(({ relation, refs, total }) => {
       const placed = refs.length;

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 import { pane, R1, R2, R3, runPanes, until } from "./lib/pane.mjs";
 import { text } from "./lib/screen.mjs";
 
@@ -113,6 +114,33 @@ runPanes([
       );
       // It is not in the library, so no other page hears of it.
       assert.deepEqual(page.chosen, [page.host.id]);
+    },
+  ],
+  [
+    "a paper that two lists have is one dot, and lights up from either",
+    async () => {
+      const page = await trail();
+      const held = page.paper({ title: R1, DOI: "10.1000/r1", date: "2010" });
+      page.host.relatedItems = [held.key];
+      await page.it.open(page.host);
+      const row = () =>
+        page.it.pane
+          .lists()
+          .find(({ relation }) => relation === "related")
+          .refs.find(({ title }) => title === R1);
+      await until(() => page.dots() >= 3 && row(), "both lists");
+      const named = () =>
+        page
+          .all(".refs-timeline-dot")
+          .filter((one) => text(one.querySelector("title")) === R1);
+      await setTimeout(80);
+      assert.equal(named().length, 1);
+      assert.ok(named()[0].classList.contains("is-held"));
+      page.it.pane.point("related", row());
+      await until(
+        () => named()[0].querySelector(".refs-timeline-chosen"),
+        "the mark on the one dot",
+      );
     },
   ],
   [
