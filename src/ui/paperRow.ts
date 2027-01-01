@@ -159,7 +159,7 @@ function paint(
     : el(doc, "span", "", number);
   digits.classList.add("refs-row-number");
   const heading = el(doc, "div", "refs-row-title", title);
-  heading.title = title;
+  heading.title = printed ? `${getString("row-unnamed")}\n${title}` : title;
   const known = printed
     ? [getString("row-unnamed")]
     : [facts.who, facts.cited, facts.journal].filter(Boolean);
@@ -407,19 +407,35 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
 .refs-row-mentions { min-width: 21px; padding-inline-start: 6px; }
 .refs-row-count > .refs-icon { width: 12px; height: 12px; opacity: .62; }
 /* One line for the title: more papers at once. The card has all of it. */
-.is-compact .refs-row { padding-block: 2px; }
-.is-compact .refs-row-title { display: block; line-height: 1.34; text-overflow: ellipsis; white-space: nowrap; }
+.is-compact .refs-row { padding-block: 1px; }
+.is-compact .refs-row .refs-row-title { display: block; -webkit-line-clamp: none; line-height: 1.34; text-overflow: ellipsis; white-space: nowrap; }
 .is-compact .refs-row-number { line-height: calc(var(--zotero-font-size, 13px) * 1.34); }
-.is-compact .refs-row-facts { min-height: 16px; line-height: 1.34; }
+.is-compact .refs-row-facts { min-height: 15px; line-height: 1.25; }
 .is-compact .refs-row-slot { height: 22px; }
+/* The title has the whole width; the button stands beside the facts. */
+@container (max-width: 519.9px) {
+  .is-compact .refs-row > :is(.refs-row-number, .refs-row-text, .refs-row-slot) { grid-row: 1; }
+  .is-compact .refs-row-slot { grid-column: -2 / -1; align-self: end; height: 17px; }
+  .is-compact .refs-row:not(.is-printed) > .refs-row-text { grid-column: 2 / -1; }
+  .is-compact .refs-list.is-unnumbered .refs-row:not(.is-printed) > .refs-row-text { grid-column: 1 / -1; }
+  .is-compact .refs-row:not(.is-printed) .refs-row-facts { padding-inline-end: 26px; }
+  .is-compact .refs-row-tools > .refs-part { height: 17px; }
+  /* All of the citation there is room for, not that its title is unknown. */
+  .is-compact .refs-row.is-printed .refs-row-title:has(+ .refs-row-facts:not(:has(> .refs-row-count))) { display: -webkit-box; -webkit-line-clamp: 2; white-space: normal; }
+  .is-compact .is-printed .refs-row-facts:not(:has(> .refs-row-count)) { display: none; }
+}
 /* In a wide pane everything has a column, and a paper takes one line. */
 @container (min-width: 520px) {
-  .is-compact .refs-row { min-height: 24px; padding-block: 0; }
+  /* Columns that are empty in all of the list leave their room to the titles. */
+  .is-compact .refs-list { --refs-cited: 0; --refs-mentions: 0; --refs-within: 0; }
+  .is-compact .refs-list:has(.refs-row-cited) { --refs-cited: 76px; }
+  .is-compact .refs-list:has(.refs-row-mentions) { --refs-mentions: 34px; }
+  .is-compact .refs-list:has(.refs-row-within) { --refs-within: 38px; }
+  .is-compact .refs-row { min-height: 22px; padding-block: 0; }
   .is-compact .refs-row-number { align-self: center; }
   .is-compact .refs-row-text {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 118px) 76px minmax(0, 104px) 30px 36px;
-    column-gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 122px) var(--refs-cited) minmax(0, 112px) var(--refs-mentions) var(--refs-within);
     align-items: baseline;
   }
   .is-compact :is(.refs-row-facts, .refs-row-words) { display: contents; }
@@ -433,14 +449,19 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .is-compact :is(.refs-row-count, .refs-row-words > span) { padding-inline-start: 8px; }
   .is-compact .refs-row-title { grid-column: 1; }
+  .is-compact .is-printed .refs-row-title { grid-column: 1 / 5; }
+  .is-compact .is-printed .refs-row-who { display: none; }
   .is-compact .refs-row-who { grid-column: 2; }
   .is-compact .refs-row-cited { grid-column: 3; text-align: end; font-variant-numeric: tabular-nums; }
   .is-compact .refs-row-journal { grid-column: 4; }
-  .is-compact .refs-row-mentions { grid-column: 5; padding: 0; }
+  .is-compact .refs-row-mentions { grid-column: 5; }
   .is-compact .refs-row-within { grid-column: 6; }
   .is-compact .refs-retracted { grid-row: 1; grid-column: 1; justify-self: end; padding-inline-start: 6px; }
   .is-compact .refs-row:hover .refs-row-count { visibility: hidden; }
+  .is-compact .refs-row-tools { background: linear-gradient(var(--fill-quinary) 0 0), var(--material-background, Canvas); }
+  .is-compact .refs-row[aria-selected="true"] .refs-row-tools { background-image: linear-gradient(var(--refs-accent-wash) 0 0); }
 }
 .refs-retracted { color: var(--refs-error); font-weight: 600; }
 .refs-row-tools { position: absolute; inset-block-end: 1px; inset-inline-end: 28px; display: none; }

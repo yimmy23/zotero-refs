@@ -316,21 +316,13 @@ const INVERTED = new RegExp(
 
 /**
  * Names set apart by semicolons, as MDPI and ACS print them. The comma stands
- * inside a name there. Every one has to be a name, or nothing is.
+ * inside a name there, and is kept: it says where the family name ends. Every
+ * one has to be a name, or nothing is.
  */
 function semicolonAuthors(names: string): string[] | undefined {
   if (!names.includes(";")) return undefined;
-  const found: string[] = [];
-  for (const name of names.split(/\s*;\s*(?:(?:and|&)\s+)?/)) {
-    const [, family, initials, suffix] = INVERTED.exec(name.trim()) ?? [];
-    if (!family) return undefined;
-    found.push(
-      [family, initials.trim().replace(/\.$/, ""), suffix]
-        .filter(Boolean)
-        .join(" "),
-    );
-  }
-  return found;
+  const found = names.trim().split(/\s*;\s*(?:(?:and|&)\s+)?/);
+  return found.every((name) => INVERTED.test(name)) ? found : undefined;
 }
 
 /**
