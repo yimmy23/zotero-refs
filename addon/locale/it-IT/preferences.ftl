@@ -111,3 +111,5 @@ pref-review-stop-answer = Disattivato conserva la chiave salvata. Per eliminarla
 pref-test-model = Prova connessione
 pref-test-key = Verifica chiave
 pref-test-cost = La prova usa un esempio inventato e può comportare un piccolo costo. Non viene inviato alcun contenuto della biblioteca.
+pref-snow =
+    .label = Una piccola sorpresa d’inverno (condivisa con Zest)

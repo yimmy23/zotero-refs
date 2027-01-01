@@ -360,3 +360,5 @@ trail-read = Прочитано списков: { $count }
 section-trail =
     .tooltiptext = Связи цитирования
 blank-years = Среди этих { $count } нет работ за выбранные годы.
+snow-wish = С Новым годом
+snow-off = Убрать зимний сюрприз

@@ -111,3 +111,5 @@ pref-review-stop-answer = Choosing Off keeps your saved keys. To remove one, sel
 pref-test-model = Test connection
 pref-test-key = Verify key
 pref-test-cost = Tests use one synthetic example and may incur a small charge. No library content is sent.
+pref-snow =
+    .label = A small winter surprise (shared with Zest)

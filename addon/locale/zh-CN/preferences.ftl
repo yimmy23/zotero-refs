@@ -111,3 +111,5 @@ pref-review-stop-answer = 选择「关闭」即可停用，已存密钥会保留
 pref-test-model = 测试连接
 pref-test-key = 验证密钥
 pref-test-cost = 测试会发送一条固定样例，可能产生少量费用。不会发送文献内容。
+pref-snow =
+    .label = 冬日小惊喜（和 Zest 共用）
