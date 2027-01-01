@@ -7,6 +7,9 @@ import { GOLD, SHADES, WINTER } from "./palette";
  * stays on the ground until the pointer sweeps it away, and a snowman stays in
  * the corner. A click on that one brings more snow and fireworks.
  *
+ * It comes by itself once. From then on it is switched off, until somebody
+ * switches it on.
+ *
  * Nothing of it takes part in the layout or can be in the way of a click,
  * except the snowman. The flakes are only moved and faded, which the graphics
  * card does by itself. All a script does meanwhile is to let the snow on the
@@ -15,6 +18,14 @@ import { GOLD, SHADES, WINTER } from "./palette";
 
 /** Each plugin has its switch, and the two always say the same. */
 const PREFS = ["extensions.zotero.zest.snow", "extensions.zotero.refs.snow"];
+/**
+ * The switch has been set, by somebody or by the first visit, in whichever
+ * plugin: from then on only the switch counts. Gecko forgets a value that is
+ * the default, so an "on" would not show otherwise.
+ */
+const CAME = "extensions.zotero.kit.winterCame";
+/** ms the first visit lasts at most, should Zotero never be closed */
+const DAY = 86_400_000;
 /** ms from the opening of a window, which has enough to do until then */
 const SETTLED = 2_000;
 
@@ -24,6 +35,8 @@ export const isWinter = (date: Date) =>
 
 const ID = "kit-winter";
 const SVG = "http://www.w3.org/2000/svg";
+/** ms within which a second click still belongs to the first */
+const TWICE = 600;
 /** ms until the last flake is down */
 const SNOWFALL = 15_000;
 const MOST_FLAKES = 130;
@@ -63,6 +76,9 @@ const CSS = `
 #${ID} > button:focus-visible { outline: 2px solid AccentColor; }
 #${ID} > button > svg { display: block; width: 31px; height: 40px; }
 #${ID} > svg.kit-bank { position: absolute; inset-inline-start: 0; inset-block-end: 0; width: 100%; height: ${BANK}px; fill: var(--bank); stroke: var(--edge); stroke-width: 1; }
+#${ID} > span { position: absolute; inset-block-end: 24px; inset-inline-end: 37px; padding: 3px 9px; border: 1px solid var(--edge); border-radius: 11px; border-end-end-radius: 2px; background-color: var(--bank); color: ${WINTER.coal}; white-space: nowrap; cursor: default; pointer-events: auto; animation: kit-hint .35s 3s ease-out backwards; }
+@keyframes kit-hint { from { visibility: hidden; opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { #${ID} > span { display: none; } }
 @media (prefers-color-scheme: dark) { #${ID} { ${colors("dark")} } }
 `;
 
@@ -206,6 +222,8 @@ export function bringWinter(
   options: {
     /** what the snowman says when pointed at */
     wish: string;
+    /** what he says beside him until the first click */
+    hint: string;
     /** the way to be rid of it */
     menu?(event: MouseEvent): void;
   },
@@ -221,6 +239,12 @@ export function bringWinter(
   snowman.title = options.wish;
   snowman.setAttribute("aria-label", options.wish);
   snowman.tabIndex = -1;
+  // Not inside the button, which would cut off where it can be clicked.
+  const hint = doc.createElement("span");
+  hint.id = `${ID}-hint`;
+  hint.textContent = options.hint;
+  hint.style.fontSize = `${Zotero.Prefs.get("fontSize") || 1}rem`;
+  snowman.setAttribute("aria-describedby", hint.id);
   const figure = draw(doc, "0 0 31 40", SNOWMAN);
   for (const [name, value] of Object.entries({
     fill: WINTER.ball,
@@ -235,7 +259,7 @@ export function bringWinter(
   ground.setAttribute("class", "kit-bank");
   ground.setAttribute("aria-hidden", "true");
   ground.append(line);
-  root.append(style, snowman, ground);
+  root.append(style, hint, snowman, ground);
   doc.documentElement!.append(root);
 
   const between = (least: number, most: number) =>
@@ -379,6 +403,10 @@ export function bringWinter(
 
   const clicked = (event: Event) => {
     event.stopPropagation();
+    // Who pats him twice must not hit what is beneath it.
+    hint.style.opacity = "0";
+    win.setTimeout(() => hint.remove(), TWICE);
+    snowman.removeAttribute("aria-describedby");
     calm();
     if (!still())
       snowman.animate(
@@ -398,12 +426,10 @@ export function bringWinter(
     event.stopPropagation();
     options.menu?.(event as MouseEvent);
   };
-  const hidden = () => {
-    if (doc.hidden) calm();
-  };
-  snowman.addEventListener("click", clicked);
-  snowman.addEventListener("contextmenu", menu);
-  doc.addEventListener("visibilitychange", hidden);
+  for (const part of [snowman, hint]) {
+    part.addEventListener("click", clicked);
+    part.addEventListener("contextmenu", menu);
+  }
   win.addEventListener("mousemove", swept, { capture: true, passive: true });
   win.addEventListener("resize", resized);
   snow();
@@ -413,7 +439,6 @@ export function bringWinter(
       if (!on) calm();
     },
     end() {
-      doc.removeEventListener("visibilitychange", hidden);
       win.removeEventListener("mousemove", swept, true);
       win.removeEventListener("resize", resized);
       calm();
@@ -423,25 +448,45 @@ export function bringWinter(
 }
 
 /**
- * In every main window while it is winter and switched on. When both plugins
- * are there, the first one to come brings it and the other leaves it alone.
+ * In every main window while it is winter and switched on, and once before
+ * anybody has said anything. When both plugins are there, the first one to come
+ * brings it and the other leaves it alone.
  */
 export function winter(options: {
   wish(): string;
+  hint(): string;
   /** a menu with the one line that switches it off */
   menu(win: Window, event: MouseEvent, off: () => void): void;
 }): Feature {
   const windows = new Map<Window, { timer?: number; winter?: Winter }>();
-  const wanted = () =>
+  const on = () =>
     PREFS.every((name) => Zotero.Prefs.get(name, true) !== false);
-  const say = (on: boolean) => {
+  /** what the switch said last: the other plugin's default can arrive late */
+  let known = true;
+  /** the end of the first visit, in ms since 1970 */
+  let until = 0;
+  /** Zotero can announce a window before the plugin has its words. */
+  let started = false;
+  const wanted = () => on() || Date.now() < until;
+  const settled = () =>
+    !!Zotero.Prefs.get(CAME, true) ||
+    PREFS.some((name) => (Zotero.Prefs as any).prefHasUserValue(name, true));
+  /** Both switches say the same, for good. */
+  const settle = (value: boolean, till = 0) => {
+    known = value;
+    until = till;
+    Zotero.Prefs.set(CAME, true, true);
     for (const name of PREFS)
-      if (Zotero.Prefs.get(name, true) !== on) Zotero.Prefs.set(name, on, true);
+      if (Zotero.Prefs.get(name, true) !== value)
+        Zotero.Prefs.set(name, value, true);
+    arrangeAll();
   };
-  const look = (win: Window) => {
-    const type = String((win as any).Zotero_Tabs?.selectedType ?? "");
-    windows.get(win)?.winter?.show(!/^(reader|note)/.test(type));
-  };
+  /** Not while something is read, nor in a window that nobody sees. */
+  const inView = (win: Window) =>
+    !win.document.hidden &&
+    !/^(reader|note)/.test(
+      String((win as any).Zotero_Tabs?.selectedType ?? ""),
+    );
   const leave = (win: Window) => {
     const place = windows.get(win);
     if (!place) return;
@@ -449,32 +494,38 @@ export function winter(options: {
     place.winter?.end();
     place.timer = place.winter = undefined;
   };
-  const arrange = (win: Window, wait: number) => {
+  const arrange = (win: Window, wait = 0) => {
     const place = windows.get(win);
     if (!place) return;
     if (!wanted() || !isWinter(new Date())) return leave(win);
-    if (place.winter || place.timer) return;
-    place.timer = win.setTimeout(() => {
+    if (place.winter) return place.winter.show(inView(win));
+    place.timer ??= win.setTimeout(() => {
       place.timer = undefined;
-      if (!windows.has(win) || !wanted()) return;
+      if (!started || !windows.has(win) || !wanted() || !inView(win)) return;
+      // Written down before anything is drawn: it comes by itself only once.
+      if (!settled()) return settle(false, Date.now() + DAY);
       place.winter = bringWinter(win, {
         wish: options.wish(),
-        menu: (event) => options.menu(win, event, () => say(false)),
+        hint: options.hint(),
+        menu: (event) => options.menu(win, event, () => settle(false)),
       });
-      look(win);
     }, wait);
+  };
+  const arrangeAll = () => {
+    for (const win of windows.keys()) arrange(win);
   };
   return {
     id: "winter",
     start() {
+      known = on();
       // One that was installed later has not heard of it yet.
-      if (!wanted()) say(false);
+      if (settled()) settle(known);
       const observers = PREFS.map((name) =>
         Zotero.Prefs.registerObserver(
           name,
           () => {
-            say(Zotero.Prefs.get(name, true) !== false);
-            for (const win of windows.keys()) arrange(win, 0);
+            const value = Zotero.Prefs.get(name, true) !== false;
+            if (value !== known) settle(value);
           },
           true,
         ),
@@ -482,11 +533,13 @@ export function winter(options: {
       const tabs = Zotero.Notifier.registerObserver(
         {
           notify: (event: string) => {
-            if (event === "select") for (const win of windows.keys()) look(win);
+            if (event === "select") arrangeAll();
           },
         },
         ["tab"],
       );
+      started = true;
+      arrangeAll();
       return () => {
         for (const id of observers) Zotero.Prefs.unregisterObserver(id);
         Zotero.Notifier.unregisterObserver(tabs);
@@ -494,9 +547,12 @@ export function winter(options: {
     },
     window(main) {
       const win = main as unknown as Window;
+      const seen = () => arrange(win);
       windows.set(win, {});
+      win.document.addEventListener("visibilitychange", seen);
       arrange(win, SETTLED);
       return () => {
+        win.document.removeEventListener("visibilitychange", seen);
         leave(win);
         windows.delete(win);
       };

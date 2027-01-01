@@ -341,4 +341,5 @@ section-trail =
     .tooltiptext = 인용 흐름
 blank-years = 이 { $count }개 중 선택한 연도의 논문이 없습니다.
 snow-wish = 새해 복 많이 받으세요
+snow-hint = 토닥여 주세요
 snow-off = 겨울 깜짝 선물 치우기
