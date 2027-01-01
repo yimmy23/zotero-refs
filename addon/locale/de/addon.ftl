@@ -73,248 +73,303 @@ api-network = Verbindung fehlgeschlagen. Versuchen Sie es später erneut.
 api-unexpected = Unerwartete Antwort. Prüfen Sie Einstellungen und Ausgabeformat.
 
 # one row of a list
-row-cited = Cited by { $count }
-row-unnamed = Title not recognized, shown as printed
-row-online-only = Found online only, not in the PDF: { $count }
-row-working = Working…
-row-held = In your library
-row-link = Relate to this paper
-row-copy = Copy citation
-row-more = More actions
-row-edit = Correct this citation
-row-edit-hint = Enter to save, Esc to cancel
-reading-unread = Unread
-reading-to-read = To read
-reading-reading = Reading
-reading-read = Read
-reading-not-reading = Not reading
+row-cited = { $count }-mal zitiert
+row-unnamed = Titel nicht erkannt, wie gedruckt angezeigt
+row-online-only = Nur online gefunden, nicht im PDF: { $count }
+row-working = Wird bearbeitet…
+row-held = In Ihrer Bibliothek
+row-link = Mit dieser Arbeit verknüpfen
+row-copy = Literaturangabe kopieren
+row-more = Weitere Aktionen
+row-edit = Diese Literaturangabe korrigieren
+row-edit-hint = Enter speichert, Esc bricht ab
+row-mentions = In dieser Arbeit { $count }-mal erwähnt
+row-within = Von { $count } Arbeiten in Ihrer Bibliothek zitiert
+reading-unread = Ungelesen
+reading-to-read = Zu lesen
+reading-reading = Wird gelesen
+reading-read = Gelesen
+reading-not-reading = Wird nicht gelesen
 
 # what can be done
 do-add =
     { $count ->
-        [1] Add to library
-       *[other] Add { $count } papers to library
+        [1] Zur Bibliothek hinzufügen
+       *[other] { $count } Arbeiten zur Bibliothek hinzufügen
     }
 do-add-linked =
     { $count ->
-        [1] Add to library and relate
-       *[other] Add { $count } papers and relate them
+        [1] Zur Bibliothek hinzufügen und verknüpfen
+       *[other] { $count } Arbeiten hinzufügen und verknüpfen
     }
-do-collection = Add to collection
-do-open-pdf = Open PDF
-do-read-pdf = Read PDF
-do-reveal = Show in library
+do-collection = Zur Sammlung hinzufügen
+do-open-pdf = PDF öffnen
+do-read-pdf = PDF auslesen
+do-reveal = In der Bibliothek zeigen
 do-unlink =
     { $count ->
-        [1] Remove relation
-       *[other] Remove { $count } relations
+        [1] Verknüpfung entfernen
+       *[other] { $count } Verknüpfungen entfernen
     }
-do-follow = Follow its citations
-do-find-entry = Show no. { $number } in the PDF
-do-open-page = Open web page
+do-follow = Ihren Zitationen folgen
+do-find-entry = Nr. { $number } im PDF zeigen
+do-open-page = Webseite öffnen
 do-copy =
     { $count ->
-        [1] Copy citation
-       *[other] Copy { $count } citations
+        [1] Literaturangabe kopieren
+       *[other] { $count } Literaturangaben kopieren
     }
-do-copy-words = Copy selected text
-do-correct = Correct this citation…
+do-copy-words = Ausgewählten Text kopieren
+do-correct = Diese Literaturangabe korrigieren…
 
 # notices
-search-clear = Clear search
-notice-elsewhere = “{ $paper }”: { $text }
-busy-adding = Adding to library { $done } / { $total }
-busy-stopping = Stopping after this paper
-busy-undo = Undoing
-busy-page = Looking for its web page
-stop = Stop
-undo = Undo
-retry = Try again
-search-scholar = Search Google Scholar
+search-clear = Suche leeren
+notice-elsewhere = „{ $paper }“: { $text }
+busy-adding = Wird zur Bibliothek hinzugefügt: { $done } / { $total }
+busy-stopping = Wird nach dieser Arbeit angehalten
+busy-undo = Wird rückgängig gemacht
+busy-page = Webseite wird gesucht
+stop = Anhalten
+undo = Rückgängig
+retry = Erneut versuchen
+search-scholar = In Google Scholar suchen
 done-added =
     { $count ->
-        [1] Added { $name }
-       *[other] Added { $count } papers
+        [1] { $name } hinzugefügt
+       *[other] { $count } Arbeiten hinzugefügt
     }
 done-added-linked =
     { $count ->
-        [1] Added and related { $name }
-       *[other] Added and related { $count } papers
+        [1] { $name } hinzugefügt und verknüpft
+       *[other] { $count } Arbeiten hinzugefügt und verknüpft
     }
 done-linked =
     { $count ->
-        [1] Related { $name }
-       *[other] Related { $count } papers
+        [1] { $name } verknüpft
+       *[other] { $count } Arbeiten verknüpft
     }
 done-unlinked =
     { $count ->
-        [1] Removed the relation to { $name }
-       *[other] Removed { $count } relations
+        [1] Verknüpfung mit { $name } entfernt
+       *[other] { $count } Verknüpfungen entfernt
     }
-done-partly = { $added } added, { $failed } failed
-done-stopped = Stopped: { $added } added, { $left } left
-show-failed = Show these { $count }
+done-partly = { $added } hinzugefügt, { $failed } fehlgeschlagen
+done-stopped = Angehalten: { $added } hinzugefügt, { $left } übrig
+show-failed = Diese { $count } zeigen
 failed-add =
     { $count ->
-        [1] Could not add { $name }
-       *[other] Could not add any of the { $count } papers
+        [1] { $name } konnte nicht hinzugefügt werden
+       *[other] Keine der { $count } Arbeiten konnte hinzugefügt werden
     }
-failed-page = No web page found for { $name }
-failed-action = That did not work. Please try again.
+failed-page = Keine Webseite zu { $name } gefunden
+failed-action = Das hat nicht geklappt. Bitte versuchen Sie es erneut.
 
 # asked before many papers are added at once
-confirm-add-title = Add { $count } papers to your library?
-confirm-add-yes = Add { $count } papers
+confirm-add-title = { $count } Arbeiten zu Ihrer Bibliothek hinzufügen?
+confirm-add-yes = { $count } Arbeiten hinzufügen
 confirm-add =
     { $collections ->
-        [0] They are not filed in any collection.
-        [1] They go into “{ $collection }”.
-       *[other] They go into { $collections } collections.
+        [0] Sie werden in keiner Sammlung abgelegt.
+        [1] Sie kommen in „{ $collection }“.
+       *[other] Sie kommen in { $collections } Sammlungen.
     }
 confirm-add-linked =
     { $collections ->
-        [0] They are related to this paper.
-        [1] They go into “{ $collection }” and are related to this paper.
-       *[other] They go into the { $collections } collections of this paper and are related to it.
+        [0] Sie werden mit dieser Arbeit verknüpft.
+        [1] Sie kommen in „{ $collection }“ und werden mit dieser Arbeit verknüpft.
+       *[other] Sie kommen in die { $collections } Sammlungen dieser Arbeit und werden mit ihr verknüpft.
     }
-confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
-confirm-add-retracted = Retracted among them: { $count }.
+confirm-add-files = PDFs werden gemäß Ihren Zotero-Einstellungen heruntergeladen. Sie können jederzeit anhalten; was hinzugefügt wurde, bleibt.
+confirm-add-retracted = Davon zurückgezogen: { $count }.
 
 # the section “Citation Trail” in the side pane
 item-section-trail-head-text =
-    .label = Citation Trail
+    .label = Zitationsspur
 item-section-trail-sidenav-tooltip =
-    .tooltiptext = Citation trail
+    .tooltiptext = Zitationsspur
 section-refresh =
-    .tooltiptext = Read again
+    .tooltiptext = Neu einlesen
 section-more =
-    .tooltiptext = More
-trail = Citation trail
-tab-references = References
-tab-citations = Cited by
-tab-related = Related
-search = Search
-sort = Sort and filter
-close = Close
-settings = Settings…
-how-to = How to use
-how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
+    .tooltiptext = Mehr
+trail = Zitationsspur
+tab-references = Literatur
+tab-citations = Zitiert von
+tab-related = Verwandt
+search = Suchen
+sort = Sortieren und filtern
+close = Schließen
+settings = Einstellungen…
+compact = Kompakte Liste
+loose = Korrekturen ohne Eintrag ({ $count })
+loose-use =
+    { $number ->
+        [0] Für den ausgewählten Eintrag verwenden
+       *[other] Für Eintrag { $number } verwenden
+    }
+loose-delete = Diese Korrektur löschen
+how-to = Bedienung
+how-to-text = Klick zeigt Details, Doppelklick öffnet, Rechtsklick bietet alles Weitere. Mit der Tastatur: Leertaste für Details, Enter zum Öffnen, / zum Suchen.
 
 # sort and filter
-order-printed = As printed
-order-usual = Usual order
-order-mentioned = Most mentioned here first
-order-cited = Most cited first
-order-newest = Newest first
-only-absent = Only papers not in the library
-only-held = Only papers in the library
-only-reviews = Only reviews
-clear-filter = Clear filter
-search-list = Search these { $count }
-search-citations = Search all { $count }
-search-papers = Search titles and abstracts
+order-printed = Wie gedruckt
+order-usual = Übliche Reihenfolge
+order-mentioned = Hier am häufigsten erwähnte zuerst
+order-cited = Meistzitierte zuerst
+order-newest = Neueste zuerst
+only-absent = Nur Arbeiten, die nicht in der Bibliothek sind
+only-held = Nur Arbeiten in der Bibliothek
+only-reviews = Nur Übersichtsarbeiten
+clear-filter = Filter löschen
+search-list = In diesen { $count } suchen
+search-citations = In allen { $count } suchen
+search-papers = Titel und Zusammenfassungen durchsuchen
 
 # what can be done with a whole list
 do-add-all =
     { $count ->
-        [0] Add all to library
-       *[other] Add all to library ({ $count })…
+        [0] Alle zur Bibliothek hinzufügen
+       *[other] Alle zur Bibliothek hinzufügen ({ $count })…
     }
-do-copy-list = Copy the whole list
-do-copy-shown = Copy the { $count } shown
-copy-text = Plain text
+do-copy-list = Ganze Liste kopieren
+do-copy-shown = Die { $count } angezeigten kopieren
+copy-text = Nur Text
 copy-markdown = Markdown
 copy-csv = CSV
 done-copied =
     { $count ->
-        [one] 1 citation copied
-       *[other] { $count } citations copied
+        [one] 1 Literaturangabe kopiert
+       *[other] { $count } Literaturangaben kopiert
     }
-do-reread-references = Read PDF and web again
-do-reread-citations = Look up citing papers again
-do-reread-related = Get recommendations again
-do-read-page = Read backwards from the current PDF page
+do-reread-references = PDF und Web erneut auslesen
+do-reread-citations = Zitierende Arbeiten erneut suchen
+do-reread-related = Empfehlungen erneut abrufen
+do-read-page = Ab der aktuellen PDF-Seite rückwärts lesen
 
 # the line below a list
-foot-shown = Showing { $shown } of { $total }
-show-all = Show all
-foot-seen = Showing { $seen }
-foot-seen-of = Showing { $seen } of { $total }
-foot-all = { $seen } in all
+foot-shown = { $shown } von { $total } angezeigt
+show-all = Alle zeigen
+foot-seen = { $seen } angezeigt
+foot-seen-of = { $seen } von { $total } angezeigt
+foot-all = { $seen } insgesamt
 foot-seen-some =
     { $total ->
-        [0] { $shown } of the { $seen } seen so far
-       *[other] { $shown } of the first { $seen }, { $total } in all
+        [0] { $shown } der { $seen } bisher gesehenen
+       *[other] { $shown } der ersten { $seen }, { $total } insgesamt
     }
-show-more = Show { $count } more
-show-more-unknown = Show more
-busy-more = Loading…
-foot-no-id = Add a DOI to get recommendations, too
-foot-silent = No answer from { $source }
-related-own = Related in Zotero
-related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
+show-more = { $count } weitere zeigen
+show-more-unknown = Mehr zeigen
+busy-more = Wird geladen…
+foot-no-id = Mit einer DOI gibt es auch Empfehlungen
+foot-silent = Keine Antwort von { $source }
+related-own = In Zotero verknüpft
+cited-own = In Ihrer Bibliothek ({ $count })
+cited-online = Online gefunden
+related-tip = Was beide Quellen empfehlen, steht oben. Die Reihenfolge sagt nichts über Ähnlichkeit oder Qualität aus.
 
 # what is going on and what went wrong
-busy-pdf = Reading the PDF; this is what the web has
-busy-references = Reading references
-busy-citations = Looking up who cites this paper
-busy-related = Getting recommendations
-failed-references = Some online sources did not answer. This is what is known so far.
-failed-citations = No connection. The rest is still missing.
-failed-related = The sources of recommendations did not answer
-note-partial = This list is not complete yet
-note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
-note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
-note-kept = Your corrections do not match the new result, so the list was kept as it was
+busy-pdf = Das PDF wird ausgelesen; dies ist der Stand aus dem Web
+busy-references = Literaturverweise werden gelesen
+busy-citations = Zitierende Arbeiten werden gesucht
+busy-related = Empfehlungen werden abgerufen
+failed-references = Einige Onlinequellen haben nicht geantwortet. Dies ist der bisherige Stand.
+failed-citations = Keine Verbindung. Der Rest fehlt noch.
+failed-related = Die Quellen der Empfehlungen haben nicht geantwortet
+note-partial = Diese Liste ist noch nicht vollständig
+note-unsure = Einige Einträge sind vielleicht falsch getrennt. Bitte vergleichen Sie sie mit dem PDF.
+note-unreviewed = Die KI-Prüfung wurde nicht abgeschlossen. Dies sind die auf diesem Computer gelesenen Einträge.
+note-loose =
+    { $count ->
+        [1] Eine Ihrer Korrekturen passt zu keinem Eintrag dieser Liste. Sie finden sie unter „Mehr“.
+       *[other] { $count } Ihrer Korrekturen passen zu keinem Eintrag dieser Liste. Sie finden sie unter „Mehr“.
+    }
 
 # when there is nothing to show
-read-now = Read now
-fill-in-doi = Fill in the DOI
-blank-unmatched = No matching papers
-blank-unmatched-words = None of these { $count } matches “{ $words }”.
-blank-unmatched-citations = No paper that cites this one matches “{ $words }”.
-blank-only-held = None of these { $count } is in your library yet.
-blank-only-absent = All of these { $count } are in your library.
-blank-only-reviews = No review was found among the papers that cite this one.
-blank-references = References not read yet
-blank-references-hint = The PDF is read first, then the online sources are asked.
-blank-offline = Online sources cannot be reached
-blank-offline-hint = Check your connection and try again.
-blank-nowhere = No references found
-blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
-blank-not-online = No online source has its references
-blank-open-pdf = Open the PDF, and they are read from the paper.
-blank-read-pdf = They can be read from the PDF. No need to open it.
-blank-add-pdf = Attach the PDF, and they can be read from the paper.
-blank-no-id-references = Its references cannot be looked up yet
-blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
-blank-no-id = Add a DOI, PMID or arXiv ID to look it up.
-blank-no-id-citations = Without a DOI, citing papers cannot be found
-blank-no-id-related = Without a DOI, nothing can be recommended
-blank-citations = Citing papers not looked up yet
-blank-citations-hint = OpenAlex is asked first, then Semantic Scholar if it has no answer.
-blank-offline-citations = No connection, so citing papers are unknown
-blank-uncited = No citing papers found
-blank-uncited-hint = As far as { $source } knows.
-blank-related = No recommendations yet
-blank-related-hint = They come from OpenAlex and Semantic Scholar.
-blank-offline-related = No connection, so no recommendations
-blank-unrelated = Nothing recommended
+read-now = Jetzt lesen
+fill-in-doi = DOI eintragen
+blank-unmatched = Keine passenden Arbeiten
+blank-unmatched-words = Keine dieser { $count } passt zu „{ $words }“.
+blank-unmatched-citations = Keine Arbeit, die diese zitiert, passt zu „{ $words }“.
+blank-only-held = Keine dieser { $count } ist bisher in Ihrer Bibliothek.
+blank-only-absent = Alle diese { $count } sind in Ihrer Bibliothek.
+blank-only-reviews = Unter den zitierenden Arbeiten wurde keine Übersichtsarbeit gefunden.
+blank-references = Literaturverweise noch nicht gelesen
+blank-references-hint = Zuerst wird das PDF gelesen, dann werden die Onlinequellen gefragt.
+blank-offline = Onlinequellen nicht erreichbar
+blank-offline-hint = Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+blank-nowhere = Keine Literaturverweise gefunden
+blank-nowhere-hint = Weder das PDF noch das Web enthält sie. Hat jedes Kapitel eine eigene Liste, gehen Sie zuerst zur letzten Seite einer davon.
+blank-not-online = Keine Onlinequelle kennt die Literaturverweise
+blank-open-pdf = Öffnen Sie das PDF, dann werden sie aus der Arbeit gelesen.
+blank-read-pdf = Sie lassen sich aus dem PDF lesen. Öffnen ist nicht nötig.
+blank-add-pdf = Hängen Sie das PDF an, dann lassen sie sich aus der Arbeit lesen.
+blank-no-id-references = Die Literaturverweise lassen sich noch nicht nachschlagen
+blank-no-id-or-pdf = Tragen Sie eine DOI, PMID oder arXiv-ID ein oder hängen Sie das PDF an.
+blank-no-id = Tragen Sie zum Nachschlagen eine DOI, PMID oder arXiv-ID ein.
+blank-no-id-citations = Ohne DOI sind zitierende Arbeiten nicht zu finden
+blank-no-id-related = Ohne DOI gibt es keine Empfehlungen
+blank-citations = Zitierende Arbeiten noch nicht gesucht
+blank-citations-hint = Zuerst wird OpenAlex gefragt, dann Semantic Scholar, falls es keine Antwort hat.
+blank-offline-citations = Keine Verbindung, zitierende Arbeiten sind daher unbekannt
+blank-uncited = Keine zitierenden Arbeiten gefunden
+blank-uncited-hint = Nach dem Stand von { $source }.
+blank-related = Noch keine Empfehlungen
+blank-related-hint = Sie kommen von OpenAlex und Semantic Scholar.
+blank-offline-related = Keine Verbindung, daher keine Empfehlungen
+blank-unrelated = Nichts empfohlen
 
 # details of a paper
 card-authors = { $names } et al.
-card-translate-tip = { $key } + click to translate the title
+card-translate-tip = { $key } + Klick übersetzt den Titel
 card-cited =
     { $count ->
-        [one] citation
-       *[other] citations
+        [one] Zitation
+       *[other] Zitationen
     }
 card-references =
     { $count ->
-        [one] reference
-       *[other] references
+        [one] Literaturverweis
+       *[other] Literaturverweise
     }
-card-asking = Looking for the abstract…
-card-from = From { $source }
-card-link = Relate
-card-page = Page { $page }
+card-mentions =
+    { $count ->
+        [one] Erwähnung hier
+       *[other] Erwähnungen hier
+    }
+card-within = in Ihrer Bibliothek zitieren sie
+card-notes =
+    { $count ->
+        [one] 1 Anmerkung
+       *[other] { $count } Anmerkungen
+    }
+card-asking = Zusammenfassung wird gesucht…
+card-from = Aus { $source }
+card-link = Verknüpfen
+card-page = Seite { $page }
+trail-own = Diese Arbeit, { $year }
+trail-bar = { $years }: { $count } Arbeiten
+trail-back = Zurück zur vorigen Arbeit
+trail-empty = Noch keine Arbeit gewählt
+trail-empty-hint = Wählen Sie eine Arbeit in Ihrer Bibliothek, um zu sehen, worauf sie aufbaut und wer sie zitiert.
+trail-held = In Ihrer Bibliothek
+trail-absent = Noch nicht vorhanden
+trail-drag = Ziehen, um nur einige Jahre zu sehen
+trail-years = Nur { $years } · Alle Jahre zeigen
+trail-undated =
+    { $count ->
+        [one] Eine Arbeit hat kein Jahr und steht nur in der Tabelle
+       *[other] { $count } Arbeiten haben kein Jahr und stehen nur in der Tabelle
+    }
+trail-citers =
+    { $count ->
+        [0] Keine andere Arbeit in Ihrer Bibliothek zitiert sie
+        [one] Eine Arbeit in Ihrer Bibliothek zitiert sie
+       *[other] { $count } Arbeiten in Ihrer Bibliothek zitieren sie
+    }
+trail-read =
+    { $count ->
+        [one] 1 Liste gelesen
+       *[other] { $count } Listen gelesen
+    }
+section-trail =
+    .tooltiptext = Zitationsspur
+blank-years = Keine dieser { $count } stammt aus den gewählten Jahren.

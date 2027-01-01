@@ -73,248 +73,270 @@ api-network = 接続に失敗しました。後でもう一度お試しくださ
 api-unexpected = 予期しない応答です。設定と出力形式を確認してください。
 
 # one row of a list
-row-cited = Cited by { $count }
-row-unnamed = Title not recognized, shown as printed
-row-online-only = Found online only, not in the PDF: { $count }
-row-working = Working…
-row-held = In your library
-row-link = Relate to this paper
-row-copy = Copy citation
-row-more = More actions
-row-edit = Correct this citation
-row-edit-hint = Enter to save, Esc to cancel
-reading-unread = Unread
-reading-to-read = To read
-reading-reading = Reading
-reading-read = Read
-reading-not-reading = Not reading
+row-cited = 被引用 { $count }
+row-unnamed = 題名を認識できないため、原文のまま表示
+row-online-only = PDF になく、オンラインでのみ見つかった文献：{ $count } 件
+row-working = 処理中…
+row-held = ライブラリにあり
+row-link = この論文に関連付ける
+row-copy = 引用をコピー
+row-more = その他の操作
+row-edit = この引用を修正
+row-edit-hint = Enter で保存、Esc で取り消し
+row-mentions = この論文の本文で { $count } 回引用
+row-within = ライブラリ内の { $count } 件が引用
+reading-unread = 未読
+reading-to-read = これから読む
+reading-reading = 読書中
+reading-read = 既読
+reading-not-reading = 読まない
 
 # what can be done
 do-add =
     { $count ->
-        [1] Add to library
-       *[other] Add { $count } papers to library
+        [1] ライブラリに追加
+       *[other] { $count } 件をライブラリに追加
     }
 do-add-linked =
     { $count ->
-        [1] Add to library and relate
-       *[other] Add { $count } papers and relate them
+        [1] ライブラリに追加して関連付ける
+       *[other] { $count } 件を追加して関連付ける
     }
-do-collection = Add to collection
-do-open-pdf = Open PDF
-do-read-pdf = Read PDF
-do-reveal = Show in library
+do-collection = コレクションに追加
+do-open-pdf = PDF を開く
+do-read-pdf = PDF を読み取る
+do-reveal = ライブラリで表示
 do-unlink =
     { $count ->
-        [1] Remove relation
-       *[other] Remove { $count } relations
+        [1] 関連付けを解除
+       *[other] { $count } 件の関連付けを解除
     }
-do-follow = Follow its citations
-do-find-entry = Show no. { $number } in the PDF
-do-open-page = Open web page
+do-follow = この論文の引用をたどる
+do-find-entry = PDF で { $number } 番を表示
+do-open-page = ウェブページを開く
 do-copy =
     { $count ->
-        [1] Copy citation
-       *[other] Copy { $count } citations
+        [1] 引用をコピー
+       *[other] { $count } 件の引用をコピー
     }
-do-copy-words = Copy selected text
-do-correct = Correct this citation…
+do-copy-words = 選択したテキストをコピー
+do-correct = この引用を修正…
 
 # notices
-search-clear = Clear search
-notice-elsewhere = “{ $paper }”: { $text }
-busy-adding = Adding to library { $done } / { $total }
-busy-stopping = Stopping after this paper
-busy-undo = Undoing
-busy-page = Looking for its web page
-stop = Stop
-undo = Undo
-retry = Try again
-search-scholar = Search Google Scholar
+search-clear = 検索をクリア
+notice-elsewhere = 「{ $paper }」：{ $text }
+busy-adding = ライブラリに追加中 { $done } / { $total }
+busy-stopping = この文献が終わりしだい停止します
+busy-undo = 元に戻しています
+busy-page = ウェブページを検索中
+stop = 停止
+undo = 元に戻す
+retry = 再試行
+search-scholar = Google Scholar で検索
 done-added =
     { $count ->
-        [1] Added { $name }
-       *[other] Added { $count } papers
+        [1] { $name } を追加しました
+       *[other] { $count } 件を追加しました
     }
 done-added-linked =
     { $count ->
-        [1] Added and related { $name }
-       *[other] Added and related { $count } papers
+        [1] { $name } を追加し、関連付けました
+       *[other] { $count } 件を追加し、関連付けました
     }
 done-linked =
     { $count ->
-        [1] Related { $name }
-       *[other] Related { $count } papers
+        [1] { $name } を関連付けました
+       *[other] { $count } 件を関連付けました
     }
 done-unlinked =
     { $count ->
-        [1] Removed the relation to { $name }
-       *[other] Removed { $count } relations
+        [1] { $name } との関連付けを解除しました
+       *[other] { $count } 件の関連付けを解除しました
     }
-done-partly = { $added } added, { $failed } failed
-done-stopped = Stopped: { $added } added, { $left } left
-show-failed = Show these { $count }
+done-partly = { $added } 件を追加、{ $failed } 件は失敗
+done-stopped = 停止しました：{ $added } 件を追加、残り { $left } 件
+show-failed = この { $count } 件を表示
 failed-add =
     { $count ->
-        [1] Could not add { $name }
-       *[other] Could not add any of the { $count } papers
+        [1] { $name } を追加できませんでした
+       *[other] { $count } 件とも追加できませんでした
     }
-failed-page = No web page found for { $name }
-failed-action = That did not work. Please try again.
+failed-page = { $name } のウェブページが見つかりません
+failed-action = うまくいきませんでした。もう一度お試しください。
 
 # asked before many papers are added at once
-confirm-add-title = Add { $count } papers to your library?
-confirm-add-yes = Add { $count } papers
+confirm-add-title = { $count } 件をライブラリに追加しますか？
+confirm-add-yes = { $count } 件を追加
 confirm-add =
     { $collections ->
-        [0] They are not filed in any collection.
-        [1] They go into “{ $collection }”.
-       *[other] They go into { $collections } collections.
+        [0] どのコレクションにも入りません。
+        [1] 「{ $collection }」に入ります。
+       *[other] { $collections } 個のコレクションに入ります。
     }
 confirm-add-linked =
     { $collections ->
-        [0] They are related to this paper.
-        [1] They go into “{ $collection }” and are related to this paper.
-       *[other] They go into the { $collections } collections of this paper and are related to it.
+        [0] この論文に関連付けられます。
+        [1] 「{ $collection }」に入り、この論文に関連付けられます。
+       *[other] この論文がある { $collections } 個のコレクションに入り、この論文に関連付けられます。
     }
-confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
-confirm-add-retracted = Retracted among them: { $count }.
+confirm-add-files = PDF は Zotero の設定に従ってダウンロードされます。いつでも停止でき、追加済みのものは残ります。
+confirm-add-retracted = うち撤回済み：{ $count } 件。
 
 # the section “Citation Trail” in the side pane
 item-section-trail-head-text =
-    .label = Citation Trail
+    .label = 引用の流れ
 item-section-trail-sidenav-tooltip =
-    .tooltiptext = Citation trail
+    .tooltiptext = 引用の流れ
 section-refresh =
-    .tooltiptext = Read again
+    .tooltiptext = 読み取り直す
 section-more =
-    .tooltiptext = More
-trail = Citation trail
-tab-references = References
-tab-citations = Cited by
-tab-related = Related
-search = Search
-sort = Sort and filter
-close = Close
-settings = Settings…
-how-to = How to use
-how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
+    .tooltiptext = その他
+trail = 引用の流れ
+tab-references = 参考文献
+tab-citations = 被引用
+tab-related = おすすめ
+search = 検索
+sort = 並べ替えと絞り込み
+close = 閉じる
+settings = 設定…
+compact = コンパクトなリスト
+loose = 該当する項目のない修正（{ $count }）
+loose-use =
+    { $number ->
+        [0] 選択した項目に使う
+       *[other] { $number } 番の項目に使う
+    }
+loose-delete = この修正を削除
+how-to = 使い方
+how-to-text = クリックで詳細、ダブルクリックで開く、右クリックでその他の操作。キーボードでは、Space で詳細、Enter で開く、/ で検索。
 
 # sort and filter
-order-printed = As printed
-order-usual = Usual order
-order-mentioned = Most mentioned here first
-order-cited = Most cited first
-order-newest = Newest first
-only-absent = Only papers not in the library
-only-held = Only papers in the library
-only-reviews = Only reviews
-clear-filter = Clear filter
-search-list = Search these { $count }
-search-citations = Search all { $count }
-search-papers = Search titles and abstracts
+order-printed = 原文の順
+order-usual = 標準の順
+order-mentioned = 本文での引用が多い順
+order-cited = 被引用が多い順
+order-newest = 新しい順
+only-absent = ライブラリにない文献のみ
+only-held = ライブラリにある文献のみ
+only-reviews = レビューのみ
+clear-filter = 絞り込みを解除
+search-list = この { $count } 件から検索
+search-citations = 全 { $count } 件から検索
+search-papers = 題名と抄録を検索
 
 # what can be done with a whole list
 do-add-all =
     { $count ->
-        [0] Add all to library
-       *[other] Add all to library ({ $count })…
+        [0] すべてライブラリに追加
+       *[other] すべてライブラリに追加（{ $count } 件）…
     }
-do-copy-list = Copy the whole list
-do-copy-shown = Copy the { $count } shown
-copy-text = Plain text
+do-copy-list = リスト全体をコピー
+do-copy-shown = 表示中の { $count } 件をコピー
+copy-text = プレーンテキスト
 copy-markdown = Markdown
 copy-csv = CSV
-done-copied =
-    { $count ->
-        [one] 1 citation copied
-       *[other] { $count } citations copied
-    }
-do-reread-references = Read PDF and web again
-do-reread-citations = Look up citing papers again
-do-reread-related = Get recommendations again
-do-read-page = Read backwards from the current PDF page
+done-copied = { $count } 件の引用をコピーしました
+do-reread-references = PDF とウェブを読み取り直す
+do-reread-citations = 引用している論文を調べ直す
+do-reread-related = おすすめを取得し直す
+do-read-page = PDF の現在のページからさかのぼって読む
 
 # the line below a list
-foot-shown = Showing { $shown } of { $total }
-show-all = Show all
-foot-seen = Showing { $seen }
-foot-seen-of = Showing { $seen } of { $total }
-foot-all = { $seen } in all
+foot-shown = { $total } 件中 { $shown } 件を表示
+show-all = すべて表示
+foot-seen = { $seen } 件を表示
+foot-seen-of = { $total } 件中 { $seen } 件を表示
+foot-all = 全 { $seen } 件
 foot-seen-some =
     { $total ->
-        [0] { $shown } of the { $seen } seen so far
-       *[other] { $shown } of the first { $seen }, { $total } in all
+        [0] これまでの { $seen } 件中 { $shown } 件
+       *[other] 最初の { $seen } 件中 { $shown } 件、全 { $total } 件
     }
-show-more = Show { $count } more
-show-more-unknown = Show more
-busy-more = Loading…
-foot-no-id = Add a DOI to get recommendations, too
-foot-silent = No answer from { $source }
-related-own = Related in Zotero
-related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
+show-more = さらに { $count } 件を表示
+show-more-unknown = さらに表示
+busy-more = 読み込み中…
+foot-no-id = DOI を入力すると、おすすめも表示されます
+foot-silent = { $source } から応答がありません
+related-own = Zotero で関連付け済み
+cited-own = ライブラリ内（{ $count }）
+cited-online = オンラインで見つかったもの
+related-tip = 両方の情報源が勧めるものが先に並びます。順序は類似度や質を示すものではありません。
 
 # what is going on and what went wrong
-busy-pdf = Reading the PDF; this is what the web has
-busy-references = Reading references
-busy-citations = Looking up who cites this paper
-busy-related = Getting recommendations
-failed-references = Some online sources did not answer. This is what is known so far.
-failed-citations = No connection. The rest is still missing.
-failed-related = The sources of recommendations did not answer
-note-partial = This list is not complete yet
-note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
-note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
-note-kept = Your corrections do not match the new result, so the list was kept as it was
+busy-pdf = PDF を読み取り中。先にウェブの結果を表示しています
+busy-references = 参考文献を読み取り中
+busy-citations = 引用している論文を調べています
+busy-related = おすすめを取得中
+failed-references = 応答のない情報源があります。これまでに分かったものを表示しています。
+failed-citations = 接続できません。残りはまだ取得できていません。
+failed-related = おすすめの情報源から応答がありません
+note-partial = このリストはまだ完全ではありません
+note-unsure = 区切りが正しくない項目があるかもしれません。PDF と見比べてください。
+note-unreviewed = AI による確認が終わりませんでした。このコンピューターで読み取った結果を表示しています。
+note-loose = 修正のうち { $count } 件は、このリストに該当する項目がありません。「その他」から確認できます。
 
 # when there is nothing to show
-read-now = Read now
-fill-in-doi = Fill in the DOI
-blank-unmatched = No matching papers
-blank-unmatched-words = None of these { $count } matches “{ $words }”.
-blank-unmatched-citations = No paper that cites this one matches “{ $words }”.
-blank-only-held = None of these { $count } is in your library yet.
-blank-only-absent = All of these { $count } are in your library.
-blank-only-reviews = No review was found among the papers that cite this one.
-blank-references = References not read yet
-blank-references-hint = The PDF is read first, then the online sources are asked.
-blank-offline = Online sources cannot be reached
-blank-offline-hint = Check your connection and try again.
-blank-nowhere = No references found
-blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
-blank-not-online = No online source has its references
-blank-open-pdf = Open the PDF, and they are read from the paper.
-blank-read-pdf = They can be read from the PDF. No need to open it.
-blank-add-pdf = Attach the PDF, and they can be read from the paper.
-blank-no-id-references = Its references cannot be looked up yet
-blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
-blank-no-id = Add a DOI, PMID or arXiv ID to look it up.
-blank-no-id-citations = Without a DOI, citing papers cannot be found
-blank-no-id-related = Without a DOI, nothing can be recommended
-blank-citations = Citing papers not looked up yet
-blank-citations-hint = OpenAlex is asked first, then Semantic Scholar if it has no answer.
-blank-offline-citations = No connection, so citing papers are unknown
-blank-uncited = No citing papers found
-blank-uncited-hint = As far as { $source } knows.
-blank-related = No recommendations yet
-blank-related-hint = They come from OpenAlex and Semantic Scholar.
-blank-offline-related = No connection, so no recommendations
-blank-unrelated = Nothing recommended
+read-now = 今すぐ読み取る
+fill-in-doi = DOI を入力
+blank-unmatched = 一致する文献がありません
+blank-unmatched-words = { $count } 件の中に「{ $words }」は見つかりません。
+blank-unmatched-citations = この論文を引用する文献に「{ $words }」は見つかりません。
+blank-only-held = この { $count } 件はまだライブラリにありません。
+blank-only-absent = この { $count } 件はすべてライブラリにあります。
+blank-only-reviews = この論文を引用する文献にレビューは見つかりませんでした。
+blank-references = 参考文献はまだ読み取っていません
+blank-references-hint = まず PDF を読み取り、次にオンラインの情報源を調べます。
+blank-offline = オンラインの情報源に接続できません
+blank-offline-hint = 接続を確認して、もう一度お試しください。
+blank-nowhere = 参考文献が見つかりません
+blank-nowhere-hint = PDF にもウェブにもありません。章ごとにリストがある場合は、先にそのリストの最後のページを開いてください。
+blank-not-online = この論文の参考文献はオンラインにありません
+blank-open-pdf = PDF を開くと、論文から読み取れます。
+blank-read-pdf = PDF から読み取れます。開く必要はありません。
+blank-add-pdf = PDF を添付すると、論文から読み取れます。
+blank-no-id-references = 参考文献をまだ調べられません
+blank-no-id-or-pdf = DOI、PMID、arXiv ID のいずれかを入力するか、PDF を添付してください。
+blank-no-id = DOI、PMID、arXiv ID のいずれかを入力すると調べられます。
+blank-no-id-citations = DOI がないため、引用している論文を調べられません
+blank-no-id-related = DOI がないため、おすすめを表示できません
+blank-citations = 引用している論文はまだ調べていません
+blank-citations-hint = まず OpenAlex を調べ、結果がなければ Semantic Scholar を調べます。
+blank-offline-citations = 接続できないため、引用している論文は不明です
+blank-uncited = 引用している論文は見つかりませんでした
+blank-uncited-hint = { $source } の収録内容に基づきます。
+blank-related = おすすめはまだ取得していません
+blank-related-hint = OpenAlex と Semantic Scholar によるものです。
+blank-offline-related = 接続できないため、おすすめはありません
+blank-unrelated = おすすめの文献はありません
 
 # details of a paper
-card-authors = { $names } et al.
-card-translate-tip = { $key } + click to translate the title
-card-cited =
+card-authors = { $names } ほか
+card-translate-tip = { $key } + クリックで題名を翻訳
+card-cited = 被引用
+card-references = 参考文献
+card-mentions = 回の本文引用
+card-within = 件がライブラリ内で引用
+card-notes = { $count } 件の注釈
+card-asking = 抄録を検索中…
+card-from = 出典：{ $source }
+card-link = 関連付ける
+card-page = { $page } ページ
+trail-own = この論文、{ $year } 年
+trail-bar = { $years }：{ $count } 件
+trail-back = 前の論文に戻る
+trail-empty = 論文が選択されていません
+trail-empty-hint = ライブラリで論文を選ぶと、何に基づいているか、誰が引用しているかが分かります。
+trail-held = ライブラリにあり
+trail-absent = まだない
+trail-drag = ドラッグして一部の年だけを表示
+trail-years = { $years } のみ · すべての年を表示
+trail-undated = { $count } 件は年が不明で、表にのみ表示
+trail-citers =
     { $count ->
-        [one] citation
-       *[other] citations
+        [0] ライブラリ内にこの論文を引用する文献はありません
+       *[other] ライブラリ内の { $count } 件がこの論文を引用
     }
-card-references =
-    { $count ->
-        [one] reference
-       *[other] references
-    }
-card-asking = Looking for the abstract…
-card-from = From { $source }
-card-link = Relate
-card-page = Page { $page }
+trail-read = { $count } 件のリストを読み取り済み
+section-trail =
+    .tooltiptext = 引用の流れ
+blank-years = この { $count } 件に、選択した年のものはありません。

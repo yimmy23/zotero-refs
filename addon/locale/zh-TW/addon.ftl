@@ -73,248 +73,270 @@ api-network = 連線失敗，請稍後重試
 api-unexpected = 回應異常，請檢查配置和輸出格式
 
 # one row of a list
-row-cited = Cited by { $count }
-row-unnamed = Title not recognized, shown as printed
-row-online-only = Found online only, not in the PDF: { $count }
-row-working = Working…
-row-held = In your library
-row-link = Relate to this paper
-row-copy = Copy citation
-row-more = More actions
-row-edit = Correct this citation
-row-edit-hint = Enter to save, Esc to cancel
-reading-unread = Unread
-reading-to-read = To read
-reading-reading = Reading
-reading-read = Read
-reading-not-reading = Not reading
+row-cited = 被引 { $count }
+row-unnamed = 未能辨識題名，先照原文顯示
+row-online-only = PDF 裡沒讀到，網路上查到 { $count } 條
+row-working = 正在處理
+row-held = 已在文獻庫
+row-link = 與本文建立關聯
+row-copy = 複製引文
+row-more = 更多操作
+row-edit = 更正這條引文
+row-edit-hint = 按 Enter 儲存，按 Esc 取消
+row-mentions = 本文內文引用了 { $count } 次
+row-within = 文獻庫裡有 { $count } 篇引用它
+reading-unread = 未讀
+reading-to-read = 待讀
+reading-reading = 在讀
+reading-read = 已讀
+reading-not-reading = 不讀
 
 # what can be done
 do-add =
     { $count ->
-        [1] Add to library
-       *[other] Add { $count } papers to library
+        [1] 加入文獻庫
+       *[other] 將 { $count } 篇加入文獻庫
     }
 do-add-linked =
     { $count ->
-        [1] Add to library and relate
-       *[other] Add { $count } papers and relate them
+        [1] 加入文獻庫並建立關聯
+       *[other] 將 { $count } 篇加入文獻庫並建立關聯
     }
-do-collection = Add to collection
-do-open-pdf = Open PDF
-do-read-pdf = Read PDF
-do-reveal = Show in library
+do-collection = 加入到分類
+do-open-pdf = 開啟 PDF
+do-read-pdf = 讀取 PDF
+do-reveal = 在文獻庫中顯示
 do-unlink =
     { $count ->
-        [1] Remove relation
-       *[other] Remove { $count } relations
+        [1] 取消關聯
+       *[other] 取消 { $count } 篇的關聯
     }
-do-follow = Follow its citations
-do-find-entry = Show no. { $number } in the PDF
-do-open-page = Open web page
+do-follow = 查看它的引文
+do-find-entry = 在 PDF 裡查看第 { $number } 條
+do-open-page = 開啟網頁
 do-copy =
     { $count ->
-        [1] Copy citation
-       *[other] Copy { $count } citations
+        [1] 複製引文
+       *[other] 複製 { $count } 條引文
     }
-do-copy-words = Copy selected text
-do-correct = Correct this citation…
+do-copy-words = 複製選取的文字
+do-correct = 更正這條引文…
 
 # notices
-search-clear = Clear search
-notice-elsewhere = “{ $paper }”: { $text }
-busy-adding = Adding to library { $done } / { $total }
-busy-stopping = Stopping after this paper
-busy-undo = Undoing
-busy-page = Looking for its web page
-stop = Stop
-undo = Undo
-retry = Try again
-search-scholar = Search Google Scholar
+search-clear = 清空搜尋
+notice-elsewhere = 《{ $paper }》：{ $text }
+busy-adding = 正在加入文獻庫 { $done } / { $total }
+busy-stopping = 正在停止，先完成這一篇
+busy-undo = 正在復原
+busy-page = 正在尋找它的網頁
+stop = 停止
+undo = 復原
+retry = 重試
+search-scholar = 在 Google Scholar 搜尋
 done-added =
     { $count ->
-        [1] Added { $name }
-       *[other] Added { $count } papers
+        [1] 已加入 { $name }
+       *[other] 已加入 { $count } 篇
     }
 done-added-linked =
     { $count ->
-        [1] Added and related { $name }
-       *[other] Added and related { $count } papers
+        [1] 已加入 { $name } 並建立關聯
+       *[other] 已加入 { $count } 篇並建立關聯
     }
 done-linked =
     { $count ->
-        [1] Related { $name }
-       *[other] Related { $count } papers
+        [1] 已關聯 { $name }
+       *[other] 已關聯 { $count } 篇
     }
 done-unlinked =
     { $count ->
-        [1] Removed the relation to { $name }
-       *[other] Removed { $count } relations
+        [1] 已取消與 { $name } 的關聯
+       *[other] 已取消 { $count } 篇的關聯
     }
-done-partly = { $added } added, { $failed } failed
-done-stopped = Stopped: { $added } added, { $left } left
-show-failed = Show these { $count }
+done-partly = 加入了 { $added } 篇，{ $failed } 篇未成功
+done-stopped = 已停止，加入了 { $added } 篇，還剩 { $left } 篇
+show-failed = 查看這 { $count } 篇
 failed-add =
     { $count ->
-        [1] Could not add { $name }
-       *[other] Could not add any of the { $count } papers
+        [1] 未能加入 { $name }
+       *[other] { $count } 篇都未能加入
     }
-failed-page = No web page found for { $name }
-failed-action = That did not work. Please try again.
+failed-page = 找不到 { $name } 的網頁
+failed-action = 操作未成功，請再試一次
 
 # asked before many papers are added at once
-confirm-add-title = Add { $count } papers to your library?
-confirm-add-yes = Add { $count } papers
+confirm-add-title = 將 { $count } 篇加入文獻庫？
+confirm-add-yes = 加入 { $count } 篇
 confirm-add =
     { $collections ->
-        [0] They are not filed in any collection.
-        [1] They go into “{ $collection }”.
-       *[other] They go into { $collections } collections.
+        [0] 不會放進任何分類。
+        [1] 會放進「{ $collection }」。
+       *[other] 會放進 { $collections } 個分類。
     }
 confirm-add-linked =
     { $collections ->
-        [0] They are related to this paper.
-        [1] They go into “{ $collection }” and are related to this paper.
-       *[other] They go into the { $collections } collections of this paper and are related to it.
+        [0] 會與本文建立關聯。
+        [1] 會放進「{ $collection }」，並與本文建立關聯。
+       *[other] 會放進本文所在的 { $collections } 個分類，並與本文建立關聯。
     }
-confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
-confirm-add-retracted = Retracted among them: { $count }.
+confirm-add-files = PDF 依 Zotero 的設定下載。中途可以停止，已經加入的會保留。
+confirm-add-retracted = 其中 { $count } 篇已撤稿。
 
 # the section “Citation Trail” in the side pane
 item-section-trail-head-text =
-    .label = Citation Trail
+    .label = 引文脈絡
 item-section-trail-sidenav-tooltip =
-    .tooltiptext = Citation trail
+    .tooltiptext = 引文脈絡
 section-refresh =
-    .tooltiptext = Read again
+    .tooltiptext = 重新讀取
 section-more =
-    .tooltiptext = More
-trail = Citation trail
-tab-references = References
-tab-citations = Cited by
-tab-related = Related
-search = Search
-sort = Sort and filter
-close = Close
-settings = Settings…
-how-to = How to use
-how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
+    .tooltiptext = 更多
+trail = 引文脈絡
+tab-references = 參考文獻
+tab-citations = 被引用
+tab-related = 推薦
+search = 搜尋
+sort = 排序與篩選
+close = 關閉
+settings = 設定…
+compact = 緊湊清單
+loose = 找不到條目的更正（{ $count }）
+loose-use =
+    { $number ->
+        [0] 用到選取的條目
+       *[other] 用到第 { $number } 條
+    }
+loose-delete = 刪除這處更正
+how-to = 使用方法
+how-to-text = 按一下看詳情，按兩下開啟，按右鍵看全部操作。也可以用鍵盤：空白鍵看詳情，Enter 開啟，/ 搜尋。
 
 # sort and filter
-order-printed = As printed
-order-usual = Usual order
-order-mentioned = Most mentioned here first
-order-cited = Most cited first
-order-newest = Newest first
-only-absent = Only papers not in the library
-only-held = Only papers in the library
-only-reviews = Only reviews
-clear-filter = Clear filter
-search-list = Search these { $count }
-search-citations = Search all { $count }
-search-papers = Search titles and abstracts
+order-printed = 原文順序
+order-usual = 預設順序
+order-mentioned = 本文提到多的在前
+order-cited = 被引多的在前
+order-newest = 新的在前
+only-absent = 只看尚未收錄的
+only-held = 只看已在文獻庫的
+only-reviews = 只看綜述
+clear-filter = 清除篩選
+search-list = 在 { $count } 條裡搜尋
+search-citations = 在全部 { $count } 篇裡搜尋
+search-papers = 搜尋題名與摘要
 
 # what can be done with a whole list
 do-add-all =
     { $count ->
-        [0] Add all to library
-       *[other] Add all to library ({ $count })…
+        [0] 全部加入文獻庫
+       *[other] 全部加入文獻庫（{ $count } 篇）…
     }
-do-copy-list = Copy the whole list
-do-copy-shown = Copy the { $count } shown
-copy-text = Plain text
+do-copy-list = 複製整份清單
+do-copy-shown = 複製顯示的 { $count } 條
+copy-text = 純文字
 copy-markdown = Markdown
 copy-csv = CSV
-done-copied =
-    { $count ->
-        [one] 1 citation copied
-       *[other] { $count } citations copied
-    }
-do-reread-references = Read PDF and web again
-do-reread-citations = Look up citing papers again
-do-reread-related = Get recommendations again
-do-read-page = Read backwards from the current PDF page
+done-copied = 已複製 { $count } 條
+do-reread-references = 重新讀取 PDF 與網路來源
+do-reread-citations = 重新查詢誰引用了它
+do-reread-related = 重新取得推薦
+do-read-page = 從 PDF 目前頁往前讀
 
 # the line below a list
-foot-shown = Showing { $shown } of { $total }
-show-all = Show all
-foot-seen = Showing { $seen }
-foot-seen-of = Showing { $seen } of { $total }
-foot-all = { $seen } in all
+foot-shown = 顯示 { $shown } / { $total }
+show-all = 全部顯示
+foot-seen = 已顯示 { $seen } 篇
+foot-seen-of = 已顯示 { $seen } / { $total }
+foot-all = 共 { $seen } 篇
 foot-seen-some =
     { $total ->
-        [0] { $shown } of the { $seen } seen so far
-       *[other] { $shown } of the first { $seen }, { $total } in all
+        [0] 看過的 { $seen } 篇裡有 { $shown } 篇
+       *[other] 前 { $seen } 篇裡有 { $shown } 篇，共 { $total } 篇
     }
-show-more = Show { $count } more
-show-more-unknown = Show more
-busy-more = Loading…
-foot-no-id = Add a DOI to get recommendations, too
-foot-silent = No answer from { $source }
-related-own = Related in Zotero
-related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
+show-more = 再看 { $count } 篇
+show-more-unknown = 再看一些
+busy-more = 正在載入…
+foot-no-id = 填上 DOI 後還會有推薦
+foot-silent = { $source } 沒有回應
+related-own = 已建立關聯
+cited-own = 文獻庫裡的（{ $count }）
+cited-online = 網路上查到的
+related-tip = 兩個來源都推薦的排在前面。先後不代表有多相似，也不代表品質高低。
 
 # what is going on and what went wrong
-busy-pdf = Reading the PDF; this is what the web has
-busy-references = Reading references
-busy-citations = Looking up who cites this paper
-busy-related = Getting recommendations
-failed-references = Some online sources did not answer. This is what is known so far.
-failed-citations = No connection. The rest is still missing.
-failed-related = The sources of recommendations did not answer
-note-partial = This list is not complete yet
-note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
-note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
-note-kept = Your corrections do not match the new result, so the list was kept as it was
+busy-pdf = 正在讀 PDF，先顯示網路上查到的
+busy-references = 正在讀取參考文獻
+busy-citations = 正在查詢誰引用了它
+busy-related = 正在取得推薦
+failed-references = 網路上的來源沒有全部連上，先顯示已有的
+failed-citations = 沒有連上，其餘的還沒取得
+failed-related = 沒有連上推薦的來源
+note-partial = 這份清單還沒讀全
+note-unsure = 有些條目的分段不確定，請對照 PDF 核對
+note-unreviewed = AI 沒有核對完，先用本機讀出的結果
+note-loose = 你的 { $count } 處更正在這份清單裡找不到對應的條目，可以在「更多」裡處理
 
 # when there is nothing to show
-read-now = Read now
-fill-in-doi = Fill in the DOI
-blank-unmatched = No matching papers
-blank-unmatched-words = None of these { $count } matches “{ $words }”.
-blank-unmatched-citations = No paper that cites this one matches “{ $words }”.
-blank-only-held = None of these { $count } is in your library yet.
-blank-only-absent = All of these { $count } are in your library.
-blank-only-reviews = No review was found among the papers that cite this one.
-blank-references = References not read yet
-blank-references-hint = The PDF is read first, then the online sources are asked.
-blank-offline = Online sources cannot be reached
-blank-offline-hint = Check your connection and try again.
-blank-nowhere = No references found
-blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
-blank-not-online = No online source has its references
-blank-open-pdf = Open the PDF, and they are read from the paper.
-blank-read-pdf = They can be read from the PDF. No need to open it.
-blank-add-pdf = Attach the PDF, and they can be read from the paper.
-blank-no-id-references = Its references cannot be looked up yet
-blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
-blank-no-id = Add a DOI, PMID or arXiv ID to look it up.
-blank-no-id-citations = Without a DOI, citing papers cannot be found
-blank-no-id-related = Without a DOI, nothing can be recommended
-blank-citations = Citing papers not looked up yet
-blank-citations-hint = OpenAlex is asked first, then Semantic Scholar if it has no answer.
-blank-offline-citations = No connection, so citing papers are unknown
-blank-uncited = No citing papers found
-blank-uncited-hint = As far as { $source } knows.
-blank-related = No recommendations yet
-blank-related-hint = They come from OpenAlex and Semantic Scholar.
-blank-offline-related = No connection, so no recommendations
-blank-unrelated = Nothing recommended
+read-now = 現在讀取
+fill-in-doi = 填寫 DOI
+blank-unmatched = 沒有符合的文獻
+blank-unmatched-words = { $count } 條裡沒找到「{ $words }」。
+blank-unmatched-citations = 引用本文的文獻裡沒找到「{ $words }」。
+blank-only-held = 這 { $count } 條都還沒有收進文獻庫。
+blank-only-absent = 這 { $count } 條都已在文獻庫。
+blank-only-reviews = 引用本文的文獻裡沒有查到綜述。
+blank-references = 還沒有讀取參考文獻
+blank-references-hint = 先讀 PDF，再查網路上的來源。
+blank-offline = 連不上網路上的來源
+blank-offline-hint = 請檢查網路，再試一次。
+blank-nowhere = 找不到參考文獻
+blank-nowhere-hint = PDF 和網路上都沒有。如果每章後面各有一份，請先翻到那一份的最後一頁。
+blank-not-online = 網路上沒有這篇的參考文獻
+blank-open-pdf = 開啟 PDF，可以從原文裡讀出來。
+blank-read-pdf = 可以從 PDF 裡讀出來，不用開啟。
+blank-add-pdf = 為它加上 PDF，就可以從原文裡讀出來。
+blank-no-id-references = 還查不到它的參考文獻
+blank-no-id-or-pdf = 填上 DOI、PMID 或 arXiv 編號，或者加上 PDF。
+blank-no-id = 填上 DOI、PMID 或 arXiv 編號就能查詢。
+blank-no-id-citations = 這篇沒有 DOI，查不到誰引用了它
+blank-no-id-related = 這篇沒有 DOI，無法推薦
+blank-citations = 還沒有查詢誰引用了它
+blank-citations-hint = 先問 OpenAlex，它沒有結果再問 Semantic Scholar。
+blank-offline-citations = 沒有連上，暫時不知道誰引用了它
+blank-uncited = 沒有查到引用它的文獻
+blank-uncited-hint = 以 { $source } 收錄的為準。
+blank-related = 還沒有取得推薦
+blank-related-hint = 綜合 OpenAlex 和 Semantic Scholar 的推薦。
+blank-offline-related = 沒有連上，暫時沒有推薦
+blank-unrelated = 沒有推薦的文獻
 
 # details of a paper
-card-authors = { $names } et al.
-card-translate-tip = { $key } + click to translate the title
-card-cited =
+card-authors = { $names } 等
+card-translate-tip = { $key } + 按一下翻譯標題
+card-cited = 被引
+card-references = 參考文獻
+card-mentions = 次內文引用
+card-within = 篇庫內論文引用
+card-notes = { $count } 條註解
+card-asking = 正在查詢摘要…
+card-from = 來自 { $source }
+card-link = 建立關聯
+card-page = 第 { $page } 頁
+trail-own = 本文發表於 { $year }
+trail-bar = { $years }：{ $count } 篇
+trail-back = 回到上一篇
+trail-empty = 還沒有選擇論文
+trail-empty-hint = 在文獻庫裡選一篇，就能看到它建立在哪些工作上、之後誰引用了它。
+trail-held = 已在文獻庫
+trail-absent = 尚未收錄
+trail-drag = 拖曳可以只看一段年份
+trail-years = 只看 { $years } · 顯示全部年份
+trail-undated = 有 { $count } 篇不知道年份，只在表格裡
+trail-citers =
     { $count ->
-        [one] citation
-       *[other] citations
+        [0] 庫內沒有別的論文引用它
+       *[other] 庫內有 { $count } 篇引用它
     }
-card-references =
-    { $count ->
-        [one] reference
-       *[other] references
-    }
-card-asking = Looking for the abstract…
-card-from = From { $source }
-card-link = Relate
-card-page = Page { $page }
+trail-read = 已讀 { $count } 篇的清單
+section-trail =
+    .tooltiptext = 引文脈絡
+blank-years = 這 { $count } 條都不在選取的年份裡。

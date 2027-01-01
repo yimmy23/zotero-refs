@@ -141,7 +141,6 @@ export type FluentMessageId =
   | 'menu-fetch-refs'
   | 'menu-import-refs'
   | 'menu-references'
-  | 'note-kept'
   | 'note-loose'
   | 'note-partial'
   | 'note-unreviewed'

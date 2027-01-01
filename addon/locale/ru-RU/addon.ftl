@@ -73,248 +73,290 @@ api-network = Не удалось подключиться. Повторите �
 api-unexpected = Неожиданный ответ. Проверьте настройки и формат вывода.
 
 # one row of a list
-row-cited = Cited by { $count }
-row-unnamed = Title not recognized, shown as printed
-row-online-only = Found online only, not in the PDF: { $count }
-row-working = Working…
-row-held = In your library
-row-link = Relate to this paper
-row-copy = Copy citation
-row-more = More actions
-row-edit = Correct this citation
-row-edit-hint = Enter to save, Esc to cancel
-reading-unread = Unread
-reading-to-read = To read
-reading-reading = Reading
-reading-read = Read
-reading-not-reading = Not reading
+row-cited = Цитирований: { $count }
+row-unnamed = Название не распознано, показано как в тексте
+row-online-only = Найдено только в сети, не в PDF: { $count }
+row-working = Выполняется…
+row-held = В вашей библиотеке
+row-link = Связать с этой работой
+row-copy = Копировать ссылку
+row-more = Другие действия
+row-edit = Исправить эту ссылку
+row-edit-hint = Enter — сохранить, Esc — отменить
+row-mentions = Упоминаний в этой работе: { $count }
+row-within = Цитируют в вашей библиотеке: { $count }
+reading-unread = Не прочитано
+reading-to-read = К прочтению
+reading-reading = Читаю
+reading-read = Прочитано
+reading-not-reading = Не буду читать
 
 # what can be done
 do-add =
     { $count ->
-        [1] Add to library
-       *[other] Add { $count } papers to library
+        [1] Добавить в библиотеку
+       *[other] Добавить в библиотеку ({ $count })
     }
 do-add-linked =
     { $count ->
-        [1] Add to library and relate
-       *[other] Add { $count } papers and relate them
+        [1] Добавить в библиотеку и связать
+       *[other] Добавить в библиотеку и связать ({ $count })
     }
-do-collection = Add to collection
-do-open-pdf = Open PDF
-do-read-pdf = Read PDF
-do-reveal = Show in library
+do-collection = Добавить в коллекцию
+do-open-pdf = Открыть PDF
+do-read-pdf = Прочитать PDF
+do-reveal = Показать в библиотеке
 do-unlink =
     { $count ->
-        [1] Remove relation
-       *[other] Remove { $count } relations
+        [1] Удалить связь
+       *[other] Удалить связи ({ $count })
     }
-do-follow = Follow its citations
-do-find-entry = Show no. { $number } in the PDF
-do-open-page = Open web page
+do-follow = Перейти к её цитированиям
+do-find-entry = Показать № { $number } в PDF
+do-open-page = Открыть веб-страницу
 do-copy =
     { $count ->
-        [1] Copy citation
-       *[other] Copy { $count } citations
+        [1] Копировать ссылку
+       *[other] Копировать ссылки ({ $count })
     }
-do-copy-words = Copy selected text
-do-correct = Correct this citation…
+do-copy-words = Копировать выделенный текст
+do-correct = Исправить эту ссылку…
 
 # notices
-search-clear = Clear search
-notice-elsewhere = “{ $paper }”: { $text }
-busy-adding = Adding to library { $done } / { $total }
-busy-stopping = Stopping after this paper
-busy-undo = Undoing
-busy-page = Looking for its web page
-stop = Stop
-undo = Undo
-retry = Try again
-search-scholar = Search Google Scholar
+search-clear = Очистить поиск
+notice-elsewhere = «{ $paper }»: { $text }
+busy-adding = Добавление в библиотеку: { $done } / { $total }
+busy-stopping = Остановка после этой работы
+busy-undo = Отмена
+busy-page = Поиск веб-страницы
+stop = Остановить
+undo = Отменить
+retry = Повторить
+search-scholar = Искать в Google Scholar
 done-added =
     { $count ->
-        [1] Added { $name }
-       *[other] Added { $count } papers
+        [1] Добавлено: { $name }
+       *[other] Добавлено работ: { $count }
     }
 done-added-linked =
     { $count ->
-        [1] Added and related { $name }
-       *[other] Added and related { $count } papers
+        [1] Добавлено и связано: { $name }
+       *[other] Добавлено и связано работ: { $count }
     }
 done-linked =
     { $count ->
-        [1] Related { $name }
-       *[other] Related { $count } papers
+        [1] Связано: { $name }
+       *[other] Связано работ: { $count }
     }
 done-unlinked =
     { $count ->
-        [1] Removed the relation to { $name }
-       *[other] Removed { $count } relations
+        [1] Связь удалена: { $name }
+       *[other] Удалено связей: { $count }
     }
-done-partly = { $added } added, { $failed } failed
-done-stopped = Stopped: { $added } added, { $left } left
-show-failed = Show these { $count }
+done-partly = Добавлено: { $added }, не удалось: { $failed }
+done-stopped = Остановлено. Добавлено: { $added }, осталось: { $left }
+show-failed = Показать эти работы ({ $count })
 failed-add =
     { $count ->
-        [1] Could not add { $name }
-       *[other] Could not add any of the { $count } papers
+        [1] Не удалось добавить: { $name }
+       *[other] Не удалось добавить ни одной работы из { $count }
     }
-failed-page = No web page found for { $name }
-failed-action = That did not work. Please try again.
+failed-page = Веб-страница не найдена: { $name }
+failed-action = Не получилось. Попробуйте ещё раз.
 
 # asked before many papers are added at once
-confirm-add-title = Add { $count } papers to your library?
-confirm-add-yes = Add { $count } papers
+confirm-add-title = Добавить работы в библиотеку ({ $count })?
+confirm-add-yes = Добавить ({ $count })
 confirm-add =
     { $collections ->
-        [0] They are not filed in any collection.
-        [1] They go into “{ $collection }”.
-       *[other] They go into { $collections } collections.
+        [0] Они не попадут ни в одну коллекцию.
+        [1] Они попадут в «{ $collection }».
+       *[other] Коллекций, в которые они попадут: { $collections }.
     }
 confirm-add-linked =
     { $collections ->
-        [0] They are related to this paper.
-        [1] They go into “{ $collection }” and are related to this paper.
-       *[other] They go into the { $collections } collections of this paper and are related to it.
+        [0] Они будут связаны с этой работой.
+        [1] Они попадут в «{ $collection }» и будут связаны с этой работой.
+       *[other] Они попадут во все коллекции этой работы ({ $collections }) и будут связаны с ней.
     }
-confirm-add-files = PDFs are downloaded according to your Zotero settings. You can stop at any time; what was added stays.
-confirm-add-retracted = Retracted among them: { $count }.
+confirm-add-files = PDF загружаются согласно настройкам Zotero. Можно остановить в любой момент; уже добавленное останется.
+confirm-add-retracted = Из них отозвано: { $count }.
 
 # the section “Citation Trail” in the side pane
 item-section-trail-head-text =
-    .label = Citation Trail
+    .label = Связи цитирования
 item-section-trail-sidenav-tooltip =
-    .tooltiptext = Citation trail
+    .tooltiptext = Связи цитирования
 section-refresh =
-    .tooltiptext = Read again
+    .tooltiptext = Прочитать заново
 section-more =
-    .tooltiptext = More
-trail = Citation trail
-tab-references = References
-tab-citations = Cited by
-tab-related = Related
-search = Search
-sort = Sort and filter
-close = Close
-settings = Settings…
-how-to = How to use
-how-to-text = Click for details, double-click to open, right-click for everything else. With the keyboard: Space for details, Enter to open, / to search.
+    .tooltiptext = Ещё
+trail = Связи цитирования
+tab-references = Литература
+tab-citations = Цитируют
+tab-related = Похожие
+search = Поиск
+sort = Сортировка и фильтр
+close = Закрыть
+settings = Настройки…
+compact = Компактный список
+loose = Исправления без записи ({ $count })
+loose-use =
+    { $number ->
+        [0] Применить к выбранной записи
+       *[other] Применить к записи { $number }
+    }
+loose-delete = Удалить это исправление
+how-to = Как пользоваться
+how-to-text = Щелчок — подробности, двойной щелчок — открыть, правая кнопка — всё остальное. С клавиатуры: пробел — подробности, Enter — открыть, / — поиск.
 
 # sort and filter
-order-printed = As printed
-order-usual = Usual order
-order-mentioned = Most mentioned here first
-order-cited = Most cited first
-order-newest = Newest first
-only-absent = Only papers not in the library
-only-held = Only papers in the library
-only-reviews = Only reviews
-clear-filter = Clear filter
-search-list = Search these { $count }
-search-citations = Search all { $count }
-search-papers = Search titles and abstracts
+order-printed = Как в тексте
+order-usual = Обычный порядок
+order-mentioned = Сначала чаще упоминаемые здесь
+order-cited = Сначала самые цитируемые
+order-newest = Сначала новые
+only-absent = Только работы не из библиотеки
+only-held = Только работы из библиотеки
+only-reviews = Только обзоры
+clear-filter = Сбросить фильтр
+search-list = Искать среди этих { $count }
+search-citations = Искать среди всех { $count }
+search-papers = Искать в названиях и аннотациях
 
 # what can be done with a whole list
 do-add-all =
     { $count ->
-        [0] Add all to library
-       *[other] Add all to library ({ $count })…
+        [0] Добавить всё в библиотеку
+       *[other] Добавить всё в библиотеку ({ $count })…
     }
-do-copy-list = Copy the whole list
-do-copy-shown = Copy the { $count } shown
-copy-text = Plain text
+do-copy-list = Копировать весь список
+do-copy-shown = Копировать показанное ({ $count })
+copy-text = Простой текст
 copy-markdown = Markdown
 copy-csv = CSV
-done-copied =
-    { $count ->
-        [one] 1 citation copied
-       *[other] { $count } citations copied
-    }
-do-reread-references = Read PDF and web again
-do-reread-citations = Look up citing papers again
-do-reread-related = Get recommendations again
-do-read-page = Read backwards from the current PDF page
+done-copied = Скопировано ссылок: { $count }
+do-reread-references = Заново прочитать PDF и сеть
+do-reread-citations = Заново найти цитирующие работы
+do-reread-related = Заново получить рекомендации
+do-read-page = Читать назад от текущей страницы PDF
 
 # the line below a list
-foot-shown = Showing { $shown } of { $total }
-show-all = Show all
-foot-seen = Showing { $seen }
-foot-seen-of = Showing { $seen } of { $total }
-foot-all = { $seen } in all
+foot-shown = Показано { $shown } из { $total }
+show-all = Показать все
+foot-seen = Показано: { $seen }
+foot-seen-of = Показано { $seen } из { $total }
+foot-all = Всего: { $seen }
 foot-seen-some =
     { $total ->
-        [0] { $shown } of the { $seen } seen so far
-       *[other] { $shown } of the first { $seen }, { $total } in all
+        [0] { $shown } из { $seen } просмотренных
+       *[other] { $shown } из первых { $seen }, всего { $total }
     }
-show-more = Show { $count } more
-show-more-unknown = Show more
-busy-more = Loading…
-foot-no-id = Add a DOI to get recommendations, too
-foot-silent = No answer from { $source }
-related-own = Related in Zotero
-related-tip = What both sources recommend comes first. The order says nothing about how similar or how good a paper is.
+show-more = Показать ещё { $count }
+show-more-unknown = Показать ещё
+busy-more = Загрузка…
+foot-no-id = Добавьте DOI, чтобы получать и рекомендации
+foot-silent = Нет ответа от { $source }
+related-own = Связано в Zotero
+cited-own = В вашей библиотеке ({ $count })
+cited-online = Найдено в сети
+related-tip = Сначала идёт то, что рекомендуют оба источника. Порядок не говорит ни о сходстве, ни о качестве работы.
 
 # what is going on and what went wrong
-busy-pdf = Reading the PDF; this is what the web has
-busy-references = Reading references
-busy-citations = Looking up who cites this paper
-busy-related = Getting recommendations
-failed-references = Some online sources did not answer. This is what is known so far.
-failed-citations = No connection. The rest is still missing.
-failed-related = The sources of recommendations did not answer
-note-partial = This list is not complete yet
-note-unsure = Some entries may be split wrongly. Please compare them with the PDF.
-note-unreviewed = The AI check did not finish. These are the entries as read on this computer.
-note-kept = Your corrections do not match the new result, so the list was kept as it was
+busy-pdf = PDF читается, пока показаны данные из сети
+busy-references = Чтение списка литературы
+busy-citations = Поиск работ, цитирующих эту
+busy-related = Получение рекомендаций
+failed-references = Некоторые источники в сети не ответили. Показано то, что известно на данный момент.
+failed-citations = Нет соединения. Остальное пока не получено.
+failed-related = Источники рекомендаций не ответили
+note-partial = Этот список ещё не полон
+note-unsure = Некоторые записи могли быть разделены неверно. Сверьте их с PDF.
+note-unreviewed = Проверка ИИ не завершена. Показаны записи, прочитанные на этом компьютере.
+note-loose = Исправления, которым нет записи в этом списке: { $count }. Они находятся в меню «Ещё».
 
 # when there is nothing to show
-read-now = Read now
-fill-in-doi = Fill in the DOI
-blank-unmatched = No matching papers
-blank-unmatched-words = None of these { $count } matches “{ $words }”.
-blank-unmatched-citations = No paper that cites this one matches “{ $words }”.
-blank-only-held = None of these { $count } is in your library yet.
-blank-only-absent = All of these { $count } are in your library.
-blank-only-reviews = No review was found among the papers that cite this one.
-blank-references = References not read yet
-blank-references-hint = The PDF is read first, then the online sources are asked.
-blank-offline = Online sources cannot be reached
-blank-offline-hint = Check your connection and try again.
-blank-nowhere = No references found
-blank-nowhere-hint = Neither the PDF nor the web has them. If every chapter has its own list, go to the last page of one first.
-blank-not-online = No online source has its references
-blank-open-pdf = Open the PDF, and they are read from the paper.
-blank-read-pdf = They can be read from the PDF. No need to open it.
-blank-add-pdf = Attach the PDF, and they can be read from the paper.
-blank-no-id-references = Its references cannot be looked up yet
-blank-no-id-or-pdf = Add a DOI, PMID or arXiv ID, or attach the PDF.
-blank-no-id = Add a DOI, PMID or arXiv ID to look it up.
-blank-no-id-citations = Without a DOI, citing papers cannot be found
-blank-no-id-related = Without a DOI, nothing can be recommended
-blank-citations = Citing papers not looked up yet
-blank-citations-hint = OpenAlex is asked first, then Semantic Scholar if it has no answer.
-blank-offline-citations = No connection, so citing papers are unknown
-blank-uncited = No citing papers found
-blank-uncited-hint = As far as { $source } knows.
-blank-related = No recommendations yet
-blank-related-hint = They come from OpenAlex and Semantic Scholar.
-blank-offline-related = No connection, so no recommendations
-blank-unrelated = Nothing recommended
+read-now = Прочитать сейчас
+fill-in-doi = Указать DOI
+blank-unmatched = Подходящих работ нет
+blank-unmatched-words = Среди этих { $count } нет совпадений с «{ $words }».
+blank-unmatched-citations = Среди работ, цитирующих эту, нет совпадений с «{ $words }».
+blank-only-held = Из этих { $count } в вашей библиотеке пока нет ни одной.
+blank-only-absent = Все эти { $count } есть в вашей библиотеке.
+blank-only-reviews = Среди работ, цитирующих эту, обзоров не найдено.
+blank-references = Список литературы ещё не прочитан
+blank-references-hint = Сначала читается PDF, затем опрашиваются источники в сети.
+blank-offline = Источники в сети недоступны
+blank-offline-hint = Проверьте соединение и попробуйте ещё раз.
+blank-nowhere = Список литературы не найден
+blank-nowhere-hint = Его нет ни в PDF, ни в сети. Если у каждой главы свой список, сначала перейдите на последнюю страницу одного из них.
+blank-not-online = В сети нет списка литературы этой работы
+blank-open-pdf = Откройте PDF, и список будет прочитан из работы.
+blank-read-pdf = Его можно прочитать из PDF, не открывая файл.
+blank-add-pdf = Приложите PDF, и список можно будет прочитать из работы.
+blank-no-id-references = Список литературы пока нельзя найти
+blank-no-id-or-pdf = Добавьте DOI, PMID или arXiv ID либо приложите PDF.
+blank-no-id = Добавьте DOI, PMID или arXiv ID для поиска.
+blank-no-id-citations = Без DOI цитирующие работы не найти
+blank-no-id-related = Без DOI рекомендаций не получить
+blank-citations = Цитирующие работы ещё не искали
+blank-citations-hint = Сначала опрашивается OpenAlex, затем Semantic Scholar, если ответа нет.
+blank-offline-citations = Нет соединения, цитирующие работы неизвестны
+blank-uncited = Цитирующих работ не найдено
+blank-uncited-hint = По данным { $source }.
+blank-related = Рекомендаций пока нет
+blank-related-hint = Их дают OpenAlex и Semantic Scholar.
+blank-offline-related = Нет соединения, поэтому нет рекомендаций
+blank-unrelated = Ничего не рекомендовано
 
 # details of a paper
-card-authors = { $names } et al.
-card-translate-tip = { $key } + click to translate the title
+card-authors = { $names } и др.
+card-translate-tip = { $key } + щелчок — перевести название
 card-cited =
     { $count ->
-        [one] citation
-       *[other] citations
+        [one] цитирование
+        [few] цитирования
+       *[other] цитирований
     }
 card-references =
     { $count ->
-        [one] reference
-       *[other] references
+        [one] ссылка
+        [few] ссылки
+       *[other] ссылок
     }
-card-asking = Looking for the abstract…
-card-from = From { $source }
-card-link = Relate
-card-page = Page { $page }
+card-mentions =
+    { $count ->
+        [one] упоминание здесь
+        [few] упоминания здесь
+       *[other] упоминаний здесь
+    }
+card-within = цитируют в вашей библиотеке
+card-notes =
+    { $count ->
+        [one] { $count } аннотация
+        [few] { $count } аннотации
+       *[other] { $count } аннотаций
+    }
+card-asking = Поиск аннотации к статье…
+card-from = Источник: { $source }
+card-link = Связать
+card-page = Страница { $page }
+trail-own = Эта работа, { $year }
+trail-bar = { $years }: { $count }
+trail-back = Вернуться к предыдущей работе
+trail-empty = Работа ещё не выбрана
+trail-empty-hint = Выберите работу в библиотеке, чтобы увидеть, на что она опирается и кто её цитирует.
+trail-held = В вашей библиотеке
+trail-absent = Пока нет
+trail-drag = Протяните, чтобы видеть только часть лет
+trail-years = Только { $years } · Показать все годы
+trail-undated = Без года, только в таблице: { $count }
+trail-citers =
+    { $count ->
+        [0] Никакая другая работа в вашей библиотеке её не цитирует
+       *[other] Цитируют в вашей библиотеке: { $count }
+    }
+trail-read = Прочитано списков: { $count }
+section-trail =
+    .tooltiptext = Связи цитирования
+blank-years = Среди этих { $count } нет работ за выбранные годы.
