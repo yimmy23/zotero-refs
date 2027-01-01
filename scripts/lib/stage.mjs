@@ -147,7 +147,12 @@ export function stage(window, options = {}) {
   const collections = (options.collections ?? []).map(
     ([id, name, parentID]) => new Collection(id, name, parentID),
   );
-  const library = { libraryID: 1, name: "My Library", editable: true };
+  const library = {
+    libraryID: 1,
+    name: "My Library",
+    editable: true,
+    async waitForDataLoad() {},
+  };
   const files = options.files ?? disk();
 
   // ---------- preferences ----------

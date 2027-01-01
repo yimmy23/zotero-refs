@@ -171,6 +171,89 @@ const tests = [
       assert.equal(await api.show({ itemID: 99999 }), false);
     },
   ],
+  [
+    "a library that Zotero loads later is counted as well",
+    async () => {
+      const app = await pane();
+      const { Items, Libraries } = app.Zotero;
+      const { refStorage, itemStateKey } = app.storage;
+      const cited = { DOI: "10.1000/g1", title: "A paper that is cited here" };
+      const paper = (libraryID, fields) =>
+        Object.assign(app.paper({ date: "2018", ...fields }), { libraryID });
+      const reads = async (libraryID, title) => {
+        const item = paper(libraryID, { title });
+        const refs = app.window.JSON.parse(
+          JSON.stringify([
+            {
+              authors: [],
+              title: cited.title,
+              identifiers: { DOI: cited.DOI },
+            },
+          ]),
+        );
+        await refStorage.set(item, "FUSED", refs, itemStateKey(item));
+      };
+      const mine = paper(1, cited);
+      const ours = paper(2, cited);
+      await reads(1, "One of my own");
+      await reads(2, "First of the group");
+      await reads(2, "Second of the group");
+
+      // As in Zotero (xpcom/data/dataObjects.js): the items of a library are
+      // loaded when it is opened for the first time, and asking for one of
+      // them before that throws.
+      let loaded = false;
+      const { getByLibraryAndKey } = Items;
+      Items.getByLibraryAndKey = (libraryID, key) => {
+        if (libraryID === 2 && !loaded)
+          throw new Error(`Item ${key} not yet loaded`);
+        return getByLibraryAndKey(libraryID, key);
+      };
+      const { get } = Libraries;
+      Libraries.get = (libraryID) => ({
+        ...get(libraryID),
+        libraryID,
+        async waitForDataLoad() {
+          if (libraryID === 2) loaded = true;
+        },
+      });
+
+      const { api } = app.addon;
+      assert.deepEqual(here(await api.citedWithin([mine.id])), [1]);
+      loaded = true; // the group is opened
+      assert.deepEqual(here(await api.citedWithin([ours.id])), [2]);
+
+      // The next start: nobody looks at the group, and it stays in the file.
+      const saved = () =>
+        app.window.IOUtils.readUTF8("/synthetic/refs-cache/citing.json", {
+          decompress: true,
+        }).then((text) => Object.keys(JSON.parse(text).papers).length);
+      await app.plugin.default.onShutdown();
+      assert.equal(await saved(), 3);
+      const next = await pane({ files: app.files });
+      const again = next.Zotero.Libraries.get;
+      next.Zotero.Libraries.get = (libraryID) => ({ ...again(1), libraryID });
+      next.paper({ title: "Another that cites it", date: "2020" });
+      const { api: later } = next.addon;
+      await later.citedWithin([next.host.id]);
+      await next.storage.refStorage.set(
+        next.host,
+        "FUSED",
+        next.window.JSON.parse(
+          JSON.stringify([
+            {
+              authors: [],
+              title: cited.title,
+              identifiers: { DOI: cited.DOI },
+            },
+          ]),
+        ),
+        next.storage.itemStateKey(next.host),
+      );
+      await next.plugin.default.onShutdown();
+      assert.ok((await saved()) >= 2, "the two of the group");
+    },
+  ],
 ];
 
 await runPanes(tests);
