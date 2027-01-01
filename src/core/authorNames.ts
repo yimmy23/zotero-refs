@@ -69,7 +69,7 @@ export function parseAuthorName(raw: string): ParsedAuthorName | undefined {
   const tokens = name.split(/\s+/);
   if (tokens.length === 1) return finish(name);
   const initial = (token: string) =>
-    /^(?:[A-Z]\.)+$/.test(token) || /^[A-Z]{1,3}$/.test(token);
+    /^[A-Z](?:\.\p{Pd}?[A-Z])*\.?$/u.test(token) || /^[A-Z]{1,3}$/.test(token);
   // "LI Y" / "CHU AB" can be a short uppercase surname plus initials.
   // Without a full-name token or comma, retain the supplied name intact.
   if (tokens.every(initial)) return { lastName: value, fieldMode: 1 };

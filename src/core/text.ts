@@ -307,6 +307,42 @@ const PERSON = new RegExp(
   "u",
 );
 
+const SUFFIX = "(?:Jr|Sr|II|III|IV|2nd|3rd|4th)";
+/** "Siegel, R.L.", "Pignon, J.-P.", "de Castro, G., Jr." */
+const INVERTED = new RegExp(
+  `^(\\p{L}[\\p{L}’'\\p{Pd}.]*(?:\\s+[\\p{L}’'\\p{Pd}]+){0,4}),\\s*((?:\\p{Lu}\\p{Ll}?\\.[\\s\\p{Pd}]*){1,5}|\\p{Lu}{1,3})(?:,?\\s*(${SUFFIX})\\.?)?$`,
+  "u",
+);
+
+/**
+ * Names set apart by semicolons, as MDPI and ACS print them. The comma stands
+ * inside a name there, and is kept: it says where the family name ends. Every
+ * one has to be a name, or nothing is.
+ */
+function semicolonAuthors(names: string): string[] | undefined {
+  if (!names.includes(";")) return undefined;
+  const found = names.trim().split(/\s*;\s*(?:(?:and|&)\s+)?/);
+  return found.every((name) => INVERTED.test(name)) ? found : undefined;
+}
+
+/**
+ * ACS may leave the title out: "Bioorg. Med. Chem. Lett. 1998, 8, 619." Then
+ * there is nothing but single, mostly cut off words before the numbers, or the
+ * book that a chapter is in.
+ */
+function isVenueAlone(rest: string) {
+  if (/^In:?\s/.test(rest)) return true;
+  // the last year: one can stand in a title, too
+  const before = rest.replace(
+    /[\s,(]*\b(?:1[6-9]|20)\d{2}\b(?!.*\b(?:1[6-9]|20)\d{2}\b).*$/,
+    "",
+  );
+  const parts = before.split(/\.\s*/).filter(Boolean);
+  return parts.length === 1
+    ? before.split(/\s+/).length < 4 && !before.includes(";")
+    : parts.every((part) => !/\s/.test(part.replace(/^(?:of|the)\s/, "")));
+}
+
 /** A printed citation is not structured metadata. Only split at supported
  * author/date/document-type boundaries; never rank sentences by their length.
  */
@@ -336,8 +372,16 @@ function citationAuthors(value: string): string[] | undefined {
   )
     return undefined;
   const abbreviated = /\bet\s+al\.?$|(?:等|ほか)\.?$/i.test(authorText);
-  const names = authorText
-    .replace(/[,;\s]*(?:\bet\s+al\.?|等|ほか)[.,\s]*$/i, "")
+  const named = authorText.replace(
+    /[,;\s]*(?:\bet\s+al\.?|等|ほか)[.,\s]*$/i,
+    "",
+  );
+  const set = semicolonAuthors(named);
+  if (set) {
+    if (abbreviated) set[set.length - 1] += " et al.";
+    return set;
+  }
+  const names = named
     // APA's comma between a surname and its initials is part of one name.
     .replace(
       /([\p{L}’'\p{Pd}]),\s*((?:[A-Z]\.?[\s]*){1,5})(?=,|&|(?:2nd|3rd|4th)\b|$)/gu,
@@ -581,7 +625,11 @@ export function parseRefText(text: string): {
       if (
         parsed &&
         suffix &&
-        !/^(?:[,;&]|[A-Z]\.(?:\s|,)|(?:and|et\s+al)\b)/.test(suffix)
+        !/^(?:[,;&]|[A-Z]\.(?:\s|,)|(?:[\p{Pd}\s]?[A-Z]\.)+;|(?:and|et\s+al)\b)/u.test(
+          suffix,
+        ) &&
+        // "Zheng, Y.-G." between semicolons
+        !(/^\p{Pd}[A-Z]\./u.test(suffix) && body.slice(0, end).includes(";"))
       ) {
         authors = parsed;
         rest = suffix;
@@ -590,6 +638,18 @@ export function parseRefText(text: string): {
     }
   }
   if (!authors || !rest) return unsplitCitation(raw, currentYear);
+  if (!year && body.slice(0, body.length - rest.length).includes(";")) {
+    if (isVenueAlone(rest)) return unsplitCitation(raw, currentYear);
+    // "Title. In Book; Editor, A., Ed.; Publisher: City, 2006"
+    const chapter = /^(.{4,}?[.?!])\s+In:?\s+(\p{Lu}[^;]{3,}?);/u.exec(rest);
+    if (chapter)
+      return {
+        title: chapter[1].replace(/\.$/, ""),
+        authors,
+        year: years.findLast((match) => match.index! > body.indexOf(rest))?.[1],
+        publicationVenue: chapter[2].replace(/[\s,.]+$/, ""),
+      };
+  }
 
   const documentType = rest.match(
     /\[\s*(?:J|M|C|D|R|N|EB)(?:\s*\/\s*OL)?\s*\]/i,

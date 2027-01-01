@@ -79,6 +79,10 @@ test("author names preserve initials, particles, comma forms, suffixes and singl
     ["CHU AB", { lastName: "CHU AB", fieldMode: 1 }],
     ["CHU A B", { lastName: "CHU A B", fieldMode: 1 }],
     ["LI, Y", { firstName: "Y", lastName: "LI" }],
+    // as a citation is split, without the last full stop
+    ["Siegel R.L", { firstName: "R.L", lastName: "Siegel" }],
+    ["Pignon J.-P", { firstName: "J.-P", lastName: "Pignon" }],
+    ["J.-P. Pignon", { firstName: "J.-P.", lastName: "Pignon" }],
   ])
     assert.deepEqual(
       JSON.parse(JSON.stringify(parseAuthorName(name))),
