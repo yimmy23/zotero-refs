@@ -1,58 +1,10 @@
-item-section-references-head-text =
-    .label = Список литературы
-item-section-references-sidenav-tooltip =
-    .tooltiptext = Список литературы
-item-section-citations-head-text =
-    .label = Цитируется в
-item-section-citations-sidenav-tooltip =
-    .tooltiptext = Работы, цитирующие этот элемент
-item-section-related-head-text =
-    .label = Рекомендуемые статьи
-item-section-related-sidenav-tooltip =
-    .tooltiptext = Рекомендуемые статьи
-item-section-graph-head-text =
-    .label = Граф цитирования
-item-section-graph-sidenav-tooltip =
-    .tooltiptext = Граф цитирования этого элемента
-
-panel-count-suffix = ссылок на литературу
-panel-no-source = Нет источника ссылок: откройте PDF в программе чтения или добавьте к элементу DOI / arXiv / PMID
 panel-api-fail = Веб-API не вернули ссылок
 panel-copy-all-done = Все ссылки скопированы
-panel-copy-all-tip = Двойной щелчок — скопировать все ссылки
-panel-refresh-tip = Щелчок: обновить · Долгое нажатие: загрузить без кэша · Ctrl+щелчок: разобрать с текущей страницы (диссертации)
 panel-parsing = Разбор PDF…
 panel-requesting = Загрузка ссылок…
-panel-copied = Скопировано
-popup-source-local = Локально (разобрано из текста ссылки)
-panel-import-all = Импортировать все
-panel-import-all-tip = Импортировать все (или отфильтрованные) ссылки в библиотеку и связать их с этим элементом
-panel-export-tip = Копировать список — щелчок: простой текст · Ctrl+щелчок: Markdown · Shift+щелчок: CSV
-panel-export-done = Ссылки скопированы
-panel-search-placeholder = Фильтр ссылок…
-panel-cached = Кэш
-row-api-only-tip = Найдено только в сети — не соответствует ни одной записи в PDF
 
-citations-count-suffix = цитирований
-citations-load-more = Загрузить ещё
-citations-load = Загрузить цитирующие статьи
-
-related-count-suffix = связанных статей
-related-refresh = Обновить
-related-search-placeholder = Фильтр связанных статей…
-related-refresh-tip = Получить новые рекомендации
 related-manual = Связано в Zotero
-related-manual-tip = Существующая связь, созданная вручную, а не рекомендация алгоритма.
 related-source-rank = { $source } #{ $rank }
-related-ranking = Сводные рекомендации · { $sources }
-related-ranking-tip = Объединяет места в списках источников методом взаимных рангов. Места и порядок не означают вероятность сходства или качество доказательств. Число цитирований не учитывается.
-related-loading-more = Загрузка других источников · { $sources }
-related-partial = Часть рекомендаций · { $sources }
-related-no-identifier = Добавьте DOI, PMID или идентификатор arXiv, чтобы увидеть рекомендации из сети.
-
-graph-loading = Построение графа цитирования…
-graph-unavailable = Граф цитирования недоступен. Проверьте DOI / PMID или повторите попытку.
-graph-rebuild = Построить заново
 
 menu-references =
     .label = Список литературы
@@ -63,13 +15,6 @@ menu-import-refs =
 menu-copy-refs =
     .label = Копировать ссылки
 
-graph-legend-origin = Эта статья
-graph-legend-reference = Ссылка
-graph-legend-citation = Цитирует её
-graph-legend-related = Рекомендация OpenAlex
-graph-legend-hint = Закрашено: есть в библиотеке · Стрелка: цитирование
-graph-legend-edge-tip = Закрашенный узел: есть в библиотеке. Стрелка: цитирующая работа → цитируемая. Пунктир: рекомендация OpenAlex (не подтверждённое цитирование). Тонкая линия: библиографическое сочетание (общие ссылки).
-
 import-confirm = Импортировать ссылки ({ $count }) в библиотеку и связать их с этим элементом? Вложения загружаются согласно настройкам Zotero. Чтобы остановить, щёлкните окно хода выполнения.
 import-cancel-hint = Щёлкните здесь, чтобы остановить
 import-stopping = Остановка — завершается обработка текущей ссылки…
@@ -78,64 +23,17 @@ import-finished = Импортировано и связано: { $ok }
 import-failed = Не удалось импортировать: { $count }
 import-failed-more = … и ещё { $count }
 
-row-tip = Щелчок: копировать · Долгое нажатие: изменить · Ctrl/⌘+щелчок: показать в библиотеке или открыть в сети · Наведение: подробности
-row-tip-readonly = Щелчок: копировать · Ctrl/⌘+щелчок: показать в библиотеке или открыть в сети · Наведение: подробности
-row-import-tip = Импортировать в библиотеку и связать с этим элементом · Ctrl/⌘+щелчок: выбрать коллекции
-row-relate-tip = Связать с уже имеющимся в библиотеке элементом · Ctrl/⌘+щелчок: выбрать коллекции
-row-unlink-tip = Удалить связь (элемент останется в библиотеке)
-row-details = Подробности
-row-details-tip = Открыть подробности · Alt+Enter на ссылке · Escape — назад
 retracted-badge = Отозвана
 retracted-tip = Отмечена как отозванная в OpenAlex / PubMed
 retracted-import-confirm = Эта работа отмечена как отозванная. Всё равно импортировать?
-citations-filter-placeholder = Фильтр цитирующих работ…
-graph-menu-import = Импортировать в библиотеку и связать
-graph-menu-locate = Показать в библиотеке
-graph-menu-open-doi = Открыть DOI
-graph-menu-pubmed = Открыть в PubMed
-graph-menu-scholar = Искать в Google Scholar
-graph-menu-copy = Копировать ссылку
-graph-menu-recenter = Построить граф вокруг этой работы
-graph-back-home = Вернуться к этому элементу
-graph-centered-on = Центр графа:
-popup-import = + Импорт
 
 # chip tooltips — one unified label per concept, never a raw API field name
 tag-cited-tip = Число цитирований ({ $source })
 tag-refcount-tip = Число ссылок ({ $source })
-tag-download-tip = Загрузки с CNKI
-tag-oa-tip = Открытый доступ ({ $status })
-tag-oa-pdf-tip = Полный текст PDF в открытом доступе
-tag-scholar-tip = Искать это название в Google Scholar
-tag-pubmed-search-tip = Искать это название в PubMed
-popup-untitled = Ссылка
-
-# source-badge tooltips
-source-tip-pdf = Разобрано из текстового слоя PDF
-source-tip-crossref = Crossref — метаданные официального агентства регистрации DOI
-source-tip-semanticscholar = Semantic Scholar — исследовательский инструмент на основе ИИ от Allen Institute for AI
-source-tip-openalex = OpenAlex — полностью открытый каталог научных работ
-source-tip-pubmed = PubMed — биомедицинская литература NLM
-source-tip-unpaywall = Unpaywall — сведения об открытом доступе
-source-tip-readpaper = ReadPaper — платформа для чтения статей
-source-tip-connectedpapers = Connected Papers — наглядный поиск научных статей
-source-tip-cnki = CNKI — Национальная инфраструктура знаний Китая
-source-tip-arxiv = arXiv — архив препринтов в открытом доступе
-source-tip-zotero = Эта работа есть в библиотеке Zotero
 
 # progress-window headlines / lines
 progress-refs = Список литературы
-progress-refs-local = [Локально] Ссылки
-progress-refs-pending = [Ожидание] Ссылки
 progress-refs-done = [Готово] Ссылки
-progress-refs-fail = [Ошибка] Ссылки
-progress-searching-url = Поиск URL
-progress-no-url = URL не найден
-progress-importing = Импорт ссылки…
-progress-import-done = [Готово] Импорт
-progress-import-fail = [Ошибка] Импорт
-progress-unlinking = Удаление связи
-progress-unlinked = Удалено
 panel-requesting-source = Загрузка ссылок из { $source }…
 importer-search-doi = Поиск DOI
 importer-importing = Импорт
@@ -144,75 +42,24 @@ parser-read-text = Чтение текста
 parser-analyze = Анализ вёрстки
 parser-review = Проверка границ ссылок…
 parser-done = Готово
-graph-status-lookup = Поиск работы в OpenAlex…
-graph-status-refs = Загрузка ссылок: { $count }…
-graph-status-citing = Загрузка цитирующих работ…
-graph-status-related = Загрузка связанных работ…
-graph-status-match = Сопоставление с библиотекой…
-graph-status-edges = Создание связей…
-graph-status-ready = Граф готов: узлов — { $nodes }, связей — { $edges }
 
-panel-clear-search = Очистить фильтр
-panel-no-matches = Нет статей, подходящих под фильтр. Попробуйте меньше слов.
-panel-loading = Загрузка ссылок…
-panel-ready = Нажмите «Обновить», чтобы загрузить ссылки этой статьи.
-panel-empty = Ссылки не найдены. Откройте PDF или проверьте DOI, PMID или идентификатор arXiv элемента, затем обновите.
-panel-not-found = В онлайн-источниках нет списка литературы этого элемента. Проверьте идентификаторы или откройте PDF и обновите.
-panel-not-found-pdf = Список литературы не найден ни в PDF, ни в онлайн-источниках.
-panel-load-failed = Не удалось загрузить результаты. Повторите попытку.
-panel-retry = Повторить
-panel-refresh = Обновить
-panel-check-boundaries = Неполные результаты. Проверьте границы ссылок.
-panel-review-failed = Проверка не завершена. Локальные результаты сохранены.
-panel-edits-preserved = Изменённый список сохранён: после обновления часть ссылок не удалось сопоставить
-panel-actions = Другие действия
-panel-fetch-fresh = Загрузить заново · без кэша
-panel-from-page = Разобрать с текущей страницы PDF
-panel-export-text = Копировать список как простой текст
-panel-export-markdown = Копировать список как Markdown
-panel-export-csv = Копировать список как CSV
-citations-empty = Этот источник не вернул цитирующих работ.
-citations-ready = Нажмите кнопку ниже, чтобы найти статьи, цитирующие этот элемент.
 panel-partial = Неполные результаты
-panel-pdf-pending = Ранее сохранённые результаты · загрузка PDF
-related-empty = Связанных статей пока нет. Обновите, чтобы найти рекомендации.
-related-empty-result = Эти источники не вернули рекомендаций.
-related-partial-empty = Ответившие источники не дали рекомендаций; другие источники недоступны.
 popup-detail-label = Сведения о ссылке
 popup-translate-failed = Не удалось перевести
-popup-publication-label = Публикация
-popup-notes-label = Заметки
 popup-abstract-label = Аннотация
 popup-citation-label = Исходная ссылка
 popup-copy = Копировать
-popup-copy-tip = Копировать полный текст
 popup-translate = Перевести
 popup-translating = Перевод…
 popup-original = Оригинал
-popup-sources-label = Источники
-graph-nodes = Узлы
-popup-first-authors-label = Первый автор
 popup-corresponding-authors-label = Автор для переписки
 popup-link-pdf = Полный текст
-popup-fulltext-tip = Открыть доступный полный текст
 popup-link-doi = Страница статьи
 popup-link-pubmed = PubMed
 popup-link-scholar = Google Scholar
-popup-link-zotero = Показать в Zotero
-popup-open-reader = Открыть в программе чтения Zotero
-popup-cited-count = Цитирований: { $count }
-popup-reference-count = Ссылок: { $count }
-popup-first-listed-author-label = Первый в списке авторов
 popup-last-listed-author-label = Последний в списке авторов
 popup-cofirst-authors-label = Равный вклад первых авторов
-popup-cocorresponding-authors-label = Равноправные авторы для переписки
-popup-abstract-source = Аннотация: { $source }
 
-popup-rank = Показатели журнала
-panel-help = Подсказки по управлению
-panel-help-close = Закрыть подсказки по управлению
-panel-help-body = Щелчок — копировать · Долгое нажатие — изменить · Наведение — подробности
-    { $key } + щелчок — показать в библиотеке или открыть в сети
 api-pending = Ожидает сохранения
 api-saved = Сохранено
 api-unsaved = Не сохранено
@@ -224,3 +71,292 @@ api-limited = Достигнут предел частоты или квоты
 api-configuration = Проверьте модель и адрес API
 api-network = Не удалось подключиться. Повторите попытку позже.
 api-unexpected = Неожиданный ответ. Проверьте настройки и формат вывода.
+
+# one row of a list
+row-cited = Цитирований: { $count }
+row-unnamed = Название не распознано, показано как в тексте
+row-online-only = Найдено только в сети, не в PDF: { $count }
+row-working = Выполняется…
+row-held = В вашей библиотеке
+row-link = Связать с этой работой
+row-copy = Копировать ссылку
+row-more = Другие действия
+row-edit = Исправить эту ссылку
+row-edit-hint = Enter — сохранить, Esc — отменить
+row-mentions = Упоминаний в этой работе: { $count }
+row-within = Цитируют в вашей библиотеке: { $count }
+reading-unread = Не прочитано
+reading-to-read = К прочтению
+reading-reading = Читаю
+reading-read = Прочитано
+reading-not-reading = Не буду читать
+
+# what can be done
+do-add =
+    { $count ->
+        [1] Добавить в библиотеку
+       *[other] Добавить в библиотеку ({ $count })
+    }
+do-add-linked =
+    { $count ->
+        [1] Добавить в библиотеку и связать
+       *[other] Добавить в библиотеку и связать ({ $count })
+    }
+do-collection = Добавить в коллекцию
+do-open-pdf = Открыть PDF
+do-read-pdf = Прочитать PDF
+do-reveal = Показать в библиотеке
+do-unlink =
+    { $count ->
+        [1] Удалить связь
+       *[other] Удалить связи ({ $count })
+    }
+do-follow = Перейти к её цитированиям
+do-find-entry = Показать № { $number } в PDF
+do-open-page = Открыть веб-страницу
+do-copy =
+    { $count ->
+        [1] Копировать ссылку
+       *[other] Копировать ссылки ({ $count })
+    }
+do-copy-words = Копировать выделенный текст
+do-correct = Исправить эту ссылку…
+
+# notices
+search-clear = Очистить поиск
+notice-elsewhere = «{ $paper }»: { $text }
+busy-adding = Добавление в библиотеку: { $done } / { $total }
+busy-stopping = Остановка после этой работы
+busy-undo = Отмена
+busy-page = Поиск веб-страницы
+stop = Остановить
+undo = Отменить
+retry = Повторить
+search-scholar = Искать в Google Scholar
+done-added =
+    { $count ->
+        [1] Добавлено: { $name }
+       *[other] Добавлено работ: { $count }
+    }
+done-added-linked =
+    { $count ->
+        [1] Добавлено и связано: { $name }
+       *[other] Добавлено и связано работ: { $count }
+    }
+done-linked =
+    { $count ->
+        [1] Связано: { $name }
+       *[other] Связано работ: { $count }
+    }
+done-unlinked =
+    { $count ->
+        [1] Связь удалена: { $name }
+       *[other] Удалено связей: { $count }
+    }
+done-partly = Добавлено: { $added }, не удалось: { $failed }
+done-stopped = Остановлено. Добавлено: { $added }, осталось: { $left }
+show-failed = Показать эти работы ({ $count })
+failed-add =
+    { $count ->
+        [1] Не удалось добавить: { $name }
+       *[other] Не удалось добавить ни одной работы из { $count }
+    }
+failed-page = Веб-страница не найдена: { $name }
+failed-action = Не получилось. Попробуйте ещё раз.
+
+# asked before many papers are added at once
+confirm-add-title = Добавить работы в библиотеку ({ $count })?
+confirm-add-yes = Добавить ({ $count })
+confirm-add =
+    { $collections ->
+        [0] Они не попадут ни в одну коллекцию.
+        [1] Они попадут в «{ $collection }».
+       *[other] Коллекций, в которые они попадут: { $collections }.
+    }
+confirm-add-linked =
+    { $collections ->
+        [0] Они будут связаны с этой работой.
+        [1] Они попадут в «{ $collection }» и будут связаны с этой работой.
+       *[other] Они попадут во все коллекции этой работы ({ $collections }) и будут связаны с ней.
+    }
+confirm-add-files = PDF загружаются согласно настройкам Zotero. Можно остановить в любой момент; уже добавленное останется.
+confirm-add-retracted = Из них отозвано: { $count }.
+
+# the section “Citation Trail” in the side pane
+item-section-trail-head-text =
+    .label = Связи цитирования
+item-section-trail-sidenav-tooltip =
+    .tooltiptext = Связи цитирования
+section-refresh =
+    .tooltiptext = Прочитать заново
+section-more =
+    .tooltiptext = Ещё
+trail = Связи цитирования
+tab-references = Литература
+tab-citations = Цитируют
+tab-related = Похожие
+search = Поиск
+sort = Сортировка и фильтр
+close = Закрыть
+settings = Настройки…
+compact = Компактный список
+loose = Исправления без записи ({ $count })
+loose-use =
+    { $number ->
+        [0] Применить к выбранной записи
+       *[other] Применить к записи { $number }
+    }
+loose-delete = Удалить это исправление
+how-to = Как пользоваться
+how-to-text = Щелчок — подробности, двойной щелчок — открыть, правая кнопка — всё остальное. С клавиатуры: пробел — подробности, Enter — открыть, / — поиск.
+
+# sort and filter
+order-printed = Как в тексте
+order-usual = Обычный порядок
+order-mentioned = Сначала чаще упоминаемые здесь
+order-cited = Сначала самые цитируемые
+order-newest = Сначала новые
+only-absent = Только работы не из библиотеки
+only-held = Только работы из библиотеки
+only-reviews = Только обзоры
+clear-filter = Сбросить фильтр
+search-list = Искать среди этих { $count }
+search-citations = Искать среди всех { $count }
+search-papers = Искать в названиях и аннотациях
+
+# what can be done with a whole list
+do-add-all =
+    { $count ->
+        [0] Добавить всё в библиотеку
+       *[other] Добавить всё в библиотеку ({ $count })…
+    }
+do-copy-list = Копировать весь список
+do-copy-shown = Копировать показанное ({ $count })
+copy-text = Простой текст
+copy-markdown = Markdown
+copy-csv = CSV
+done-copied = Скопировано ссылок: { $count }
+do-reread-references = Заново прочитать PDF и сеть
+do-reread-citations = Заново найти цитирующие работы
+do-reread-related = Заново получить рекомендации
+do-read-page = Читать назад от текущей страницы PDF
+
+# the line below a list
+foot-shown = Показано { $shown } из { $total }
+show-all = Показать все
+foot-seen = Показано: { $seen }
+foot-seen-of = Показано { $seen } из { $total }
+foot-all = Всего: { $seen }
+foot-seen-some =
+    { $total ->
+        [0] { $shown } из { $seen } просмотренных
+       *[other] { $shown } из первых { $seen }, всего { $total }
+    }
+show-more = Показать ещё { $count }
+show-more-unknown = Показать ещё
+busy-more = Загрузка…
+foot-no-id = Добавьте DOI, чтобы получать и рекомендации
+foot-silent = Нет ответа от { $source }
+related-own = Связано в Zotero
+cited-own = В вашей библиотеке ({ $count })
+cited-online = Найдено в сети
+related-tip = Сначала идёт то, что рекомендуют оба источника. Порядок не говорит ни о сходстве, ни о качестве работы.
+
+# what is going on and what went wrong
+busy-pdf = PDF читается, пока показаны данные из сети
+busy-references = Чтение списка литературы
+busy-citations = Поиск работ, цитирующих эту
+busy-related = Получение рекомендаций
+failed-references = Некоторые источники в сети не ответили. Показано то, что известно на данный момент.
+failed-citations = Нет соединения. Остальное пока не получено.
+failed-related = Источники рекомендаций не ответили
+note-partial = Этот список ещё не полон
+note-unsure = Некоторые записи могли быть разделены неверно. Сверьте их с PDF.
+note-unreviewed = Проверка ИИ не завершена. Показаны записи, прочитанные на этом компьютере.
+note-loose = Исправления, которым нет записи в этом списке: { $count }. Они находятся в меню «Ещё».
+
+# when there is nothing to show
+read-now = Прочитать сейчас
+fill-in-doi = Указать DOI
+blank-unmatched = Подходящих работ нет
+blank-unmatched-words = Среди этих { $count } нет совпадений с «{ $words }».
+blank-unmatched-citations = Среди работ, цитирующих эту, нет совпадений с «{ $words }».
+blank-only-held = Из этих { $count } в вашей библиотеке пока нет ни одной.
+blank-only-absent = Все эти { $count } есть в вашей библиотеке.
+blank-only-reviews = Среди работ, цитирующих эту, обзоров не найдено.
+blank-references = Список литературы ещё не прочитан
+blank-references-hint = Сначала читается PDF, затем опрашиваются источники в сети.
+blank-offline = Источники в сети недоступны
+blank-offline-hint = Проверьте соединение и попробуйте ещё раз.
+blank-nowhere = Список литературы не найден
+blank-nowhere-hint = Его нет ни в PDF, ни в сети. Если у каждой главы свой список, сначала перейдите на последнюю страницу одного из них.
+blank-not-online = В сети нет списка литературы этой работы
+blank-open-pdf = Откройте PDF, и список будет прочитан из работы.
+blank-read-pdf = Его можно прочитать из PDF, не открывая файл.
+blank-add-pdf = Приложите PDF, и список можно будет прочитать из работы.
+blank-no-id-references = Список литературы пока нельзя найти
+blank-no-id-or-pdf = Добавьте DOI, PMID или arXiv ID либо приложите PDF.
+blank-no-id = Добавьте DOI, PMID или arXiv ID для поиска.
+blank-no-id-citations = Без DOI цитирующие работы не найти
+blank-no-id-related = Без DOI рекомендаций не получить
+blank-citations = Цитирующие работы ещё не искали
+blank-citations-hint = Сначала опрашивается OpenAlex, затем Semantic Scholar, если ответа нет.
+blank-offline-citations = Нет соединения, цитирующие работы неизвестны
+blank-uncited = Цитирующих работ не найдено
+blank-uncited-hint = По данным { $source }.
+blank-related = Рекомендаций пока нет
+blank-related-hint = Их дают OpenAlex и Semantic Scholar.
+blank-offline-related = Нет соединения, поэтому нет рекомендаций
+blank-unrelated = Ничего не рекомендовано
+
+# details of a paper
+card-authors = { $names } и др.
+card-translate-tip = { $key } + щелчок — перевести название
+card-cited =
+    { $count ->
+        [one] цитирование
+        [few] цитирования
+       *[other] цитирований
+    }
+card-references =
+    { $count ->
+        [one] ссылка
+        [few] ссылки
+       *[other] ссылок
+    }
+card-mentions =
+    { $count ->
+        [one] упоминание здесь
+        [few] упоминания здесь
+       *[other] упоминаний здесь
+    }
+card-within = цитируют в вашей библиотеке
+card-notes =
+    { $count ->
+        [one] { $count } аннотация
+        [few] { $count } аннотации
+       *[other] { $count } аннотаций
+    }
+card-asking = Поиск аннотации к статье…
+card-from = Источник: { $source }
+card-link = Связать
+card-page = Страница { $page }
+trail-own = Эта работа, { $year }
+trail-bar = { $years }: { $count }
+trail-back = Вернуться к предыдущей работе
+trail-empty = Работа ещё не выбрана
+trail-empty-hint = Выберите работу в библиотеке, чтобы увидеть, на что она опирается и кто её цитирует.
+trail-held = В вашей библиотеке
+trail-absent = Пока нет
+trail-drag = Протяните, чтобы видеть только часть лет
+trail-years = Только { $years } · Показать все годы
+trail-undated = Без года, только в таблице: { $count }
+trail-citers =
+    { $count ->
+        [0] Никакая другая работа в вашей библиотеке её не цитирует
+       *[other] Цитируют в вашей библиотеке: { $count }
+    }
+trail-read = Прочитано списков: { $count }
+section-trail =
+    .tooltiptext = Связи цитирования
+blank-years = Среди этих { $count } нет работ за выбранные годы.

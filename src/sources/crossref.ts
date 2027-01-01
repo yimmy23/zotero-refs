@@ -1,6 +1,4 @@
 import { http, politeEmail } from "../core/http";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
 import { normalizeAbstractText } from "../core/abstractText";
 import {
   identifiersToURL,
@@ -9,13 +7,14 @@ import {
   refTextToInfo,
   cleanText,
 } from "../core/text";
-import type { Identifiers, MetaSource, RefItem, RefTag } from "../core/types";
+import type { Identifiers, MetaSource, RefItem } from "../core/types";
 import type { SourceRequestOptions } from "../core/types";
 import { authorFamilyName } from "../core/authorNames";
 
 /**
  * Crossref (api.crossref.org) — the official DOI registration agency
- * metadata source. Free, no key required; a `mailto` param buys access to
+ * metadata source. Free, no key required. The reader may leave
+ * an address in the settings; a `mailto` param with it buys access to
  * Crossref's "polite pool" (faster, more reliable rate limits).
  */
 
@@ -31,8 +30,10 @@ const TYPE_MAP: Record<string, string> = {
 };
 
 function withMailto(url: string): string {
+  const email = politeEmail();
+  if (!email) return url;
   const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}mailto=${encodeURIComponent(politeEmail())}`;
+  return `${url}${sep}mailto=${encodeURIComponent(email)}`;
 }
 
 /** Map a single `message.reference[]` entry to a RefItem. */
@@ -110,17 +111,9 @@ function mapWork(w: any): RefItem {
   const year = dateParts?.[0] !== undefined ? String(dateParts[0]) : undefined;
   const publishDate = dateParts?.length ? dateParts.join("-") : undefined;
 
-  const refCount = w["is-referenced-by-count"];
-  const tags: RefTag[] =
-    typeof refCount === "number" && refCount > 0
-      ? [
-          {
-            text: refCount,
-            color: CITED_CHIP_COLOR,
-            tip: getString("tag-cited-tip", { args: { source: "Crossref" } }),
-          },
-        ]
-      : [];
+  const citedCount = w["is-referenced-by-count"];
+  // 0 means that the publisher deposited no list, not that there is none.
+  const referenceCount = Number(w["reference-count"]) || undefined;
 
   const references: RefItem[] | undefined = Array.isArray(w.reference)
     ? w.reference.map((r: any, i: number) => mapReference(r, i))
@@ -139,12 +132,18 @@ function mapWork(w: any): RefItem {
         : undefined,
     publishDate,
     issn: Array.isArray(w.ISSN) ? w.ISSN.join(" ") : undefined,
+    venueShort:
+      cleanText(
+        Array.isArray(w["short-container-title"])
+          ? w["short-container-title"][0]
+          : undefined,
+      ) || undefined,
     primaryVenue: cleanText(
       Array.isArray(w["container-title"]) ? w["container-title"][0] : undefined,
     ),
     source: "crossref",
-    citationCount: typeof refCount === "number" ? refCount : undefined,
-    tags: tags.length ? tags : undefined,
+    citationCount: typeof citedCount === "number" ? citedCount : undefined,
+    referenceCount,
     references,
   };
 }

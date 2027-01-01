@@ -1,42 +1,24 @@
-import { config } from "../package.json";
-import { ColumnOptions, DialogHelper } from "zotero-plugin-toolkit";
+import type { RefsAPI } from "./api";
 import hooks from "./hooks";
 import { createZToolkit } from "./utils/ztoolkit";
 
-class Addon {
-  public data: {
+/** One loaded copy of Refs. During an update there are two for a moment. */
+export interface RefsCopy {
+  hooks: typeof hooks;
+  /** what other plugins can read, while this copy is running */
+  api?: RefsAPI;
+  data: {
+    /** false from the moment this copy starts to shut down */
     alive: boolean;
-    config: typeof config;
-    // Env type, see build.js
-    env: "development" | "production";
-    initialized?: boolean;
+    /** true once every startup step has run */
+    initialized: boolean;
     ztoolkit: ZToolkit;
-    locale?: {
-      current: any;
-    };
-    prefs?: {
-      window: Window;
-      columns: Array<ColumnOptions>;
-      rows: Array<{ [dataKey: string]: string }>;
-    };
-    dialog?: DialogHelper;
+    /** the messages of addon.ftl in Zotero's language */
+    locale?: { current: any };
   };
-  // Lifecycle hooks
-  public hooks: typeof hooks;
-  // APIs
-  public api: object;
-
-  constructor() {
-    this.data = {
-      alive: true,
-      config,
-      env: __env__,
-      initialized: false,
-      ztoolkit: createZToolkit(),
-    };
-    this.hooks = hooks;
-    this.api = {};
-  }
 }
 
-export default Addon;
+export const createCopy = (): RefsCopy => ({
+  hooks,
+  data: { alive: true, initialized: false, ztoolkit: createZToolkit() },
+});

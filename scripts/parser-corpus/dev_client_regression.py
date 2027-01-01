@@ -119,8 +119,10 @@ with tempfile.TemporaryDirectory(prefix="refs-client-regression-") as temporary:
                 assert outgoing.full_url == "http://127.0.0.1:24111/refs-dev/eval"
                 payload = json.loads(outgoing.data)
                 assert payload["token"] == "synthetic-test-token"
-                assert payload["code"].index("addon.data.env") < payload["code"].index("return {count: 3}")
-                assert "Zotero.DataDirectory.dir" in payload["code"]
+                guard = f"if (Zotero.DataDirectory.dir !== {json.dumps(str(data))}) {{"
+                assert payload["code"].index(guard) < payload["code"].index("return {count: 3}")
+                # Nothing of the plugin's own may be needed: it changes.
+                assert "addon" not in payload["code"]
             assert "synthetic-test-token" not in captured.getvalue()
             assert "do-not-return-this" not in captured.getvalue()
         check("random token and remote isolation guard precede work without printing secrets", request)

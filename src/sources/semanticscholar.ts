@@ -4,24 +4,20 @@ import type {
   MetaSource,
   PagedRefs,
   RefItem,
-  RefTag,
   SourceRequestOptions,
   ReferenceResult,
   RequestFailure,
 } from "../core/types";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
-import { getPref } from "../utils/prefs";
+import { getSecret } from "../utils/credentials";
 
 /**
  * Semantic Scholar — official Graph API.
  * https://api.semanticscholar.org/api-docs/graph
  *
- * Note: the *private* www.semanticscholar.org/api/1 endpoints used by the
- * original zotero-reference plugin are dead; this module talks only to the
- * public Graph API (+ the public recommendations API for "related works").
+ * Only the public Graph API and the public recommendations API ("related
+ * works") are used; the website's private api/1 endpoints no longer answer.
  */
 
 const GRAPH_API = "https://api.semanticscholar.org/graph/v1";
@@ -37,8 +33,8 @@ const REFERENCE_FIELDS = FIELDS.replace("referenceCount,", "");
 const REFERENCE_PAGE_SIZE = 1000;
 const MAX_REFERENCE_PAGES = 20;
 
-function authHeaders(): Record<string, string> {
-  const key = ((getPref("s2ApiKey") as string) || "").trim();
+async function authHeaders(): Promise<Record<string, string>> {
+  const key = await getSecret("s2ApiKey");
   return key ? { "x-api-key": key } : {};
 }
 
@@ -72,16 +68,6 @@ function mapPaper(data: any): RefItem {
     arXiv: data.externalIds?.ArXiv,
     PMID: data.externalIds?.PubMed,
   };
-  const tags: (RefTag | string)[] = [];
-  if (data.citationCount && data.citationCount > 0) {
-    tags.push({
-      text: data.citationCount,
-      color: CITED_CHIP_COLOR,
-      tip: getString("tag-cited-tip", {
-        args: { source: "Semantic Scholar" },
-      }),
-    });
-  }
   return {
     identifiers,
     title: cleanText(data.title),
@@ -90,8 +76,8 @@ function mapPaper(data: any): RefItem {
     publishDate: data.publicationDate,
     authors: (data.authors || []).map((a: any) => a.name),
     primaryVenue: cleanText(data.venue),
-    citationCount: data.citationCount,
-    referenceCount: data.referenceCount,
+    citationCount: data.citationCount ?? undefined,
+    referenceCount: data.referenceCount ?? undefined,
     oaUrl: data.openAccessPdf?.url,
     url:
       identifiersToURL(identifiers) ||
@@ -100,7 +86,6 @@ function mapPaper(data: any): RefItem {
         : undefined),
     source: "semanticscholar",
     type: mapType(data, identifiers),
-    tags,
   };
 }
 
@@ -110,7 +95,7 @@ async function fetchByPid(
 ): Promise<RefItem | null> {
   const data = await http.getJSON<any>(
     `${GRAPH_API}/paper/${encodeURIComponent(pid)}?fields=${FIELDS}`,
-    { ...options, headers: authHeaders() },
+    { ...options, headers: await authHeaders() },
   );
   if (!data) return null;
   return mapPaper(data);
@@ -143,7 +128,7 @@ async function firstFromList(
 ): Promise<any | null> {
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   return res?.data?.[0] || null;
 }
@@ -193,7 +178,7 @@ async function getReferencesResult(
   for (let page = 0; page < MAX_REFERENCE_PAGES; page++) {
     const response = await http.getJSONResult<any>(`${url}&offset=${offset}`, {
       ...options,
-      headers: authHeaders(),
+      headers: await authHeaders(),
     });
     // An unknown paper, or `data: null` for a list the publisher withholds,
     // is an answer: asking again cannot produce the references.
@@ -298,7 +283,7 @@ async function getCitations(
   const url = `${GRAPH_API}/paper/${encodeURIComponent(pid)}/citations?offset=${offset}&limit=${limit}&fields=${FIELDS}`;
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   if (!res?.data) return null;
   const items: RefItem[] = res.data
@@ -319,7 +304,7 @@ async function getRelated(
   const url = `${RECOMMENDATIONS_API}/papers/forpaper/${encodeURIComponent(pid)}?fields=${fields}&limit=${bounded}`;
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   const list: unknown = res?.recommendedPapers;
   if (!Array.isArray(list)) return null;

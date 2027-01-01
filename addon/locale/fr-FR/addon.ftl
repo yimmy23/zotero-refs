@@ -1,58 +1,10 @@
-item-section-references-head-text =
-    .label = Références
-item-section-references-sidenav-tooltip =
-    .tooltiptext = Références
-item-section-citations-head-text =
-    .label = Cité par
-item-section-citations-sidenav-tooltip =
-    .tooltiptext = Travaux citant ce document
-item-section-related-head-text =
-    .label = Articles recommandés
-item-section-related-sidenav-tooltip =
-    .tooltiptext = Articles recommandés
-item-section-graph-head-text =
-    .label = Graphe de citations
-item-section-graph-sidenav-tooltip =
-    .tooltiptext = Graphe de citations de ce document
-
-panel-count-suffix = références
-panel-no-source = Aucune source de références disponible — ouvrez le PDF dans le lecteur ou ajoutez un DOI / arXiv / PMID au document
 panel-api-fail = Aucune référence trouvée via les API web
 panel-copy-all-done = Toutes les références ont été copiées
-panel-copy-all-tip = Double-cliquer pour copier toutes les références
-panel-refresh-tip = Clic : actualiser · Appui long : ignorer le cache et récupérer à nouveau · Ctrl+clic : analyser depuis la page actuelle (thèses)
 panel-parsing = Analyse du PDF…
 panel-requesting = Récupération des références…
-panel-copied = Copié
-popup-source-local = Local (extrait de la citation)
-panel-import-all = Tout importer
-panel-import-all-tip = Importer toutes les références (ou celles filtrées) dans la bibliothèque et les lier comme documents connexes
-panel-export-tip = Copier la liste — clic : texte brut · Ctrl+clic : Markdown · Maj+clic : CSV
-panel-export-done = Références copiées
-panel-search-placeholder = Filtrer les références…
-panel-cached = en cache
-row-api-only-tip = Trouvé uniquement en ligne — sans correspondance avec une entrée imprimée dans le PDF
 
-citations-count-suffix = citations
-citations-load-more = Charger plus
-citations-load = Charger les articles citants
-
-related-count-suffix = articles connexes
-related-refresh = Mettre à jour
-related-search-placeholder = Filtrer les articles connexes…
-related-refresh-tip = Récupérer de nouvelles recommandations
 related-manual = Lié dans Zotero
-related-manual-tip = Un lien manuel existant, pas une recommandation algorithmique.
 related-source-rank = { $source } #{ $rank }
-related-ranking = Recommandations combinées · { $sources }
-related-ranking-tip = Combine les positions dans les listes des sources par fusion des rangs réciproques. Ces positions et l'ordre obtenu ne sont ni des probabilités de similarité ni une mesure de la qualité des preuves. Le nombre de citations n'intervient pas.
-related-loading-more = Chargement d'autres sources · { $sources }
-related-partial = Recommandations partielles · { $sources }
-related-no-identifier = Ajoutez un DOI, un PMID ou un identifiant arXiv pour obtenir des recommandations en ligne.
-
-graph-loading = Construction du graphe de citations…
-graph-unavailable = Graphe de citations indisponible. Vérifiez le DOI / PMID ou réessayez.
-graph-rebuild = Reconstruire
 
 menu-references =
     .label = Références
@@ -63,13 +15,6 @@ menu-import-refs =
 menu-copy-refs =
     .label = Copier les références
 
-graph-legend-origin = cet article
-graph-legend-reference = références
-graph-legend-citation = travaux citants
-graph-legend-related = recommandations OpenAlex
-graph-legend-hint = Nœuds pleins : dans la bibliothèque · Flèches : cite
-graph-legend-edge-tip = Nœuds pleins : dans votre bibliothèque. Flèches : travail citant → travail cité. Tirets : recommandations OpenAlex, citations non confirmées. Lignes fines : couplage bibliographique (références communes).
-
 import-confirm = Importer { $count } références dans votre bibliothèque et les lier à ce document ? Les fichiers joints sont téléchargés selon vos paramètres Zotero. Cliquez sur la fenêtre de progression pour interrompre.
 import-cancel-hint = Cliquer ici pour arrêter
 import-stopping = Arrêt en cours : fin du traitement de la référence actuelle…
@@ -78,64 +23,17 @@ import-finished = Importées et liées : { $ok }
 import-failed = Échec de l'importation : { $count }
 import-failed-more = … et { $count } de plus
 
-row-tip = Clic : copier · Maintenir : modifier · Ctrl/⌘+clic : localiser dans la bibliothèque ou ouvrir en ligne · Survol : détails
-row-tip-readonly = Clic : copier · Ctrl/⌘+clic : localiser dans la bibliothèque ou ouvrir en ligne · Survol : détails
-row-import-tip = Importer dans la bibliothèque et lier à ce document · Ctrl/⌘+clic : choisir la collection
-row-relate-tip = Lier le document existant de la bibliothèque · Ctrl/⌘+clic : choisir la collection
-row-unlink-tip = Supprimer le lien (le document reste dans votre bibliothèque)
-row-details = Détails
-row-details-tip = Ouvrir les détails · Alt+Entrée depuis la citation · Échap pour revenir
 retracted-badge = RÉTRACTÉ
 retracted-tip = Signalé comme rétracté par OpenAlex / PubMed
 retracted-import-confirm = Ce travail est signalé comme RÉTRACTÉ. L'importer quand même ?
-citations-filter-placeholder = Filtrer les travaux citants…
-graph-menu-import = Importer dans la bibliothèque et lier
-graph-menu-locate = Montrer dans la bibliothèque
-graph-menu-open-doi = Ouvrir le DOI
-graph-menu-pubmed = Ouvrir dans PubMed
-graph-menu-scholar = Rechercher sur Google Scholar
-graph-menu-copy = Copier la citation
-graph-menu-recenter = Recentrer le graphe sur ce travail
-graph-back-home = retour à ce document
-graph-centered-on = Graphe centré sur
-popup-import = + Importer
 
 # chip tooltips — one unified label per concept, never a raw API field name
 tag-cited-tip = Nombre de citations ({ $source })
 tag-refcount-tip = Nombre de références ({ $source })
-tag-download-tip = Nombre de téléchargements CNKI
-tag-oa-tip = Libre accès ({ $status })
-tag-oa-pdf-tip = Texte intégral PDF en libre accès
-tag-scholar-tip = Rechercher ce titre sur Google Scholar
-tag-pubmed-search-tip = Rechercher ce titre sur PubMed
-popup-untitled = Référence
-
-# source-badge tooltips
-source-tip-pdf = Extrait de la couche texte du PDF
-source-tip-crossref = Crossref — métadonnées de l'agence officielle d'enregistrement des DOI
-source-tip-semanticscholar = Semantic Scholar — outil de recherche fondé sur l'IA de l'Allen Institute for AI
-source-tip-openalex = OpenAlex — catalogue entièrement ouvert de travaux scientifiques
-source-tip-pubmed = PubMed — littérature biomédicale de la NLM
-source-tip-unpaywall = Unpaywall — statut de libre accès
-source-tip-readpaper = ReadPaper — plateforme de lecture d'articles
-source-tip-connectedpapers = Connected Papers — exploration visuelle d'articles scientifiques
-source-tip-cnki = CNKI — infrastructure nationale chinoise du savoir
-source-tip-arxiv = arXiv — archive de prépublications en libre accès
-source-tip-zotero = Cette référence est dans votre bibliothèque Zotero
 
 # progress-window headlines / lines
 progress-refs = Références
-progress-refs-local = [Local] Références
-progress-refs-pending = [En attente] Références
 progress-refs-done = [Terminé] Références
-progress-refs-fail = [Échec] Références
-progress-searching-url = Recherche de l'URL
-progress-no-url = Aucune URL trouvée
-progress-importing = Importation de la référence
-progress-import-done = [Terminé] Importation
-progress-import-fail = [Échec] Importation
-progress-unlinking = Suppression du lien
-progress-unlinked = Supprimé
 panel-requesting-source = Récupération des références depuis { $source }…
 importer-search-doi = Recherche du DOI
 importer-importing = Importation
@@ -144,75 +42,24 @@ parser-read-text = Lecture du texte
 parser-analyze = Analyse de la mise en page
 parser-review = Vérification des limites des références…
 parser-done = Terminé
-graph-status-lookup = Recherche du travail dans OpenAlex…
-graph-status-refs = Chargement de { $count } références…
-graph-status-citing = Chargement des travaux citants…
-graph-status-related = Chargement des travaux connexes…
-graph-status-match = Comparaison avec votre bibliothèque…
-graph-status-edges = Création des liens…
-graph-status-ready = Graphe prêt : { $nodes } nœuds, { $edges } liens
 
-panel-clear-search = Effacer le filtre
-panel-no-matches = Aucun article ne correspond à ce filtre. Essayez avec moins de mots-clés.
-panel-loading = Chargement des références…
-panel-ready = Actualisez pour charger les références de cet article.
-panel-empty = Aucune référence trouvée. Ouvrez le PDF ou vérifiez le DOI, le PMID ou l'identifiant arXiv du document, puis actualisez.
-panel-not-found = Aucune source en ligne ne fournit les références de ce document. Vérifiez ses identifiants, ou ouvrez le PDF puis actualisez.
-panel-not-found-pdf = Aucune liste de références trouvée dans le PDF ni en ligne.
-panel-load-failed = Impossible de charger les résultats. Réessayez.
-panel-retry = Réessayer
-panel-refresh = Actualiser
-panel-check-boundaries = Résultats partiels. Vérifiez les limites des références.
-panel-review-failed = La vérification n'a pas abouti. Les résultats locaux sont conservés.
-panel-edits-preserved = Votre liste modifiée est conservée : certaines citations n'ont pas pu être associées après l'actualisation
-panel-actions = Plus
-panel-fetch-fresh = Récupérer à nouveau · ignorer le cache
-panel-from-page = Analyser depuis la page actuelle du PDF
-panel-export-text = Copier la liste en texte brut
-panel-export-markdown = Copier la liste en Markdown
-panel-export-csv = Copier la liste en CSV
-citations-empty = Cette source n'a renvoyé aucun article citant.
-citations-ready = Utilisez le bouton ci-dessous pour récupérer les articles citant ce document.
 panel-partial = Résultats partiels
-panel-pdf-pending = Résultats disponibles · PDF en cours de chargement
-related-empty = Aucun article connexe pour l'instant. Actualisez pour trouver des recommandations.
-related-empty-result = Aucune recommandation de ces sources.
-related-partial-empty = La source ayant répondu n'a renvoyé aucune recommandation ; les autres sources sont indisponibles.
 popup-detail-label = Détails de la référence
 popup-translate-failed = Échec de la traduction
-popup-publication-label = Publication
-popup-notes-label = Notes
 popup-abstract-label = Résumé
 popup-citation-label = Citation originale
 popup-copy = Copier
-popup-copy-tip = Copier le texte complet
 popup-translate = Traduire
 popup-translating = Traduction…
 popup-original = Original
-popup-sources-label = Sources
-graph-nodes = nœuds
-popup-first-authors-label = Premier auteur
 popup-corresponding-authors-label = Auteur correspondant
 popup-link-pdf = Texte intégral
-popup-fulltext-tip = Ouvrir le texte intégral disponible
 popup-link-doi = Page de l'article
 popup-link-pubmed = PubMed
 popup-link-scholar = Google Scholar
-popup-link-zotero = Afficher dans Zotero
-popup-open-reader = Ouvrir dans le lecteur Zotero
-popup-cited-count = Cité { $count } fois
-popup-reference-count = { $count } références
-popup-first-listed-author-label = Premier cité
 popup-last-listed-author-label = Dernier cité
 popup-cofirst-authors-label = Co-premiers auteurs
-popup-cocorresponding-authors-label = Co-correspondants
-popup-abstract-source = Résumé fourni par { $source }
 
-popup-rank = Indicateurs de la revue
-panel-help = Conseils rapides
-panel-help-close = Fermer les conseils rapides
-panel-help-body = Cliquer pour copier · Maintenir pour modifier · Survoler pour les détails
-    { $key } + clic pour localiser dans la bibliothèque ou ouvrir en ligne
 api-pending = Enregistrement en attente
 api-saved = Enregistré
 api-unsaved = Non enregistré
@@ -224,3 +71,305 @@ api-limited = Limite de requêtes ou de quota atteinte
 api-configuration = Vérifiez le modèle et le point d'accès
 api-network = Échec de la connexion. Réessayez plus tard.
 api-unexpected = Réponse inattendue. Vérifiez les paramètres et le format de sortie.
+
+# one row of a list
+row-cited = Cité { $count } fois
+row-unnamed = Titre non reconnu, affiché tel qu'imprimé
+row-online-only = Trouvées en ligne seulement, pas dans le PDF : { $count }
+row-working = En cours…
+row-held = Dans votre bibliothèque
+row-link = Lier à cet article
+row-copy = Copier la citation
+row-more = Autres actions
+row-edit = Corriger cette citation
+row-edit-hint = Entrée pour enregistrer, Échap pour annuler
+row-mentions = Mentionné { $count } fois dans cet article
+row-within = Cité par { $count } articles de votre bibliothèque
+reading-unread = Non lu
+reading-to-read = À lire
+reading-reading = En cours de lecture
+reading-read = Lu
+reading-not-reading = Ne sera pas lu
+
+# what can be done
+do-add =
+    { $count ->
+        [1] Ajouter à la bibliothèque
+       *[other] Ajouter { $count } articles à la bibliothèque
+    }
+do-add-linked =
+    { $count ->
+        [1] Ajouter à la bibliothèque et lier
+       *[other] Ajouter { $count } articles et les lier
+    }
+do-collection = Ajouter à une collection
+do-open-pdf = Ouvrir le PDF
+do-read-pdf = Lire le PDF
+do-reveal = Afficher dans la bibliothèque
+do-unlink =
+    { $count ->
+        [1] Supprimer le lien
+       *[other] Supprimer { $count } liens
+    }
+do-follow = Suivre ses citations
+do-find-entry = Afficher le n° { $number } dans le PDF
+do-open-page = Ouvrir la page web
+do-copy =
+    { $count ->
+        [1] Copier la citation
+       *[other] Copier { $count } citations
+    }
+do-copy-words = Copier le texte sélectionné
+do-correct = Corriger cette citation…
+
+# notices
+search-clear = Effacer la recherche
+notice-elsewhere = « { $paper } » : { $text }
+busy-adding = Ajout à la bibliothèque : { $done } / { $total }
+busy-stopping = Arrêt après cet article
+busy-undo = Annulation
+busy-page = Recherche de sa page web
+stop = Arrêter
+undo = Annuler
+retry = Réessayer
+search-scholar = Chercher dans Google Scholar
+done-added =
+    { $count ->
+        [1] { $name } ajouté
+       *[other] { $count } articles ajoutés
+    }
+done-added-linked =
+    { $count ->
+        [1] { $name } ajouté et lié
+       *[other] { $count } articles ajoutés et liés
+    }
+done-linked =
+    { $count ->
+        [1] { $name } lié
+       *[other] { $count } articles liés
+    }
+done-unlinked =
+    { $count ->
+        [1] Lien avec { $name } supprimé
+       *[other] { $count } liens supprimés
+    }
+done-partly = { $added } ajoutés, { $failed } en échec
+done-stopped = Arrêté : { $added } ajoutés, { $left } restants
+show-failed = Afficher ces { $count }
+failed-add =
+    { $count ->
+        [1] Impossible d'ajouter { $name }
+       *[other] Aucun des { $count } articles n'a pu être ajouté
+    }
+failed-page = Aucune page web trouvée pour { $name }
+failed-action = L'opération a échoué. Veuillez réessayer.
+
+# asked before many papers are added at once
+confirm-add-title = Ajouter { $count } articles à votre bibliothèque ?
+confirm-add-yes = Ajouter { $count } articles
+confirm-add =
+    { $collections ->
+        [0] Ils ne sont classés dans aucune collection.
+        [1] Ils vont dans « { $collection } ».
+       *[other] Ils vont dans { $collections } collections.
+    }
+confirm-add-linked =
+    { $collections ->
+        [0] Ils sont liés à cet article.
+        [1] Ils vont dans « { $collection } » et sont liés à cet article.
+       *[other] Ils vont dans les { $collections } collections de cet article et lui sont liés.
+    }
+confirm-add-files = Les PDF sont téléchargés selon vos paramètres Zotero. Vous pouvez arrêter à tout moment ; ce qui a été ajouté est conservé.
+confirm-add-retracted = Dont rétractés : { $count }.
+
+# the section “Citation Trail” in the side pane
+item-section-trail-head-text =
+    .label = Fil des citations
+item-section-trail-sidenav-tooltip =
+    .tooltiptext = Fil des citations
+section-refresh =
+    .tooltiptext = Relire
+section-more =
+    .tooltiptext = Plus
+trail = Fil des citations
+tab-references = Références
+tab-citations = Cité par
+tab-related = Similaires
+search = Rechercher
+sort = Trier et filtrer
+close = Fermer
+settings = Paramètres…
+compact = Liste compacte
+loose = Corrections sans entrée ({ $count })
+loose-use =
+    { $number ->
+        [0] Appliquer à l'entrée sélectionnée
+       *[other] Appliquer à l'entrée { $number }
+    }
+loose-delete = Supprimer cette correction
+how-to = Mode d'emploi
+how-to-text = Cliquez pour les détails, double-cliquez pour ouvrir, clic droit pour tout le reste. Au clavier : Espace pour les détails, Entrée pour ouvrir, / pour rechercher.
+
+# sort and filter
+order-printed = Comme imprimé
+order-usual = Ordre habituel
+order-mentioned = Les plus mentionnés ici d'abord
+order-cited = Les plus cités d'abord
+order-newest = Les plus récents d'abord
+only-absent = Seulement les articles absents de la bibliothèque
+only-held = Seulement les articles de la bibliothèque
+only-reviews = Seulement les revues de littérature
+clear-filter = Effacer le filtre
+search-list = Rechercher parmi ces { $count }
+search-citations = Rechercher parmi les { $count }
+search-papers = Rechercher dans les titres et résumés
+
+# what can be done with a whole list
+do-add-all =
+    { $count ->
+        [0] Tout ajouter à la bibliothèque
+       *[other] Tout ajouter à la bibliothèque ({ $count })…
+    }
+do-copy-list = Copier toute la liste
+do-copy-shown = Copier les { $count } affichées
+copy-text = Texte brut
+copy-markdown = Markdown
+copy-csv = CSV
+done-copied =
+    { $count ->
+        [one] { $count } citation copiée
+       *[other] { $count } citations copiées
+    }
+do-reread-references = Relire le PDF et le web
+do-reread-citations = Rechercher à nouveau les articles citants
+do-reread-related = Redemander des recommandations
+do-read-page = Lire en remontant depuis la page actuelle du PDF
+
+# the line below a list
+foot-shown = { $shown } sur { $total } affichés
+show-all = Tout afficher
+foot-seen = { $seen } affichés
+foot-seen-of = { $seen } sur { $total } affichés
+foot-all = { $seen } en tout
+foot-seen-some =
+    { $total ->
+        [0] { $shown } sur les { $seen } déjà vus
+       *[other] { $shown } sur les { $seen } premiers, { $total } en tout
+    }
+show-more = Afficher { $count } de plus
+show-more-unknown = En afficher plus
+busy-more = Chargement…
+foot-no-id = Ajoutez un DOI pour obtenir aussi des recommandations
+foot-silent = Pas de réponse de { $source }
+related-own = Liés dans Zotero
+cited-own = Dans votre bibliothèque ({ $count })
+cited-online = Trouvés en ligne
+related-tip = Ce que les deux sources recommandent vient en premier. L'ordre ne dit rien de la similarité ni de la qualité d'un article.
+
+# what is going on and what went wrong
+busy-pdf = Lecture du PDF ; voici ce que le web propose
+busy-references = Lecture des références
+busy-citations = Recherche des articles qui le citent
+busy-related = Récupération des recommandations
+failed-references = Certaines sources en ligne n'ont pas répondu. Voici ce qui est connu jusqu'ici.
+failed-citations = Pas de connexion. Le reste manque encore.
+failed-related = Les sources de recommandations n'ont pas répondu
+note-partial = Cette liste n'est pas encore complète
+note-unsure = Certaines entrées sont peut-être mal découpées. Veuillez les comparer au PDF.
+note-unreviewed = La vérification par IA n'a pas abouti. Voici les entrées lues sur cet ordinateur.
+note-loose =
+    { $count ->
+        [1] Une de vos corrections ne correspond à aucune entrée de cette liste. Elle se trouve sous « Plus ».
+       *[other] { $count } de vos corrections ne correspondent à aucune entrée de cette liste. Elles se trouvent sous « Plus ».
+    }
+
+# when there is nothing to show
+read-now = Lire maintenant
+fill-in-doi = Saisir le DOI
+blank-unmatched = Aucun article correspondant
+blank-unmatched-words = Aucune de ces { $count } ne correspond à « { $words } ».
+blank-unmatched-citations = Aucun article citant celui-ci ne correspond à « { $words } ».
+blank-only-held = Aucun de ces { $count } n'est encore dans votre bibliothèque.
+blank-only-absent = Ces { $count } sont tous dans votre bibliothèque.
+blank-only-reviews = Aucune revue de littérature trouvée parmi les articles qui citent celui-ci.
+blank-references = Références pas encore lues
+blank-references-hint = Le PDF est lu d'abord, puis les sources en ligne sont interrogées.
+blank-offline = Sources en ligne injoignables
+blank-offline-hint = Vérifiez votre connexion et réessayez.
+blank-nowhere = Aucune référence trouvée
+blank-nowhere-hint = Ni le PDF ni le web ne les ont. Si chaque chapitre a sa propre liste, allez d'abord à la dernière page de l'une d'elles.
+blank-not-online = Aucune source en ligne n'a ses références
+blank-open-pdf = Ouvrez le PDF et elles seront lues dans l'article.
+blank-read-pdf = Elles peuvent être lues dans le PDF, sans l'ouvrir.
+blank-add-pdf = Joignez le PDF pour qu'elles soient lues dans l'article.
+blank-no-id-references = Ses références ne peuvent pas encore être recherchées
+blank-no-id-or-pdf = Ajoutez un DOI, un PMID ou un identifiant arXiv, ou joignez le PDF.
+blank-no-id = Ajoutez un DOI, un PMID ou un identifiant arXiv pour la recherche.
+blank-no-id-citations = Sans DOI, les articles citants sont introuvables
+blank-no-id-related = Sans DOI, rien ne peut être recommandé
+blank-citations = Articles citants pas encore recherchés
+blank-citations-hint = OpenAlex est interrogé d'abord, puis Semantic Scholar s'il n'a pas de réponse.
+blank-offline-citations = Pas de connexion, les articles citants restent inconnus
+blank-uncited = Aucun article citant trouvé
+blank-uncited-hint = D'après { $source }.
+blank-related = Pas encore de recommandations
+blank-related-hint = Elles proviennent d'OpenAlex et de Semantic Scholar.
+blank-offline-related = Pas de connexion, donc pas de recommandations
+blank-unrelated = Rien n'est recommandé
+
+# details of a paper
+card-authors = { $names } et al.
+card-translate-tip = { $key } + clic pour traduire le titre
+card-cited =
+    { $count ->
+        [one] citation
+       *[other] citations
+    }
+card-references =
+    { $count ->
+        [one] référence
+       *[other] références
+    }
+card-mentions =
+    { $count ->
+        [one] mention ici
+       *[other] mentions ici
+    }
+card-within = dans votre bibliothèque le citent
+card-notes =
+    { $count ->
+        [one] { $count } annotation
+       *[other] { $count } annotations
+    }
+card-asking = Recherche du résumé…
+card-from = De { $source }
+card-link = Lier
+card-page = Page { $page }
+trail-own = Cet article, { $year }
+trail-bar = { $years } : { $count } articles
+trail-back = Revenir à l'article précédent
+trail-empty = Aucun article pour l'instant
+trail-empty-hint = Sélectionnez un article de votre bibliothèque pour voir sur quoi il s'appuie et qui le cite.
+trail-held = Dans votre bibliothèque
+trail-absent = Pas encore présent
+trail-drag = Faites glisser pour ne voir que certaines années
+trail-years = Seulement { $years } · Afficher toutes les années
+trail-undated =
+    { $count ->
+        [one] { $count } article n'a pas d'année et n'est que dans le tableau
+       *[other] { $count } articles n'ont pas d'année et ne sont que dans le tableau
+    }
+trail-citers =
+    { $count ->
+        [0] Aucun autre article de votre bibliothèque ne le cite
+        [one] { $count } article de votre bibliothèque le cite
+       *[other] { $count } articles de votre bibliothèque le citent
+    }
+trail-read =
+    { $count ->
+        [one] { $count } liste lue
+       *[other] { $count } listes lues
+    }
+section-trail =
+    .tooltiptext = Fil des citations
+blank-years = Aucun de ces { $count } ne date des années choisies.

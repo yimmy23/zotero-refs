@@ -11,7 +11,6 @@ export type SourceID =
   | "arxiv"
   | "pubmed"
   | "europepmc"
-  | "unpaywall"
   | "cnki"
   | "readpaper"
   | "connectedpapers"
@@ -28,21 +27,6 @@ export interface Identifiers {
   /** Semantic Scholar paperId */
   s2?: string;
   [key: string]: string | undefined;
-}
-
-export interface RefTag {
-  text: string | number;
-  color?: string;
-  /** tooltip shown on hover */
-  tip?: string;
-  /** click opens this URL */
-  url?: string;
-  /** click selects this zotero item in library */
-  itemID?: number;
-  /** click runs this action (takes precedence over url / itemID) */
-  onClick?: () => void;
-  /** marks the tag as a data-source badge */
-  source?: SourceID;
 }
 
 /**
@@ -74,13 +58,16 @@ export interface RefItem {
   abstract?: string;
   publishDate?: string;
   primaryVenue?: string;
+  /** The journal as it abbreviates itself. */
+  venueShort?: string;
   issn?: string;
   /** which source produced this metadata */
   source?: SourceID;
-  tags?: (RefTag | string)[];
   /** extra line shown under the authors, e.g. citation context */
   description?: string;
   citationCount?: number;
+  /** Who counted, if not the source of the record itself. */
+  countedBy?: SourceID;
   referenceCount?: number;
   /** references of this record (when a source returns the full list) */
   references?: RefItem[];
@@ -91,6 +78,8 @@ export interface RefItem {
   y?: number;
   /** 0-based PDF page index of the anchor (PDF source only) */
   page?: number;
+  /** An online source lists it, but it was not read from the PDF. */
+  onlineOnly?: boolean;
   /** flagged as retracted by a metadata source (OpenAlex / PubMed) */
   retracted?: boolean;
 }
@@ -124,6 +113,19 @@ export interface ReferenceResult {
   /** Retryable page offset; omitted when the server supplied no usable cursor. */
   nextOffset?: number;
   error?: RequestFailure;
+}
+
+/**
+ * Which of the papers that cite a work are wanted: by default all of them,
+ * the most cited first. Only OpenAlex can answer anything else.
+ */
+export interface CitationQuery {
+  /** The latest first. */
+  newest?: boolean;
+  /** Reviews only. */
+  reviews?: boolean;
+  /** Words that the title or the abstract must contain. */
+  words?: string;
 }
 
 /** Paged result for citations ("cited by") queries. */
@@ -186,46 +188,6 @@ export interface MetaSource {
   ): Promise<RefItem[] | null>;
 }
 
-/** Graph structures for the citation graph view. */
-export type GraphNodeRole = "origin" | "reference" | "citation" | "related";
-export interface GraphNode {
-  id: string;
-  ref: RefItem;
-  /** Primary display role; retains origin > reference > citation > related priority. */
-  kind: GraphNodeRole;
-  /** All observed roles relative to the origin, without dropping overlap. */
-  roles: GraphNodeRole[];
-  inLibrary: boolean;
-  /** layout state, filled by the force simulation */
-  x?: number;
-  y?: number;
-  vx?: number;
-  vy?: number;
-  fx?: number | null;
-  fy?: number | null;
-}
-
-export interface GraphEdge {
-  source: string | GraphNode;
-  target: string | GraphNode;
-  /** Layout weight: 1 for origin links; shared-reference count for coupling. */
-  weight: number;
-  /** Only citation edges are directed: source cites target. */
-  type: "citation" | "provider-related" | "bibliographic-coupling";
-  provenance:
-    | "openalex:referenced-works"
-    | "openalex:citing-works"
-    | "openalex:related-works";
-  /** Distinct shared cited works; defined only for bibliographic coupling. */
-  sharedCount?: number;
-}
-
-export interface GraphData {
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-  originId: string;
-}
-
 /** short display names for source ids (popup dot tooltips, count line, …) */
 export const SOURCE_NAME: Record<string, string> = {
   crossref: "Crossref",
@@ -233,7 +195,6 @@ export const SOURCE_NAME: Record<string, string> = {
   openalex: "OpenAlex",
   pubmed: "PubMed",
   europepmc: "Europe PMC",
-  unpaywall: "Unpaywall",
   readpaper: "ReadPaper",
   connectedpapers: "Connected Papers",
   cnki: "CNKI",
@@ -243,51 +204,4 @@ export const SOURCE_NAME: Record<string, string> = {
   zotero: "Zotero",
   Zotero: "Zotero",
   pdf: "PDF",
-};
-
-/**
- * Every source's "times cited" chip shares one color — the number means the
- * same thing everywhere; the tooltip names the counting source.
- */
-export const CITED_CHIP_COLOR = "#2fb8cb";
-/** reference-count chip (Connected Papers) */
-export const REFCOUNT_CHIP_COLOR = "#8aa0ad";
-
-export const SOURCE_BADGE: Record<string, { color: string; tip?: string }> = {
-  pdf: { color: "#a05a2c", tip: "Parsed from the PDF text layer" },
-  arxiv: { color: "#b31b1b", tip: "arXiv — open-access preprint archive" },
-  arXiv: { color: "#b31b1b", tip: "arXiv — open-access preprint archive" },
-  readpaper: { color: "#1f71e0", tip: "ReadPaper 论文阅读平台" },
-  semanticscholar: {
-    color: "#1857b6",
-    tip: "Semantic Scholar — AI-powered research tool by Allen Institute for AI",
-  },
-  crossref: {
-    color: "#89bf04",
-    tip: "Crossref — official DOI registration agency metadata",
-  },
-  openalex: {
-    color: "#e8710a",
-    tip: "OpenAlex — fully open catalog of scholarly works",
-  },
-  pubmed: {
-    color: "#20558a",
-    tip: "PubMed — biomedical literature from NLM",
-  },
-  connectedpapers: {
-    color: "#35999a",
-    tip: "Connected Papers — visual exploration of academic papers",
-  },
-  unpaywall: { color: "#00b8a9", tip: "Unpaywall — open-access status" },
-  DOI: { color: "#fcb426" },
-  Zotero: {
-    color: "#d63b3b",
-    tip: "This reference is in your Zotero library",
-  },
-  zotero: {
-    color: "#d63b3b",
-    tip: "This reference is in your Zotero library",
-  },
-  CNKI: { color: "#1b66e6", tip: "中国知网 CNKI" },
-  cnki: { color: "#1b66e6", tip: "中国知网 CNKI" },
 };

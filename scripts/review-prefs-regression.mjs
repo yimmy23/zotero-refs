@@ -35,7 +35,7 @@ test("review is opt-in and every review control has both locales", () => {
     for (const id of ids) assert.match(ftl, new RegExp("^" + id + " =", "m"));
     const addon = read("addon/locale/" + locale + "/addon.ftl");
     assert.match(addon, /^parser-review = .+/m);
-    assert.match(addon, /^panel-review-failed = .+/m);
+    assert.match(addon, /^note-unreviewed = .+/m);
   }
 });
 

@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = Aus PDFs ausgelesene Literaturverweise zwischenspeichern
 pref-saveAPIReferences =
     .label = Über Web-APIs abgerufene Literaturverweise zwischenspeichern
-pref-notInLibraryOpacity = Deckkraft für Artikel außerhalb Ihrer Bibliothek
 
 pref-group-popup = Vorschaukarte
 pref-showPopup =
     .label = Beim Zeigen auf einen Literaturverweis eine schwebende Karte einblenden
 pref-popupDelay = Einblendverzögerung (ms)
-pref-graphPopupDelay = Einblendverzögerung bei Graphknoten (ms)
 pref-popupRemoveDelay = Ausblendverzögerung (ms)
 pref-ctrlClickTranslate =
     .label = Strg / Cmd+Klick auf Titel/Zusammenfassung übersetzt (benötigt das Plugin Translate for Zotero)
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = Vertikal
 
 pref-group-sections = Literatur entdecken
-pref-loadingRelated =
-    .label = Empfehlungen verwandter Artikel laden
-pref-loadingCitations =
-    .label = Liste „Zitiert von“ automatisch laden
 pref-citationsPageSize = Zitationen pro Seite
-pref-graphEnable =
-    .label = Bereich „Zitationsgraph“ aktivieren
-pref-graphMaxNodes = Maximale Knotenzahl im Graphen
 
 pref-group-network = Netzwerk
 pref-email = Kontakt-E-Mail
@@ -48,7 +39,7 @@ pref-group-cnki = CNKI 知网研学 (nur für CNKI-Literaturlisten)
 pref-cnki-username = Benutzername
 pref-cnki-password = Passwort
 
-pref-help = { $name } Build { $version } { $time }
+pref-help = { $name } { $version } · { $time }
 
 pref-intro = Legen Sie fest, wie Sie Artikel entdecken, in der Vorschau ansehen und sammeln.
 pref-navigation =
@@ -62,21 +53,20 @@ pref-nav-cache = Cache
 pref-nav-accounts = Konten
 pref-list-intro = Steuern Sie automatisches Laden und Lesbarkeit der Liste.
 pref-types-hint = Verwenden Sie die Zotero-Typnamen, zum Beispiel: book, letter, note, thesis.
-pref-opacity-hint = Niedrigere Werte blenden Artikel außerhalb Ihrer Bibliothek ab. 1 bedeutet voller Kontrast.
-pref-popup-intro = Metadaten aus Listenzeilen und Graphknoten in der Vorschau anzeigen. Verzögerungen in Millisekunden.
+pref-popup-intro = Metadaten aus Listenzeilen in der Vorschau anzeigen. Verzögerungen in Millisekunden.
 pref-reader-intro = Ein normaler Klick springt innerhalb des PDFs. Halten Sie beim Klicken Alt / Option gedrückt, um Ihre Leseposition zu behalten und das Ziel in geteilter Ansicht zu öffnen. Die Zitationsvorschau beim Zeigen bleibt die von Zotero.
-pref-discovery-intro = Wählen Sie, welche Bereiche geladen werden und wie viel sie zeigen.
+pref-discovery-intro = Wählen Sie, wie viele zitierende Arbeiten auf einmal geladen werden.
 pref-group-cache = Lokaler Cache
 pref-cache-intro = Gespeicherte Ergebnisse wiederverwenden, um Artikel schneller zu laden und wiederholte Anfragen zu verringern.
 pref-cache-hint = Gilt für Netzwerkantworten in dieser Sitzung. 0 deaktiviert diesen Cache; gespeicherte Literaturlisten sind davon unabhängig.
 pref-network-intro = Kontaktdaten und optionale Zugangsdaten für Metadatenquellen festlegen.
-pref-email-hint = Wird bei Anfragen an Crossref und Unpaywall gesendet.
+pref-email-hint = Nur an Crossref gesendet, das mit einer Adresse schneller antwortet. Ohne Eintrag wird keine gesendet.
 pref-key-hint = Optional. Ein Semantic-Scholar-Schlüssel kann das Anfragelimit erhöhen.
 pref-cnki-hint = Nur für CNKI-Literaturlisten. Das Passwort liegt im Anmeldespeicher von Zotero, nicht in der Einstellungsdatei. Eine Änderung in einem der Felder meldet die gespeicherte Sitzung ab.
 pref-autosave = Änderungen werden automatisch gespeichert.
 
 pref-openAlexApiKey = OpenAlex-API-Schlüssel (optional)
-pref-openalex-hint = Der anonyme Basiszugriff funktioniert ohne Schlüssel. Mit Schlüssel steigt das Kontingent für Graphen und Sammelabfragen.
+pref-openalex-hint = Ohne Schlüssel ist das Tageskontingent klein. Ein kostenloser Schlüssel erhöht es.
 
 pref-review-title = Grenzen von PDF-Literaturverweisen mit KI prüfen
 pref-review-intro = Wenn ein Literaturverweis in zwei zerfällt oder zwei Einträge verschmelzen, kann ein Online-Modell helfen, den Anfang der einzelnen Einträge zu erkennen. Standardmäßig trennt Refs die Literaturverweise auf Ihrem Gerät.

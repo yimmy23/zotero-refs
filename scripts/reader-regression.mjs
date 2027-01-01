@@ -1,4 +1,5 @@
 /** Reader/dev-endpoint lifecycle tests with in-memory doubles only. */
+import { setTimeout } from "node:timers";
 import assert from "node:assert/strict";
 import console from "node:console";
 import fs from "node:fs";
@@ -662,15 +663,13 @@ function devFixture(environment = "development") {
       [
         "../core/libmatch",
         "../core/storage",
-        "../graph/build",
-        "../graph/view",
+        "../pdf/closedPDF",
         "../pdf/parser",
         "../pdf/sequenceReader",
         "../sources/openalex",
         "../sources/semanticscholar",
         "../sources/crossref",
         "../pdf/readerHook",
-        "../ui/rows",
         "../sources/abstract",
       ].map((name) => [name, {}]),
     ),
@@ -763,6 +762,7 @@ function itemPaneLifecycleFixture() {
     addonInstance: "Refs",
     addonName: "Refs",
   };
+  // The four sections of 1.5.1. Later versions only have the first one.
   const ids = [
     "references",
     "citations",
@@ -944,7 +944,8 @@ function addonLifecycleFixture() {
   const f = itemPaneLifecycleFixture();
   const events = [],
     flush = deferred(),
-    initialized = deferred();
+    initialized = deferred(),
+    sweeps = new Set();
   const addon = { data: { alive: true }, hooks: null };
   const noop = () => {};
   const record = (name) => () => events.push(name);
@@ -952,7 +953,18 @@ function addonLifecycleFixture() {
     initializationPromise: initialized.promise,
     unlockPromise: Promise.resolve(),
     uiReadyPromise: Promise.resolve(),
-    PreferencePanes: { register: noop },
+    PreferencePanes: { register: record("settings") },
+    Plugins: {
+      addObserver: (observer) => sweeps.add(observer),
+      removeObserver: (observer) => sweeps.delete(observer),
+    },
+    Promise: {
+      delay: (ms) =>
+        new Promise((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          if (ms > 1000) timer.unref();
+        }),
+    },
     Notifier: {
       registerObserver: () => "observer",
       unregisterObserver: record("observer removed"),
@@ -961,6 +973,10 @@ function addonLifecycleFixture() {
   });
   f.ztoolkit.unregisterAll = record("toolkit removed");
   const imports = {
+    "./api": {
+      openAPI: record("others can ask"),
+      closeAPI: record("others are refused"),
+    },
     "./utils/window": { cancelAllTimers: record("timers cancelled") },
     "./utils/itemPaneLifecycle": {
       unregisterItemPaneSections: () => {
@@ -972,7 +988,10 @@ function addonLifecycleFixture() {
     },
     "./utils/locale": { initLocale: noop },
     "./modules/preferenceScript": { registerPrefsScripts: noop },
-    "./utils/credentials": { migrateCNKIPassword: async () => {} },
+    "./utils/credentials": {
+      moveOldSecrets: async () => {},
+      dropOldSettings: noop,
+    },
     "./utils/ztoolkit": { createZToolkit: noop },
     "../package.json": { config: f.config },
     "./core/libmatch": { libraryIndex: { register: noop, unregister: noop } },
@@ -984,16 +1003,32 @@ function addonLifecycleFixture() {
         },
       },
     },
-    "./ui/styles": { registerStyles: noop, unregisterStyles: noop },
-    "./ui/rows": { closePopup: noop },
-    "./core/popupTranslation": { clearPopupTranslations: noop },
-    "./graph/view": { destroyAllGraphViews: record("graphs destroyed") },
+    "./model/answers": { closeAnswers: async () => {} },
+    "./model/citedWithin": {
+      closeCitedWithin: async () => {},
+      itemsEdited: noop,
+      itemsGone: noop,
+    },
+    "./model/corrections": { closeCorrections: async () => {} },
+    "./model/holdings": { libraryChanged: noop },
+    "./model/papers": { forgetPapers: noop },
+    "./ui/trailPage": { openPage: noop },
+    "./utils/guard": { guard: (_name, run) => run },
+    "./ui/start": {
+      startUI: () => {
+        events.push("interface");
+        f.register(f.ids[0], f.fresh);
+      },
+      openWindow: noop,
+      closeWindow: record("window closed"),
+      stopUI: record("screen cleared"),
+    },
     "./modules/menus": {
-      registerItemMenus: noop,
-      registerWindowMenus: noop,
+      registerItemMenus: record("item menu"),
       unregisterItemMenus: noop,
     },
     "./modules/devEval": { registerDevEval: noop, unregisterDevEval: noop },
+    "./pdf/closedPDF": { closePage: record("hidden page closed") },
     "./pdf/readerHook": {
       attachAllReaders: async () => {},
       detachAllReaders: noop,
@@ -1001,28 +1036,18 @@ function addonLifecycleFixture() {
       sweepReaders: noop,
     },
   };
-  for (const [file, name, id] of [
-    ["section", "registerReferencesSection", f.ids[0]],
-    ["citations", "registerCitationsSection", f.ids[1]],
-    ["related", "registerRelatedSection", f.ids[2]],
-    ["graphSection", "registerGraphSection", f.ids[3]],
-  ])
-    imports[`./ui/${file}`] = {
-      [name]: () => {
-        events.push(name);
-        f.register(id, f.fresh);
-      },
-      removeMenus: noop,
-    };
-  const hooks = compile("src/hooks.ts", imports, {
+  const globals = {
     Zotero: f.Zotero,
     ztoolkit: f.ztoolkit,
     addon,
     rootURI: "chrome://refs/",
-  }).default;
+  };
+  imports["./kit/features"] = compile("src/kit/features.ts", {}, {});
+  imports["./features"] = compile("src/features.ts", imports, globals);
+  const hooks = compile("src/hooks.ts", imports, globals).default;
   addon.hooks = hooks;
   f.Zotero[f.config.addonInstance] = addon;
-  return { ...f, addon, hooks, events, flush, initialized };
+  return { ...f, addon, hooks, events, flush, initialized, sweeps };
 }
 
 await check(
@@ -1031,27 +1056,33 @@ await check(
     const f = addonLifecycleFixture();
     f.initialized.resolve();
     await f.hooks.onStartup();
-    assert.ok(
-      f.events.indexOf("startup pane cleanup") <
-        f.events.indexOf("registerReferencesSection"),
-    );
+    const order = (...names) => {
+      const places = names.map((name) => f.events.indexOf(name));
+      assert.ok(!places.includes(-1), `${names} in ${f.events}`);
+      assert.deepEqual(
+        places,
+        [...places].sort((a, b) => a - b),
+      );
+    };
+    order("startup pane cleanup", "interface", "others can ask");
     assert.equal(
       f.reader.panes.size,
       1,
       "old reader callbacks must be gone before new native notifications",
     );
     f.reader.renderCustomSections();
-    assert.equal(f.reader.panes.get(f.ids[3])._hooks.render(), "ready");
+    assert.deepEqual(
+      [...f.reader.panes.keys()],
+      ["other-plugin-pane", f.ids[0]],
+      "nothing is left of the four sections that 1.5.1 had",
+    );
+    assert.equal(f.reader.panes.get(f.ids[0])._hooks.render(), "ready");
     const stopping = f.hooks.onShutdown();
     assert.equal(f.addon.data.alive, false);
+    await f.Zotero.Promise.delay(0);
     assert.equal(f.reader.panes.size, 1);
-    assert.ok(
-      f.events.indexOf("graphs destroyed") <
-        f.events.indexOf("shutdown pane cleanup"),
-    );
-    assert.ok(
-      f.events.indexOf("shutdown pane cleanup") < f.events.indexOf("flush"),
-    );
+    order("others are refused", "screen cleared", "shutdown pane cleanup");
+    order("hidden page closed", "flush");
     assert.equal(
       f.registry.size,
       1,
@@ -1059,7 +1090,38 @@ await check(
     );
     f.flush.resolve();
     await stopping;
+    order("window closed", "screen cleared", "flush", "toolkit removed");
+    assert.equal(f.sweeps.size, 0);
+    assert.equal(f.Zotero[f.config.addonInstance], undefined);
     assert.equal(f.errors.length, 0);
+  },
+);
+
+await check(
+  "what Zotero sweeps away when the older copy has ended comes back",
+  async () => {
+    const f = addonLifecycleFixture();
+    f.initialized.resolve();
+    await f.hooks.onStartup();
+    const [observer] = f.sweeps;
+    f.events.length = 0;
+    observer.shutdown({ id: "another@plugin" });
+    await f.Zotero.Promise.delay(80);
+    assert.deepEqual(f.events, []);
+    f.registry.delete(f.ids[0]);
+    observer.shutdown({ id: f.config.addonID });
+    await f.Zotero.Promise.delay(80);
+    assert.deepEqual(f.events, [
+      "settings",
+      "startup pane cleanup",
+      "interface",
+      "item menu",
+    ]);
+    assert.ok(f.registry.has(f.ids[0]));
+    f.addon.data.alive = false;
+    observer.shutdown({ id: f.config.addonID });
+    await f.Zotero.Promise.delay(80);
+    assert.equal(f.events.length, 4);
   },
 );
 

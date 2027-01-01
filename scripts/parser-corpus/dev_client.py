@@ -87,8 +87,9 @@ def evaluate(code, timeout=900):
     port = dev_port()
     # This check runs in the destination instance BEFORE any item/attachment
     # mutations. A wrong port or stale token must never target another profile.
+    # Only a development build has the endpoint (src/modules/devEval.ts).
     checked_code = """
-if (addon.data.env !== "development" || Zotero.DataDirectory.dir !== %s) {
+if (Zotero.DataDirectory.dir !== %s) {
   throw new Error("Refusing parser test outside the expected isolated dev data directory");
 }
 %s

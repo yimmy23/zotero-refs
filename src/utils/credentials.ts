@@ -1,94 +1,77 @@
+import { loginsOf, storeLogin } from "../kit/logins";
 import { config } from "../../package.json";
 import { getPref, setPref } from "./prefs";
 
 /**
- * The 知网研学 password lives in Zotero's login manager (logins.json, encrypted;
- * protected by the primary password when set), never in prefs.js. The username stays a
- * plain pref; it is not a secret and the token cache keys off it.
+ * Passwords and keys live in Zotero's login manager (logins.json, encrypted;
+ * protected by the primary password when there is one), never in prefs.js.
+ * Each is named as the preference that held it before, CNKI's password aside.
  */
-const LOGIN_ORIGIN = `chrome://${config.addonRef}`;
-const LOGIN_REALM = "CNKI";
+const OLD_PREF = {
+  CNKI: "CNKI.password",
+  s2ApiKey: "s2ApiKey",
+  openAlexApiKey: "openAlexApiKey",
+} as const;
+export type Secret = keyof typeof OLD_PREF;
 
-type LoginManager = typeof Services.logins & {
-  modifyLoginAsync?: (
-    oldLogin: nsILoginInfo,
-    newLogin: nsILoginInfo,
-  ) => Promise<void>;
-  removeLoginAsync?: (login: nsILoginInfo) => Promise<void>;
-};
+/** What was read or saved last, so that not every request asks again. */
+const known = new Map<Secret, string>();
+let pending: Promise<unknown> = Promise.resolve();
 
-let pendingWrite = Promise.resolve(true);
+const leftover = (name: Secret) => String(getPref(OLD_PREF[name]) || "").trim();
 
-async function findLogin(
-  manager: LoginManager,
-): Promise<nsILoginInfo | undefined> {
-  if (typeof manager.searchLoginsAsync === "function") {
-    const matches = await manager.searchLoginsAsync({
-      origin: LOGIN_ORIGIN,
-      httpRealm: LOGIN_REALM,
-    });
-    return matches[0];
-  }
-  return manager.findLogins(LOGIN_ORIGIN, null as any, LOGIN_REALM)[0];
-}
-
-export async function getCNKIPassword(): Promise<string> {
+/** Empty when there is none, or when the login manager can't be read. */
+export async function getSecret(name: Secret): Promise<string> {
+  await pending;
+  // One that could not be moved yet is used from where it is.
+  const old = leftover(name);
+  if (old) return old;
+  const before = known.get(name);
+  if (before !== undefined) return before;
   try {
-    await pendingWrite;
-    return (await findLogin(Services.logins))?.password || "";
-  } catch (e) {
-    ztoolkit.log("[credentials] login manager unavailable", e);
+    const [login] = await loginsOf(name);
+    const secret = String(login?.password || "");
+    known.set(name, secret);
+    return secret;
+  } catch {
+    // An error of the login manager can contain what it is about.
+    ztoolkit.log(`[credentials] ${name} can't be read`);
     return "";
   }
 }
 
-/** Store (or, when empty, remove) the password. Resolves false on failure. */
-export function setCNKIPassword(password: string): Promise<boolean> {
-  const save = pendingWrite.then(async () => {
+/** Store it, or remove it when it is empty. Resolves false on failure. */
+export function setSecret(name: Secret, secret: string): Promise<boolean> {
+  const save = pending.then(async () => {
+    known.delete(name);
     try {
-      const manager: LoginManager = Services.logins;
-      // Read the store before adding so concurrent changes can't add duplicates.
-      const existing = await findLogin(manager);
-      if (!password) {
-        if (existing) {
-          if (manager.removeLoginAsync)
-            await manager.removeLoginAsync(existing);
-          else manager.removeLogin(existing);
-        }
-        return true;
-      }
-      const LoginInfo = Components.Constructor(
-        "@mozilla.org/login-manager/loginInfo;1",
-        Components.interfaces.nsILoginInfo,
-        "init",
-      ) as any;
-      const login = new LoginInfo(
-        LOGIN_ORIGIN,
-        null,
-        LOGIN_REALM,
-        "CNKI",
-        password,
-        "",
-        "",
-      );
-      if (!existing) await manager.addLoginAsync(login);
-      else if (manager.modifyLoginAsync)
-        await manager.modifyLoginAsync(existing, login);
-      else manager.modifyLogin(existing, login);
-      return true;
-    } catch (e) {
-      ztoolkit.log("[credentials] storing the CNKI password failed", e);
+      await storeLogin(name, secret);
+    } catch {
+      ztoolkit.log(`[credentials] ${name} can't be saved`);
       return false;
     }
+    known.set(name, secret);
+    if (leftover(name)) setPref(OLD_PREF[name], "");
+    return true;
   });
-  pendingWrite = save;
+  pending = save;
   return save;
 }
 
-/** Move a password saved by an earlier version out of prefs.js. */
-export async function migrateCNKIPassword(): Promise<void> {
-  const legacy = ((getPref("CNKI.password") as string) || "").trim();
-  if (!legacy) return;
-  // Keep the pref until the login manager holds the value: never lose it.
-  if (await setCNKIPassword(legacy)) setPref("CNKI.password", "");
+/** Move what earlier versions kept in prefs.js. It stays there until it is. */
+export async function moveOldSecrets() {
+  for (const name of Object.keys(OLD_PREF) as Secret[]) {
+    const old = leftover(name);
+    if (old) await setSecret(name, old);
+  }
+}
+
+/** Settings that nothing reads any more, most of them since the graph went. */
+export function dropOldSettings() {
+  const gone =
+    "notInLibraryOpacity graphPopupDelay popupFadeMs popupBackgroundColor " +
+    "popupTitleColor arXivInfoIndex DOIInfoIndex PMIDInfoIndex TitleInfoIndex " +
+    "loadingRelated loadingCitations graphEnable graphMaxNodes";
+  for (const name of gone.split(" "))
+    Zotero.Prefs.clear(`${config.prefsPrefix}.${name}`, true);
 }

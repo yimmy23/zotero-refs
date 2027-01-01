@@ -1,201 +1,90 @@
-import { cancelAllTimers } from "./utils/window";
-import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
-import { initLocale } from "./utils/locale";
-import { registerPrefsScripts } from "./modules/preferenceScript";
-import { migrateCNKIPassword } from "./utils/credentials";
-import { createZToolkit } from "./utils/ztoolkit";
 import { config } from "../package.json";
-import { libraryIndex } from "./core/libmatch";
-import { refStorage } from "./core/storage";
-import { registerReferencesSection, invalidatePanelState } from "./ui/section";
-import { registerCitationsSection, invalidateCitations } from "./ui/citations";
-import { registerRelatedSection, invalidateRelated } from "./ui/related";
-import {
-  registerGraphSection,
-  invalidateGraph,
-  removeMenus,
-} from "./ui/graphSection";
-import { destroyAllGraphViews } from "./graph/view";
-import { registerStyles, unregisterStyles } from "./ui/styles";
-import { closePopup, refreshRowStates } from "./ui/rows";
-import { clearPopupTranslations } from "./core/popupTranslation";
-import {
-  registerItemMenus,
-  registerWindowMenus,
-  unregisterItemMenus,
-} from "./modules/menus";
+import { features } from "./features";
+import { Features } from "./kit/features";
 import { registerDevEval, unregisterDevEval } from "./modules/devEval";
-import {
-  attachAllReaders,
-  detachAllReaders,
-  onReaderTabSelect,
-  sweepReaders,
-} from "./pdf/readerHook";
+import { registerPrefsScripts } from "./modules/preferenceScript";
+import { openPage } from "./ui/trailPage";
+import { guard } from "./utils/guard";
+import { initLocale } from "./utils/locale";
 
-let notifierID: string | undefined;
+/** When Refs starts and ends. What that means is in features.ts. */
+
+/** a start that hangs must not keep Refs from ending */
+const PATIENCE = 3_000;
+
+const refs = new Features(features, (what, error) => {
+  ztoolkit.log(`[features] ${what}`, error);
+  Zotero.logError(error as Error);
+});
+
+/**
+ * When an older copy of Refs has ended, Zotero takes away everything that is
+ * registered under the plugin's ID. During an update that can be after this
+ * copy has started, and it is this copy's section, menu and settings then.
+ */
+const sweep = {
+  shutdown({ id }: { id: string }) {
+    if (id === config.addonID && addon.data.alive) void comeBack();
+  },
+};
+
+const plugins = () =>
+  (
+    Zotero as unknown as {
+      Plugins?: Record<
+        "addObserver" | "removeObserver",
+        (observer: typeof sweep) => void
+      >;
+    }
+  ).Plugins;
+
+async function comeBack() {
+  // The others that are told about it have to be through first.
+  await Zotero.Promise.delay(50);
+  if (addon.data.alive) await refs.registerAgain();
+}
 
 async function onStartup() {
-  await Promise.all([
-    Zotero.initializationPromise,
-    Zotero.unlockPromise,
-    Zotero.uiReadyPromise,
-  ]);
+  const { initializationPromise, unlockPromise, uiReadyPromise } = Zotero;
+  await Promise.all([initializationPromise, unlockPromise, uiReadyPromise]);
+  // Switched off again while Zotero was still starting.
   if (!addon.data.alive) return;
 
   registerDevEval();
-
-  // every startup step individually guarded: one failing registration must
-  // not take the whole plugin down
-  const step = (name: string, fn: () => void) => {
-    try {
-      fn();
-    } catch (e) {
-      ztoolkit.log(`[startup] ${name} failed`, e);
-      try {
-        Zotero.logError(e as any);
-      } catch {
-        // ignore
-      }
-    }
-  };
-
-  step("locale", () => initLocale());
-  step("prefsPane", () =>
-    Zotero.PreferencePanes.register({
-      pluginID: config.addonID,
-      src: rootURI + "content/preferences.xhtml",
-      label: config.addonName,
-      image: `chrome://${config.addonRef}/content/icons/favicon.png`,
-    }),
-  );
-  // library index for O(1) in-library matching
-  step("libraryIndex", () => libraryIndex.register());
-  step("cnkiPassword", () => {
-    void migrateCNKIPassword().catch((e) =>
-      ztoolkit.log("[startup] CNKI password migration failed", e),
-    );
-  });
-  // Remove old reader callbacks before registering the same pane IDs.
-  // This also repairs readers left open while upgrading an older version.
-  step("itemPaneCleanup", () => unregisterItemPaneSections());
-  // item pane sections
-  step("referencesSection", () => registerReferencesSection());
-  step("citationsSection", () => registerCitationsSection());
-  step("relatedSection", () => registerRelatedSection());
-  step("graphSection", () => registerGraphSection());
-  step("itemMenus", () => registerItemMenus());
-
-  // notifier: reader tabs + item changes
-  notifierID = Zotero.Notifier.registerObserver(
-    {
-      notify: (event: string, type: string, ids: any[], extraData: any) => {
-        if (!addon?.data.alive) return;
-        void addon.hooks
-          .onNotify(event, type, ids, extraData)
-          .catch((error: unknown) => ztoolkit.log("[notify] failed", error));
-      },
-    },
-    ["tab", "item"],
-  );
-
-  await Promise.all(
-    Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
-  );
-
-  // readers already open at startup
-  void attachAllReaders();
-
-  addon.data.initialized = true;
+  // every feature has words
+  initLocale();
+  plugins()?.addObserver(sweep);
+  const started = refs.start();
+  Zotero.getMainWindows().forEach(onMainWindowLoad);
+  if (await started) addon.data.initialized = true;
 }
 
-async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
-  win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-addon.ftl`);
-  registerStyles(win as unknown as Window);
-  registerWindowMenus(win);
+function onMainWindowLoad(win: _ZoteroTypes.MainWindow) {
+  refs.openWindow(win);
 }
 
-async function onMainWindowUnload(win: Window): Promise<void> {
-  closePopup(win);
-  destroyAllGraphViews(win);
-  unregisterStyles(win);
-  addon.data.dialog?.window?.close();
+function onMainWindowUnload(win: Window) {
+  refs.closeWindow(win as unknown as _ZoteroTypes.MainWindow);
 }
 
-async function onShutdown(): Promise<void> {
+async function onShutdown() {
   addon.data.alive = false;
+  plugins()?.removeObserver(sweep);
   unregisterDevEval();
-  if (notifierID) {
-    Zotero.Notifier.unregisterObserver(notifierID);
-    notifierID = undefined;
-  }
-  closePopup();
-  clearPopupTranslations();
-  destroyAllGraphViews();
-  unregisterItemPaneSections();
-  removeMenus();
-  unregisterItemMenus();
-  detachAllReaders();
-  libraryIndex.unregister();
-  cancelAllTimers();
-  await refStorage
-    .flush()
-    .catch((error) => ztoolkit.log("[shutdown] cache flush failed", error));
-  for (const win of Zotero.getMainWindows()) {
-    unregisterStyles(win as unknown as Window);
-  }
-  ztoolkit.unregisterAll();
-  addon.data.dialog?.window?.close();
-  addon.data.alive = false;
-  // @ts-expect-error - Plugin instance is not typed
-  delete Zotero[config.addonInstance];
-}
-
-async function onNotify(
-  event: string,
-  type: string,
-  ids: Array<string | number>,
-  extraData: { [key: string]: any },
-) {
-  if (type === "tab" && (event === "add" || event === "select")) {
-    for (const id of ids) {
-      const data = extraData?.[id];
-      if (data?.type === "reader" || event === "select") {
-        onReaderTabSelect(String(id));
-      }
-    }
-  }
-  if (type === "tab" && event === "close") {
-    sweepReaders();
-  }
-  // Items can enter, leave or become related from anywhere in Zotero.
-  if (type === "item" && /^(?:add|modify|trash|delete)$/.test(event))
-    refreshRowStates();
-  if (type === "item" && (event === "delete" || event === "trash")) {
-    // Preserve live subscriptions in other tabs. Deleted items need not be
-    // retrievable via Items.get() when their notification arrives.
-    const removed = new Set(ids.map(Number));
-    invalidatePanelState(removed);
-    invalidateCitations(removed);
-    invalidateRelated();
-    invalidateGraph();
-  }
-}
-
-async function onPrefsEvent(type: string, data: { [key: string]: any }) {
-  switch (type) {
-    case "load":
-      registerPrefsScripts(data.window);
-      break;
-    default:
-      return;
-  }
+  await refs.end(Zotero.Promise.delay(PATIENCE));
+  // During an update the name may belong to the new copy already.
+  const shared = Zotero as unknown as Record<string, unknown>;
+  if (shared[config.addonInstance] === addon)
+    delete shared[config.addonInstance];
 }
 
 export default {
+  /** called by addon/content/trail.js when it is shown */
+  onPageLoad: guard("trail.open", openPage),
   onStartup,
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
-  onNotify,
-  onPrefsEvent,
+  /** called by addon/content/preferences.xhtml when it is shown */
+  onSettingsLoad: registerPrefsScripts,
 };

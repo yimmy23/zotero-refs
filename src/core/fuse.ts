@@ -124,18 +124,6 @@ function add(index: Index, key: string, row: number) {
  * number and anchors are the PDF's and never change.
  */
 function enrich(p: RefItem, a: RefItem): RefItem {
-  const tags = [...(p.tags || [])];
-  for (const t of a.tags || []) {
-    if (
-      !tags.some(
-        (x) =>
-          (typeof x === "string" ? x : x.text) ===
-          (typeof t === "string" ? t : t.text),
-      )
-    ) {
-      tags.push(t);
-    }
-  }
   return {
     ...p,
     identifiers: { ...a.identifiers, ...p.identifiers },
@@ -157,10 +145,10 @@ function enrich(p: RefItem, a: RefItem): RefItem {
     url: p.url || a.url,
     type: a.type || p.type,
     citationCount: p.citationCount ?? a.citationCount,
+    countedBy: p.countedBy ?? a.countedBy,
     referenceCount: p.referenceCount ?? a.referenceCount,
     source: a.source ?? p.source,
     retracted: p.retracted || a.retracted,
-    tags: tags.length ? tags : undefined,
   };
 }
 

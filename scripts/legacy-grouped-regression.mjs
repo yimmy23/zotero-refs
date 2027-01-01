@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Neutral flush-left bibliography fixtures; no Zotero profile, PDF or network. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -78,10 +79,12 @@ if (process.argv.includes("--adversarial-worker")) {
 const session = compile("src/pdf/parserSession.ts", {
   "../utils/window": { setTimeout, clearTimeout },
 });
+const text = compile("src/core/text.ts");
 const parser = compile(
   "src/pdf/parser.ts",
   {
-    "../core/text": compile("src/core/text.ts"),
+    "../core/text": text,
+    ...parserParts(compile, text, session),
     "./groupedReferences": grouped,
     "./taggedText": compile("src/pdf/taggedText.ts"),
     "./boundaryEngine": boundaries,
@@ -90,7 +93,7 @@ const parser = compile(
     "../utils/locale": { getString: (key) => key },
     "./parserSession": session,
   },
-  "\nexport {mergeSameRef};",
+  "\nexport {splitEntries};",
 );
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -98,12 +101,12 @@ const lines = (texts) =>
   texts.map((text, index) => ({
     text,
     x: 0,
-    _x: 72,
-    _offset: 72,
+    pageX: 72,
+    laneX: 72,
     y: 700 - index * 14,
     height: 12,
     width: 400,
-    _height: [12],
+    sizes: [12],
     pageNum: 2,
     column: 0,
   }));
@@ -117,7 +120,7 @@ const basic = [
   "Example Reviews 13, 60-70.",
 ];
 const join = (a, b) => `${a} ${b}`;
-const run = (text = basic) => parser.mergeSameRef(lines(text));
+const run = (text = basic) => parser.splitEntries(lines(text));
 const helper = (input = lines(basic)) =>
   grouped.mergeFlatAuthorYearReferences(input, join);
 
@@ -205,10 +208,10 @@ test("coordinates, first source metadata, link and caller objects are retained",
   const input = lines(basic);
   input[3].url = "https://example.org/article";
   const before = JSON.stringify(input);
-  const result = parser.mergeSameRef(input);
+  const result = parser.splitEntries(input);
   assert.equal(JSON.stringify(input), before);
   assert.notEqual(result[1], input[2]);
-  assert.equal(result[1]._x, 72);
+  assert.equal(result[1].pageX, 72);
   assert.equal(result[1].y, input[2].y);
   assert.equal(result[1].pageNum, 2);
   assert.equal(result[1].url, input[3].url);
@@ -414,7 +417,7 @@ test("numbered integration retains printed sequence and original anchors", () =>
     "[4] Carter EF. Study. Journal. 2020;1:6-7.",
   ]);
   assert.deepEqual(
-    parser.mergeSameRef(input).map((x) => x.text),
+    parser.splitEntries(input).map((x) => x.text),
     input.map((x) => x.text),
   );
 });

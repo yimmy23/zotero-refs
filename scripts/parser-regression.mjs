@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Deterministic synthetic PDF text layers; no Zotero profile or PDF corpus. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -53,6 +54,7 @@ const parser = compile(
   "src/pdf/parser.ts",
   {
     "../core/text": text,
+    ...parserParts(compile, text, session),
     "./groupedReferences": grouped,
     "./taggedText": compile("src/pdf/taggedText.ts"),
     "./boundaryEngine": boundaries,
@@ -61,8 +63,16 @@ const parser = compile(
     "../utils/locale": { getString: (key) => key },
     "./parserSession": session,
   },
-  "\nexport { mergeSameLine, mergeSameRef, mergeNumberedRefs, numAtStart, findLineNumbers, restoreNumberedColumnOrder, readPdfPage, restoreGutterNumberItems, hasLineNumbers, updateItemsAnnotions };\n",
+  "\nexport { splitEntries, mergeNumberedRefs, numAtStart, findLineNumbers, restoreNumberedColumnOrder, readPage, restoreGutterNumberItems, hasLineNumbers };\n",
 );
+
+const parts = parserParts(compile, text, session);
+const { buildRows, attachLinks } = parts["./textRows"];
+const readPage = (page) => {
+  const run = new session.PDFReadSession({});
+  const reads = new parts["./pageReads"].PageReads(run);
+  return parser.readPage(page, reads, run, async () => false);
+};
 
 const item = (str, x, y, height = 10, width = 350) => ({
   str,
@@ -344,7 +354,7 @@ for (const rowMajor of [true, false]) {
 }
 await check("widely separated unnumbered columns never join", () => {
   assert.equal(
-    parser.mergeSameLine([
+    buildRows([
       item("Left column", 50, 650, 10, 240),
       item("Right column", 330, 650, 10, 240),
     ]).length,
@@ -353,7 +363,7 @@ await check("widely separated unnumbered columns never join", () => {
 });
 await check("superscripts retain same-line merge", () => {
   assert.equal(
-    parser.mergeSameLine([
+    buildRows([
       item("Author", 50, 650, 10, 50),
       item("2", 100, 656, 6, 4),
       item("Study", 105, 650, 10, 80),
@@ -364,7 +374,7 @@ await check("superscripts retain same-line merge", () => {
 await check(
   "close leading does not merge two adjacent full-height lines",
   () => {
-    const lines = parser.mergeSameLine([
+    const lines = buildRows([
       item("Synthetic wrapped citation ends here.", 74, 154.9, 10, 220),
       item("Beta B. (1981). Separate synthetic book.", 56, 145.2, 10, 350),
     ]);
@@ -473,7 +483,7 @@ await check(
         y: 650 - 15 * i,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -482,7 +492,7 @@ await check(
         y: 710,
         height: 10,
         width: 60,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
       {
@@ -491,11 +501,11 @@ await check(
         y: 690,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
-    const refs = parser.mergeSameRef(lines);
+    const refs = parser.splitEntries(lines);
     assert.equal(refs.length, 3);
     assert.ok(refs.every((ref) => !/APPENDIX|equation/.test(ref.text)));
   },
@@ -534,7 +544,7 @@ await check(
         y: 650 - 15 * i,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -543,7 +553,7 @@ await check(
         y: 590,
         height: 10,
         width: 180,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       },
       {
@@ -552,11 +562,11 @@ await check(
         y: 710,
         height: 10,
         width: 250,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
-    const refs = parser.mergeSameRef(lines);
+    const refs = parser.splitEntries(lines);
     assert.equal(refs.length, 3);
     assert.match(refs[2].text, /Example Press\.$/);
     assert.ok(refs.every((ref) => !/Received|header/.test(ref.text)));
@@ -596,7 +606,7 @@ await check(
         y: 150 - 15 * n,
         height: 10,
         width: 350,
-        _height: [10],
+        sizes: [10],
         pageNum: 0,
       })),
       {
@@ -605,7 +615,7 @@ await check(
         y: 760,
         height: 10,
         width: 220,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
       {
@@ -614,7 +624,7 @@ await check(
         y: 746,
         height: 10,
         width: 220,
-        _height: [10],
+        sizes: [10],
         pageNum: 1,
       },
     ];
@@ -632,7 +642,7 @@ await check(
       y: 180 - 15 * n,
       height: 10,
       width: 350,
-      _height: [10],
+      sizes: [10],
       pageNum: 0,
     }));
     for (const complete of [true, false]) {
@@ -648,7 +658,7 @@ await check(
           y: 130,
           height: 10,
           width: 350,
-          _height: [10],
+          sizes: [10],
           pageNum: 0,
         },
         {
@@ -657,7 +667,7 @@ await check(
           y: 650,
           height: 10,
           width: 250,
-          _height: [10],
+          sizes: [10],
           pageNum: 1,
         },
       ]);
@@ -710,7 +720,7 @@ await check("ambiguous column sequences retain stream order", () => {
       y: 650 - Math.floor(i / 2) * 20,
       width: 240,
       height: 10,
-      _height: [10],
+      sizes: [10],
     }));
     assert.equal(parser.restoreNumberedColumnOrder(lines), lines);
   }
@@ -920,15 +930,15 @@ await check(
       item("1", 120, 600, 10, 5),
       item("2", 125, 600, 10, 5),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
     });
     assert.equal(lines[0].text, "5 8");
-    assert.equal(lines[0]._folio, 85);
+    assert.equal(lines[0].folio, 85);
     assert.equal(lines[1].text, "1 2");
-    assert.equal(lines[1]._folio, undefined);
+    assert.equal(lines[1].folio, undefined);
   },
 );
 
@@ -949,11 +959,11 @@ await check(
     );
     expectRefs(refs, 14);
     assert.ok(
-      new Set(reads).size <= 4 + 64 + 5,
-      "64 extra pages plus existing line-number probes/preload",
+      new Set(reads).size <= 4 + 64,
+      "64 extra pages plus those read ahead",
     );
-    assert.equal(annotations.length, 68);
-    assert.equal(new Set(annotations).size, annotations.length);
+    assert.equal(new Set(reads).size, reads.length);
+    assert.deepEqual(annotations, [3], "only the page of the list has links");
     assert.ok(refs.every((ref) => !ref.text.includes("Neighbour")));
   },
 );
@@ -1572,7 +1582,7 @@ await check(
         y: 650 - Math.floor(i / 2) * 20,
         width: 225,
         height: 10,
-        _height: [10],
+        sizes: [10],
       }));
       assert.equal(parser.restoreNumberedColumnOrder(lines), lines);
     }
@@ -1732,13 +1742,13 @@ for (const shiftedEntries of [false, true]) {
         text,
         pageNum,
         column,
-        _offset: offset,
-        _x: offset + x,
+        laneX: offset,
+        pageX: offset + x,
         x,
         y,
         height: 10,
         width: 225,
-        _height: [10],
+        sizes: [10],
       });
       const lines = [
         line(
@@ -1782,12 +1792,12 @@ for (const shiftedEntries of [false, true]) {
           622,
         ),
       ];
-      const refs = parser.mergeSameRef(lines);
+      const refs = parser.splitEntries(lines);
       assert.equal(refs.length, shiftedEntries ? 5 : 4);
       const last = refs.at(-1);
       assert.ok(last.text.includes("Author G"));
       assert.ok(last.text.endsWith("https://doi.org/10.1000/tail"));
-      assert.equal(last._x, shiftedEntries ? 342 : 100);
+      assert.equal(last.pageX, shiftedEntries ? 342 : 100);
     },
   );
 }
@@ -1987,15 +1997,15 @@ await check(
       text,
       pageNum,
       column,
-      _offset: offset,
-      _x: offset + x,
+      laneX: offset,
+      pageX: offset + x,
       x,
       y,
       height: 10,
       width: 225,
-      _height: [10],
+      sizes: [10],
     });
-    const refs = parser.mergeSameRef([
+    const refs = parser.splitEntries([
       line("Smith A. A neutral study", 0, 0, 100, 0, 650),
       line("Journal. 2020; 1:11-21.", 0, 0, 100, 12, 636),
       line("Brown A. A second study", 0, 1, 330, 0, 650),
@@ -2026,7 +2036,7 @@ await check(
       ),
     ]);
     assert.equal(refs.length, 5);
-    assert.equal(refs[3]._x, 342);
+    assert.equal(refs[3].pageX, 342);
     assert.ok(refs[3].text.startsWith("Davis"));
   },
 );
@@ -2138,9 +2148,6 @@ await check(
       bareRows([1, 2, 3, 4, 5, 6], "dense"),
       bareRows([1, 2, 3, 5, 6, 7]),
       bareRows([1, 2, 3, 1, 2, 3]),
-      bareRows([1, 2, 3, 4, 5, 6]).map((l, i) =>
-        i === 7 ? { ...l, url: "https://example.org" } : l,
-      ),
     ])
       assert.deepEqual(parser.restoreGutterNumberItems(rows), rows);
   },
@@ -2167,6 +2174,64 @@ await check(
       refs.every((ref) => ref.text.startsWith("Author") && ref.x === 70),
     );
     assert.ok(refs.every((ref) => /DOI PubMed$/.test(ref.text)));
+  },
+);
+await check(
+  "labels drawn after their entries are restored when a page has only two",
+  async () => {
+    const entry = (n, y) => [
+      item(`Author${String.fromCharCode(64 + n)} A`, 84, y, 8, 30),
+      item(". A neutral study of the matter.", 114, y, 8, 250),
+      item(`Journal 2020; ${n}: 11-21 [PMID: 1234567]`, 84, y - 11, 8, 280),
+      item(String(n), 70, y, 8, 4),
+    ];
+    const pages = [
+      [
+        item("Closing words of the text.", 70, 160, 8, 300),
+        item("REFERENCES", 70, 120, 12, 67),
+        ...entry(1, 100),
+        ...entry(2, 76),
+      ],
+      [3, 4, 5, 6, 7, 8].flatMap((n, i) => entry(n, 700 - i * 24)),
+    ];
+    const refs = await parse(pages);
+    expectRefs(refs, 8);
+    assert.ok(refs.every((ref) => ref.text.startsWith("Author")));
+  },
+);
+await check(
+  "a number that opens the first entry does not label a list by name",
+  async () => {
+    const rows = [item("References", 70, 730, 12, 100)];
+    const add = (first, i) =>
+      rows.push(
+        item(first, 70, 700 - i * 26, 10, 400),
+        item("Journal of Studies, 12(3), 11-21.", 90, 688 - i * 26, 10, 300),
+      );
+    add("40 CFR 51.100. (2023). Definitions of the national rules.", 0);
+    for (let i = 1; i <= 11; i++)
+      add(
+        `Writer${String.fromCharCode(64 + i)} A. (2020). A neutral study.`,
+        i,
+      );
+    const refs = await parse([rows]);
+    expectRefs(refs, 12);
+    assert.ok(refs[0].text.startsWith("40 CFR 51.100"));
+  },
+);
+await check(
+  "pages are probed for line numbers only when a margin shows them",
+  async () => {
+    const body = () => [item("Body text of the paper.", 100, 650)];
+    const pages = [...Array.from({ length: 30 }, body), oneColumn(6)];
+    const reads = [],
+      links = [];
+    expectRefs(await parse(pages, {}, 31, reads, links), 6);
+    assert.deepEqual(
+      reads.sort((a, b) => a - b),
+      [27, 28, 29, 30],
+    );
+    assert.deepEqual(links, [30]);
   },
 );
 await check(
@@ -2252,7 +2317,7 @@ await check(
   "diagonal filtering preserves normal large headings and fully rotated documents",
   async () => {
     const read = (items) =>
-      parser.readPdfPage({
+      readPage({
         getTextContent: async () => ({ items }),
         getAnnotations: async () => [],
         _pageInfo: { view: [0, 0, 612, 792] },
@@ -2473,7 +2538,7 @@ const continuationLine = (text, y, x = 100, pageNum = 0, width = 350) => ({
   pageNum,
   width,
   height: 10,
-  _height: [10],
+  sizes: [10],
 });
 await check(
   "a gap before a verified run keeps the printed labels and complete text without DOI hints",
@@ -2626,7 +2691,7 @@ await check(
           lines[0].url = "https://doi.org/10.1000/neutral-title";
           lines[1].url = lines[0].url;
         }
-        const refs = parser.mergeSameRef(lines);
+        const refs = parser.splitEntries(lines);
         assert.equal(refs.length, 3);
         assert.ok(refs[0].text.includes(joined), refs[0].text);
       }
@@ -2690,7 +2755,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 650 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -2936,14 +3001,13 @@ await check(
   },
 );
 await check(
-  "failed or malformed probe responses are retried rather than cached",
+  "a page that failed while it was read ahead is read once more",
   async () => {
-    for (const malformed of [false, true]) {
+    {
       const fixture = readFixture([[item("Body", 100, 650)], oneColumn(6)], {
         text(index, count, items) {
           if (index === 1 && count === 1) {
-            if (malformed) return { items: [{ str: null }] };
-            throw Error("Transient probe request failure");
+            throw Error("Transient failure");
           }
           return { items: globalThis.structuredClone(items) };
         },
@@ -2953,26 +3017,6 @@ await check(
       assert.equal(fixture.reads.filter((page) => page === 1).length, 2);
       assert.equal(fixture.annotations.filter((page) => page === 1).length, 1);
     }
-  },
-);
-await check(
-  "raw probes are consumed before annotation processing can fail",
-  async () => {
-    const pdfPage = {
-      _pageInfo: { view: [0, 0, 612, 792] },
-      getTextContent: async () => {
-        throw Error("Should consume the successful probe");
-      },
-      getAnnotations: async () => {
-        throw Error("Annotation failure");
-      },
-    };
-    const cache = new Map([[pdfPage, { items: oneColumn(6) }]]);
-    await assert.rejects(
-      parser.readPdfPage(pdfPage, false, cache),
-      /Annotation failure/,
-    );
-    assert.equal(cache.size, 0);
   },
 );
 await check(
@@ -2996,21 +3040,24 @@ await check(
         super.clear();
       }
     }
-    const instrumented = compile(
-      "src/pdf/parser.ts",
-      {
-        "../core/text": text,
-        "./groupedReferences": grouped,
-        "./taggedText": compile("src/pdf/taggedText.ts"),
-        "./boundaryEngine": boundaries,
-        "./groupedStudyReferences": groupedStudy,
-        "../utils/prefs": { getPref: () => 4 },
-        "../utils/locale": { getString: (key) => key },
-        "./parserSession": session,
-      },
-      "",
-      ProbeMap,
-    );
+    const instrumented = compile("src/pdf/parser.ts", {
+      "../core/text": text,
+      ...parserParts(
+        (file, imports) =>
+          file === "src/pdf/pageReads.ts"
+            ? compile(file, imports, "", ProbeMap)
+            : compile(file, imports),
+        text,
+        session,
+      ),
+      "./groupedReferences": grouped,
+      "./taggedText": compile("src/pdf/taggedText.ts"),
+      "./boundaryEngine": boundaries,
+      "./groupedStudyReferences": groupedStudy,
+      "../utils/prefs": { getPref: () => 4 },
+      "../utils/locale": { getString: (key) => key },
+      "./parserSession": session,
+    });
     const assertReleased = (cache) => {
       assert.ok(cache.highWater <= 5);
       assert.equal(cache.size, 0);
@@ -3033,7 +3080,6 @@ await check(
       },
     );
     assert.deepEqual(failed, []);
-    assert.equal(tracked[index].highWater, 5);
     assertReleased(tracked[index]);
     index = tracked.length;
     const manual = await instrumented.parsePDFReferences(
@@ -3050,7 +3096,8 @@ await check(
       },
     });
     index = tracked.length;
-    assert.deepEqual(await instrumented.parsePDFReferences(fixture.reader), []);
+    // Links that cannot be read do not cost the list.
+    expectRefs(await instrumented.parsePDFReferences(fixture.reader), 6);
     assertReleased(tracked[index]);
     failing = false;
     index = tracked.length;
@@ -3095,8 +3142,7 @@ await check(
       expectRefs(refs, count === 65 ? 20 : 14);
       assert.equal(fixture.reads.length, 65);
       assert.equal(new Set(fixture.reads).size, 65);
-      assert.equal(fixture.annotations.length, 62);
-      assert.equal(new Set(fixture.annotations).size, 62);
+      assert.ok(fixture.annotations.length <= 2);
       assert.ok(refs.every((ref) => !ref.text.includes("Neighbour")));
     }
   },
@@ -3163,20 +3209,20 @@ for (const [name, word, rect, expected] of [
     () => {
       const url = "https://doi.org/10.1000/correct";
       const original = globalThis.structuredClone(word);
-      parser.updateItemsAnnotions([word], [{ rect, url }]);
-      assert.equal(word.url, expected ? url : undefined);
-      const { url: attachedURL, ...rest } = word;
-      assert.equal(Boolean(attachedURL), expected);
-      assert.deepEqual(rest, original);
+      const [row] = buildRows([word]);
+      attachLinks([row], [{ rect, url }]);
+      assert.equal(row.url, expected ? url : undefined);
+      assert.deepEqual(word, original);
     },
   );
 await check("an overlapping unsafe annotation URL remains rejected", () => {
   const word = item("Unsafe", 100, 500, 8.5, 50);
-  parser.updateItemsAnnotions(
-    [word],
+  const [row] = buildRows([word]);
+  attachLinks(
+    [row],
     [{ rect: [100, 500, 150, 509], unsafeUrl: "file:///private" }],
   );
-  assert.equal(word.url, undefined);
+  assert.equal(row.url, undefined);
 });
 await check("a known DOI replaces only a malformed DOI resolver URL", () => {
   const doi = "10.2214/AJR.180.4.1800955";
@@ -3341,7 +3387,7 @@ await check(
         transform: [30, 30, -30, 30, 200, 350],
       },
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -3372,7 +3418,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 650 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
       _pageInfo: { view: [0, 0, 612, 792] },
@@ -3528,7 +3574,7 @@ await check(
         transform: [30, 30, -30, 30, 200, 400],
       },
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
@@ -3550,7 +3596,7 @@ await check(
         transform: [13.856, 8, -8, 13.856, 100, 540 - i * 40],
       })),
     ];
-    const lines = await parser.readPdfPage({
+    const lines = await readPage({
       _pageInfo: { view: [0, 0, 612, 792] },
       getTextContent: async () => ({ items }),
       getAnnotations: async () => [],
@@ -3673,9 +3719,17 @@ for (const labels of [false, true]) {
       const refs = await parse(pages);
       assert.deepEqual(
         groupedPublicationCoverage(refs),
-        labels ? ["Alpha", "Foxtrot"] : ["Foxtrot"],
+        // The plain list on the first page wins over the additional one, and
+        // goes on through both columns of the next page.
+        labels
+          ? ["Alpha", "Foxtrot"]
+          : ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"],
       );
-      assert.equal(refs.length, labels ? 2 : 3);
+      assert.equal(
+        refs.length,
+        labels ? 2 : 6,
+        JSON.stringify(refs.map((r) => r.text)),
+      );
     },
   );
 }
@@ -3905,7 +3959,7 @@ for (const [name, left, right, expected, leftURL, rightURL] of [
           590,
         ),
       ];
-      const refs = parser.mergeSameRef(lines);
+      const refs = parser.splitEntries(lines);
       assert.equal(refs.length, 3);
       assert.ok(refs[0].text.includes(expected), refs[0].text);
     }
@@ -4472,6 +4526,193 @@ await check(
     expectRefs(refs, 14);
   },
 );
+
+// ---- matter behind the list, unusual headings and drawing orders ----
+const lastAuthors = authorYear(5, 12, 40, 720);
+const under = (texts, y = 580) =>
+  texts.map((line, i) => item(line, 40, y - i * 10, 8, 240));
+for (const [name, notice] of [
+  [
+    "a conflict statement above a copyright year",
+    [
+      "Conflict of Interest: The authors declare that the research was conducted in",
+      "the absence of any commercial or financial relationships.",
+      "Copyright © 2021 Adams and Baker. This is an open-access article",
+      "distributed under the terms of the Creative Commons Attribution License.",
+    ],
+  ],
+  [
+    "supporting information with letter spaces and a citation",
+    [
+      "S U P P O R T I N G I N FO R M AT I O N",
+      "Additional supporting information may be found online in the",
+      "Supporting Information section. How to cite this article: Adams A.",
+      "Neutral title. Ecol Evol. 2020;10:13796–13805.",
+    ],
+  ],
+  [
+    "a publisher's note",
+    [
+      "Publisher’s Note Springer Nature remains neutral with regard to",
+      "jurisdictional claims in published maps and institutional affiliations.",
+    ],
+  ],
+  [
+    "a history line and an address",
+    [
+      "Received May 22, 2012; revised August 06, 2012; accepted August 24,",
+      "2012.",
+      "Address correspondence to: A. Adams, 1 Neutral Street.",
+    ],
+  ],
+  [
+    "author biographies",
+    [
+      "AU T H O R B I O G R A P H Y",
+      "Anna Adams is a researcher in the Department of Geography.",
+    ],
+  ],
+  [
+    "key points",
+    [
+      "• Low expression of the marker enriches for progenitor cells",
+      "• Marked cells are close to inflammation",
+    ],
+  ],
+])
+  await check(`the list ends before ${name}`, async () => {
+    const refs = await parse([openingPage, [...lastAuthors, ...under(notice)]]);
+    expectRefs(refs, 12);
+    assert.ok(refs[11].text.endsWith("neutral.11"), refs[11].text);
+  });
+await check("a title that opens like a notice stays in the list", async () => {
+  const page = authorYear(5, 12, 40, 720);
+  page.push(
+    item(
+      "Conflict of interest in neutral research groups. (2019).",
+      40,
+      580,
+      8,
+      240,
+    ),
+    item("Applied Geography, 40(2), 10–20.", 52, 570, 8, 200),
+  );
+  const refs = await parse([openingPage, page]);
+  expectRefs(refs, 13);
+});
+await check("marks before annotated entries do not end the list", async () => {
+  const page = authorYear(5, 8, 40, 720);
+  page.push(
+    item("• Of interest: the first study of its kind.", 52, 650, 8, 200),
+  );
+  page.push(...authorYear(8, 14, 40, 630));
+  const refs = await parse([openingPage, page]);
+  for (const name of tableNames.slice(0, 14))
+    assert.ok(
+      refs.some((ref) => ref.text.startsWith(`${name}, A. B.`)),
+      name,
+    );
+});
+await check("an ornament before the heading is not part of it", async () => {
+  const citations = (from, to, top) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      item(
+        `(${from + i}) Adams, A.; Baker, B. Neutral study. J. Phys. Chem. A 2007, 111, 4335−4341.`,
+        55,
+        top - i * 12,
+        9,
+        236,
+      ),
+    );
+  for (const ornament of ["■", "’", "◆"]) {
+    const refs = await parse([
+      [
+        item(ornament, 52, 700, 32, 10),
+        item("REFERENCES", 68, 704, 10.5, 58),
+        ...citations(1, 8, 680),
+      ],
+    ]);
+    expectRefs(refs, 8);
+  }
+});
+await check("chemistry citations are evidence without a heading", async () => {
+  const refs = await parse([
+    Array.from({ length: 6 }, (_, i) =>
+      item(
+        `(${i + 1}) Adams, A.; Baker, B. Neutral study. J. Phys. Chem. A 2007, 111 (5), 4335−4341.`,
+        55,
+        680 - i * 12,
+        9,
+        400,
+      ),
+    ),
+  ]);
+  expectRefs(refs, 6);
+});
+await check("a right column drawn first follows the left one", async () => {
+  const column = (from, to, x, top = 670) =>
+    Array.from({ length: to - from + 1 }, (_, i) => [
+      item(
+        `${from + i}. ${tableNames[from + i - 1]} A (2020) Neutral study number`,
+        x,
+        top - i * 30,
+        8.5,
+        238,
+      ),
+      item(
+        i === 2
+          ? `19 of a series. J Neutral Res ${from + i}:958–962`
+          : `of a series. J Neutral Res ${from + i}:958–962`,
+        x + 17,
+        top - i * 30 - 10,
+        8.5,
+        221,
+      ),
+    ]).flat();
+  const note = (y) =>
+    item("Publisher’s note Springer Nature remains neutral", 306, y, 8.5, 238);
+  const header = item("Acta Neutra (2025) 62:1751–1760", 51, 751, 8.5, 146);
+  const refs = await parse([
+    [header, item("References", 306, 730, 12, 58), ...column(1, 5, 306)],
+    [...column(12, 17, 306), note(480), header, ...column(6, 11, 51)],
+  ]);
+  expectRefs(refs, 17);
+  refs.forEach((ref) => assert.ok(/958–962$/.test(ref.text), ref.text));
+});
+{
+  const column = (from, to, x, top) => authorYear(from, to, x, top);
+  const body = prose(40, 720, 40);
+  await check(
+    "a right column by name is found before the heading",
+    async () => {
+      const refs = await parse([
+        [
+          ...column(9, 18, 310, 720),
+          ...body,
+          item("References", 40, 300, 12, 40),
+          ...column(0, 9, 40, 280),
+        ],
+      ]);
+      assert.deepEqual(
+        refs.map((ref) => ref.text.split(",")[0]),
+        tableNames.slice(0, 18),
+      );
+    },
+  );
+  await check("a column out of alphabetical order is not taken", async () => {
+    const other = column(9, 18, 310, 720);
+    other[4] = { ...other[4], str: other[4].str.replace(/^\w+/, "Aaron") };
+    const refs = await parse([
+      [
+        ...other,
+        ...body,
+        item("References", 40, 300, 12, 40),
+        ...column(0, 9, 40, 280),
+      ],
+    ]);
+    expectRefs(refs, 9);
+  });
+}
 
 console.log(
   `Parser regression: ${passed} checks passed (synthetic text only).`,

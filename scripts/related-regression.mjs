@@ -45,10 +45,9 @@ async function load({
   const stubs = {
     "../core/http":
       "export const http = {getJSON: (...args) => fixtureHTTP(...args)};",
+    "../utils/credentials": "export const getSecret = async () => '';",
     "../utils/prefs": "export const getPref = () => undefined;",
     "../utils/locale": "export const getString = key => key;",
-    "../core/text":
-      "export const cleanText = v => typeof v === 'string' ? v : ''; export const identifiersToURL = () => ''; export const hostIdentifiers = () => ({}); export const isChinese = () => false; export const titlesMatch = () => false;",
   };
   for (const name of [
     "arxiv",
@@ -57,7 +56,6 @@ async function load({
     "crossref",
     "pubmed",
     "readpaper",
-    "unpaywall",
   ]) {
     stubs[`./${name}`] = `export const ${name} = {};`;
   }
@@ -65,7 +63,7 @@ async function load({
     stubs["./semanticscholar"] =
       "export const semanticscholar = {getRelated: (...args) => fixtureProviders.semanticscholar(...args)};";
     stubs["./openalex"] =
-      "export const openalex = {getRelated: (...args) => fixtureProviders.openalex(...args)};";
+      "export const openalex = {getRelated: (...args) => fixtureProviders.openalex(...args)}; export const lookUpWorks = () => {};";
   }
   const compiled = await build({
     stdin: {
@@ -274,7 +272,6 @@ test("conflicting records and ambiguous identifier bridges are preserved", () =>
 
 test("snapshot and fused refs deeply isolate input metadata", () => {
   const original = ref({ DOI: "10.1234/a" }, "Original", {
-    tags: [{ text: "tag" }],
     firstAuthors: ["First"],
     correspondingAuthors: ["Last"],
     references: [ref({ PMID: "3" })],
@@ -285,7 +282,6 @@ test("snapshot and fused refs deeply isolate input metadata", () => {
   const changed = result.items[0].ref;
   changed.authors[0] = "Changed";
   changed.identifiers.PMID = "2";
-  changed.tags[0].text = "changed";
   changed.firstAuthors[0] = "changed";
   changed.correspondingAuthors[0] = "changed";
   changed.references[0].authors[0] = "changed";

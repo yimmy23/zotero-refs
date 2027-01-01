@@ -1,7 +1,7 @@
 import { wireTest } from "./apiTest";
 import { config } from "../../package.json";
 import { getPref, setPref } from "../utils/prefs";
-import { getCNKIPassword, setCNKIPassword } from "../utils/credentials";
+import { getSecret, setSecret, type Secret } from "../utils/credentials";
 import {
   getReviewKey,
   isReviewEndpoint,
@@ -119,40 +119,44 @@ function wireReviewSettings(root: HTMLElement) {
   void update();
 }
 
+/** Not a declarative preference: it is kept in the login manager. */
+async function wireSecret(
+  root: HTMLElement,
+  name: Secret,
+  test?: ReturnType<typeof wireTest>,
+) {
+  const id = name === "CNKI" ? "CNKI-password" : name;
+  const input = root.querySelector<HTMLInputElement>(`#refs-pref-${id}`);
+  if (!input) return;
+  let edits = 0;
+  input.addEventListener("input", () => {
+    edits++;
+    test?.reset(false, true);
+  });
+  input.addEventListener("change", async () => {
+    const edit = ++edits;
+    // The session belongs to the password before.
+    if (name === "CNKI") setPref("CNKI.token", "");
+    const saved = await setSecret(name, input.value.trim());
+    if (edit === edits && input.isConnected) test?.reset(saved);
+  });
+  const secret = await getSecret(name);
+  if (edits || !input.isConnected) return;
+  input.value = secret;
+  test?.reset(true);
+}
+
 /** Keep Zotero's declarative preference bindings; wire only UI behavior. */
-export async function registerPrefsScripts(_window: Window) {
-  if (!addon.data.prefs) {
-    addon.data.prefs = { window: _window } as any;
-  } else {
-    addon.data.prefs.window = _window;
-  }
-  const root = _window.document.getElementById(
+export async function registerPrefsScripts(win: Window) {
+  const root = win.document.getElementById(
     "refs-preferences",
   ) as HTMLElement | null;
   if (!root || root.hasAttribute("data-wired")) return;
   root.setAttribute("data-wired", "true");
   wireReviewSettings(root);
-  wireTest(root, "s2ApiKey");
-  wireTest(root, "openAlexApiKey");
-  // Not a declarative preference: the password is kept in the login manager.
-  const cnkiPassword = root.querySelector<HTMLInputElement>(
-    "#refs-pref-CNKI-password",
-  );
-  if (cnkiPassword) {
-    let edited = false;
-    cnkiPassword.addEventListener("input", () => {
-      edited = true;
-    });
-    cnkiPassword.addEventListener("change", async () => {
-      setPref("CNKI.token", "");
-      if (await setCNKIPassword(cnkiPassword.value.trim()))
-        setPref("CNKI.password", "");
-    });
-    const password = await getCNKIPassword();
-    if (!edited && cnkiPassword.isConnected)
-      cnkiPassword.value =
-        password || ((getPref("CNKI.password") as string) ?? "");
-  }
+  void wireSecret(root, "s2ApiKey", wireTest(root, "s2ApiKey"));
+  void wireSecret(root, "openAlexApiKey", wireTest(root, "openAlexApiKey"));
+  void wireSecret(root, "CNKI");
   const tabs = Array.from(
     root.querySelectorAll("[role=tab]"),
   ) as HTMLButtonElement[];
@@ -204,8 +208,7 @@ export async function registerPrefsScripts(_window: Window) {
         input.value = String(getPref(key) ?? "");
         return;
       }
-      if (key === "CNKI.username" || key === "CNKI.password")
-        setPref("CNKI.token", "");
+      if (key === "CNKI.username") setPref("CNKI.token", "");
     },
     true,
   );

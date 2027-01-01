@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = 快取 PDF 解析出的參考文獻
 pref-saveAPIReferences =
     .label = 快取 API 取得的參考文獻
-pref-notInLibraryOpacity = 未入庫文獻的不透明度
 
 pref-group-popup = 懸浮卡片
 pref-showPopup =
     .label = 滑鼠停留參考文獻時顯示懸浮卡片
 pref-popupDelay = 顯示延遲（毫秒）
-pref-graphPopupDelay = 圖譜節點顯示延遲（毫秒）
 pref-popupRemoveDelay = 隱藏延遲（毫秒）
 pref-ctrlClickTranslate =
     .label = Ctrl / Cmd+按一下標題/摘要進行翻譯（需安裝 Translate for Zotero 外掛）
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = 垂直
 
 pref-group-sections = 文獻發現
-pref-loadingRelated =
-    .label = 自動取得相關文獻推薦
-pref-loadingCitations =
-    .label = 自動取得「被引用」清單
 pref-citationsPageSize = 「被引用」每頁條數
-pref-graphEnable =
-    .label = 啟用引文圖譜面板
-pref-graphMaxNodes = 圖譜最大節點數
 
 pref-group-network = 網路
 pref-email = 聯絡電子郵件
@@ -48,7 +39,7 @@ pref-group-cnki = 知網研學（僅用於取得知網參考文獻清單）
 pref-cnki-username = 使用者名稱
 pref-cnki-password = 密碼
 
-pref-help = { $name } Build { $version } { $time }
+pref-help = { $name } { $version } · { $time }
 
 pref-intro = 配置文獻發現、預覽與收藏方式。
 pref-navigation =
@@ -62,21 +53,20 @@ pref-nav-cache = 快取
 pref-nav-accounts = 資料來源帳號
 pref-list-intro = 調整自動載入方式與清單可讀性。
 pref-types-hint = 填寫 Zotero 英文項目類型，例如：book, letter, note, thesis。
-pref-opacity-hint = 數值越低，未入庫文獻越淡；設為 1 可保持完整對比度。
-pref-popup-intro = 從文獻行或圖譜節點預覽題錄。以下延遲均以毫秒計。
+pref-popup-intro = 從文獻行預覽題錄。以下延遲均以毫秒計。
 pref-reader-intro = 普通點選按 Zotero 原生方式在 PDF 內跳轉。按住 Alt / Option 點選時，保留目前閱讀位置並在分欄中開啟目標。引文停留預覽繼續使用 Zotero 原生介面。
-pref-discovery-intro = 設定發現面板的自動載入與顯示規模。
+pref-discovery-intro = 設定每次載入多少篇引用文獻。
 pref-group-cache = 本地快取
 pref-cache-intro = 複用已儲存的結果，加快載入並減少重複請求。
 pref-cache-hint = 用於本次執行的網路回應快取，0 表示關閉；已儲存的參考文獻清單單獨管理。
 pref-network-intro = 設定題錄資料來源的聯絡資訊與可選憑證。
-pref-email-hint = 請求 Crossref 和 Unpaywall 時附帶此電子郵件。
+pref-email-hint = 只傳送給 Crossref；填寫後它的限額較高。留空則不傳送任何電子郵件。
 pref-key-hint = 可選。Semantic Scholar 金鑰可提高請求配額。
 pref-cnki-hint = 僅用於取得知網參考文獻清單。密碼儲存在 Zotero 的登入憑據儲存中，不寫入設定檔案。修改任一欄位會清除已快取的登入工作階段。
 pref-autosave = 修改自動儲存。
 
 pref-openAlexApiKey = OpenAlex API 金鑰（可選）
-pref-openalex-hint = 基礎查詢可匿名使用；填寫金鑰可提高圖譜和批次查詢的額度。
+pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。
 
 pref-review-title = 用大模型複核參考文獻分段
 pref-review-intro = 一條文獻被拆成兩條，或兩條合在一起時，可以請線上模型判斷哪一行是新項目的開頭。預設只在本機分段。

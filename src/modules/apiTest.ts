@@ -85,16 +85,6 @@ export function wireTest(root: HTMLElement, field: Field) {
           : "";
     button.disabled = !filled || !ok || input.disabled;
   };
-  if (field !== "reviewKey") {
-    const sync = () => reset(input.value === String(getPref(field) || ""));
-    input.addEventListener("input", () => void Promise.resolve().then(sync));
-    input.addEventListener("change", () => void Promise.resolve().then(sync));
-    input.addEventListener(
-      "syncfrompreference",
-      () => void Promise.resolve().then(sync),
-    );
-    sync();
-  }
   button.addEventListener("click", async () => {
     if (!stored || button.disabled || active) return;
     if (ai && !String(getPref("reviewModel") || "").trim()) {

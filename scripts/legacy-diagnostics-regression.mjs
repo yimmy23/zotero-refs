@@ -1,4 +1,5 @@
 import { boundaries } from "./load-boundaries.mjs";
+import { parserParts } from "./parser-parts.mjs";
 /** Deterministic synthetic PDF text layers; no Zotero profile or PDF corpus. */
 import assert from "node:assert/strict";
 import console from "node:console";
@@ -53,6 +54,7 @@ const parser = compile(
   "src/pdf/parser.ts",
   {
     "../core/text": text,
+    ...parserParts(compile, text, session),
     "./groupedReferences": grouped,
     "./taggedText": compile("src/pdf/taggedText.ts"),
     "./boundaryEngine": boundaries,
@@ -61,7 +63,7 @@ const parser = compile(
     "../utils/locale": { getString: (key) => key },
     "./parserSession": session,
   },
-  "\nexport { diagnoseNumbering, createIndentMatcher };\n",
+  "\nexport { diagnoseNumbering };\n",
 );
 
 const item = (str, x, y, height = 10, width = 350) => ({
@@ -576,61 +578,6 @@ await check(
   },
 );
 
-await check(
-  "indexed indentation preserves the original existence decision",
-  () => {
-    let seed = 739391;
-    const rand = () =>
-      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    const xs = [
-      0,
-      -0,
-      1e-300,
-      -1e-300,
-      NaN,
-      Infinity,
-      -Infinity,
-      1e20,
-      -1e20,
-      ...Array.from(
-        { length: 600 },
-        () => Math.round((rand() - 0.5) * 1200 * 10) / 10,
-      ),
-    ];
-    const lines = xs.map((x, i) => ({
-      x,
-      height: [0, -1, NaN, Infinity, 1e-300, 10, 7.25][i % 7],
-    }));
-    for (const indent of [
-      -20,
-      20,
-      -7.25,
-      7.25,
-      -1e-300,
-      1e-300,
-      0,
-      Infinity,
-      NaN,
-    ]) {
-      const indexed = parser.createIndentMatcher(lines, indent);
-      for (const line of lines) {
-        const old = lines.some(
-          (other) =>
-            other !== line &&
-            (line.x - other.x) * indent > 0 &&
-            Math.abs(line.x - other.x) >= Math.abs(indent) &&
-            Math.abs(Math.abs(line.x - other.x) - Math.abs(indent)) <
-              2 * line.height,
-        );
-        assert.equal(
-          indexed(line),
-          old,
-          `indent=${indent}, x=${line.x}, height=${line.height}`,
-        );
-      }
-    }
-  },
-);
 await check(
   "grouped sequence attribution maps each selected line exactly once",
   async () => {

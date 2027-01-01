@@ -1,13 +1,6 @@
 import { cleanText, identifiersConflict, isHttpUrl, titlesMatch } from "./text";
 import { normalizeAbstractText } from "./abstractText";
-import {
-  CITED_CHIP_COLOR,
-  REFCOUNT_CHIP_COLOR,
-  type Identifiers,
-  type RefItem,
-  type RefTag,
-  type SourceID,
-} from "./types";
+import type { Identifiers, RefItem, SourceID } from "./types";
 
 /** Metadata from one lookup. Library records must be identity-checked too. */
 export interface PopupCandidate {
@@ -17,8 +10,6 @@ export interface PopupCandidate {
 
 export interface PopupMetadata {
   info: RefItem;
-  content: string;
-  contentKind: "abstract" | "citation";
   abstractSource?: string;
   citationSource?: string;
   referenceSource?: string;
@@ -26,15 +17,12 @@ export interface PopupMetadata {
   firstAuthorsByOrder: boolean;
   correspondingAuthors: string[];
   lastAuthors: string[];
-  sources: Array<{ source: string; url?: string }>;
 }
 
-/** Navigation order is separate from metrics, tags, and source provenance. */
-export function popupLinks(info: RefItem): Array<{
-  kind: "pdf" | "doi" | "pubmed" | "scholar" | "zotero";
-  url?: string;
-  itemID?: number;
-}> {
+/** Where a paper can be read or looked up, always in this order. */
+export function popupLinks(
+  info: RefItem,
+): { kind: "pdf" | "doi" | "pubmed" | "scholar"; url: string }[] {
   const links: ReturnType<typeof popupLinks> = [];
   const ids = info.identifiers || {};
   const pdf = popupURL(info.oaUrl);
@@ -57,13 +45,13 @@ export function popupLinks(info: RefItem): Array<{
       kind: "scholar",
       url: `https://scholar.google.com/scholar?q=${encodeURIComponent(title)}`,
     });
-  if (Number.isSafeInteger(info.libItemID) && info.libItemID! > 0)
-    links.push({ kind: "zotero", itemID: info.libItemID });
   return links;
 }
 
 // Fixed preference order, never promise resolution order. Registered/curated
-// records win descriptive fields; citation counts have their own stable order.
+// records win descriptive fields; counts have their own stable order. Rows
+// take theirs from OpenAlex, so it comes first here, too. Crossref knows the
+// list the publisher deposited, the others only what they could match of it.
 const ORDER: SourceID[] = [
   "pubmed",
   "europepmc",
@@ -73,16 +61,19 @@ const ORDER: SourceID[] = [
   "semanticscholar",
   "openalex",
   "readpaper",
-  "unpaywall",
   "connectedpapers",
 ];
-const COUNT_ORDER: SourceID[] = [
-  "semanticscholar",
-  "openalex",
-  "crossref",
-  "readpaper",
-  "connectedpapers",
-];
+const COUNT_ORDER: Record<"citationCount" | "referenceCount", SourceID[]> = {
+  citationCount: [
+    "openalex",
+    "semanticscholar",
+    "crossref",
+    "cnki",
+    "readpaper",
+    "connectedpapers",
+  ],
+  referenceCount: ["crossref", "semanticscholar", "connectedpapers"],
+};
 
 /** An absolute, parseable HTTP(S) URL, never an OS protocol handler. */
 export function popupURL(value?: string): string | undefined {
@@ -462,43 +453,11 @@ function sourceName(candidate: PopupCandidate): string {
     : candidate.info.source || "pdf";
 }
 
-function sourceURL(source: string, info: RefItem): string | undefined {
-  const ids = info.identifiers || {};
-  const doi = ids.DOI && normalizedID("DOI", ids.DOI);
-  if (source === "crossref" && doi)
-    return `https://api.crossref.org/works/${encodeURIComponent(doi)}`;
-  if (source === "semanticscholar" && ids.s2)
-    return `https://www.semanticscholar.org/paper/${encodeURIComponent(ids.s2)}`;
-  if (source === "openalex" && ids.openAlex)
-    return `https://openalex.org/${encodeURIComponent(ids.openAlex.replace(/^https?:\/\/openalex\.org\//i, ""))}`;
-  if (source === "pubmed" && /^\d+$/.test(ids.PMID || ""))
-    return `https://pubmed.ncbi.nlm.nih.gov/${ids.PMID}/`;
-  if (source === "arxiv" && ids.arXiv)
-    return `https://arxiv.org/abs/${encodeURIComponent(ids.arXiv)}`;
-  if (source === "cnki") return popupURL(ids.CNKI || info.url);
-  if (source === "readpaper" || source === "europepmc")
-    return popupURL(info.url);
-  return undefined;
-}
-
 function metric(info: RefItem, field: "citationCount" | "referenceCount") {
   const value = info[field];
   if (typeof value === "number" && Number.isFinite(value) && value >= 0)
     return Math.floor(value);
-  // Some older mappers supplied counts only as typed/color-coded tags.
-  const color =
-    field === "citationCount" ? CITED_CHIP_COLOR : REFCOUNT_CHIP_COLOR;
-  const tag = info.tags?.find(
-    (t) =>
-      typeof t === "object" &&
-      t.color === color &&
-      typeof t.text === "number" &&
-      Number.isFinite(t.text) &&
-      t.text >= 0,
-  );
-  return tag && typeof tag === "object"
-    ? Math.floor(Number(tag.text))
-    : undefined;
+  return undefined;
 }
 
 /**
@@ -548,9 +507,11 @@ export function mergePopupMetadata(
   const field = (
     key: "title" | "issn" | "primaryVenue" | "type" | "description",
   ) => all.map((c) => cleanText(c.info[key])).find(Boolean);
-  const authorOwner = all.find(
-    (candidate) => names(candidate.info.authors, false).length,
-  );
+  const named = all.filter(({ info }) => names(info.authors, false).length);
+  // A deposited reference list names only the first author of each paper.
+  const short = ({ info }: PopupCandidate) =>
+    info === reference && names(info.authors, false).length === 1;
+  const authorOwner = named.find((one) => !short(one)) ?? named[0];
   const authors = names(authorOwner?.info.authors, false);
   const date = all.find((c) => c.info.publishDate || c.info.year)?.info;
   const abstractText = (candidate: PopupCandidate) =>
@@ -577,8 +538,10 @@ export function mergePopupMetadata(
       .filter((c) => c.kind !== "library" && metric(c.info, key) !== undefined)
       .sort((a, b) => {
         const order = (c: PopupCandidate) => {
-          const i = COUNT_ORDER.indexOf(c.info.source!);
-          return i < 0 ? COUNT_ORDER.length : i;
+          // Never another number than the one the list shows.
+          if (c === base) return -1;
+          const i = COUNT_ORDER[key].indexOf(c.info.source!);
+          return i < 0 ? COUNT_ORDER[key].length : i;
         };
         return order(a) - order(b) || sortKey(a).localeCompare(sortKey(b));
       })[0];
@@ -606,36 +569,6 @@ export function mergePopupMetadata(
   const firstAuthors = authorNames.first;
   const correspondingAuthors = authorNames.corresponding;
   const lastAuthors = authorNames.last;
-  // Keep keywords/library tags, but counts and source/navigation chips are
-  // assembled separately so their meaning and order cannot change by source.
-  const tags: RefTag[] = [];
-  const tagNames = new Map<string, RefTag>();
-  for (const c of all) {
-    for (const value of c.info.tags || []) {
-      const tag = typeof value === "string" ? { text: value } : value;
-      if (
-        tag.source ||
-        typeof tag.text !== "string" ||
-        tag.color === CITED_CHIP_COLOR ||
-        tag.color === REFCOUNT_CHIP_COLOR ||
-        tag.text === "OA"
-      )
-        continue;
-      const text = cleanText(tag.text);
-      if (!text) continue;
-      // Only a colour the user gave a tag in the library means something,
-      // also when another source lists the same keyword first.
-      const color = c.kind === "library" ? tag.color : undefined;
-      const known = tagNames.get(text);
-      if (known) {
-        known.color ??= color;
-        continue;
-      }
-      const added: RefTag = { text, color, tip: cleanText(tag.tip) };
-      tagNames.set(text, added);
-      tags.push(added);
-    }
-  }
   const library = accepted.find((c) => c.kind === "library");
   const info: RefItem = {
     identifiers: ids,
@@ -664,25 +597,17 @@ export function mergePopupMetadata(
       ? metric(references.info, "referenceCount")
       : undefined,
     retracted: all.some((c) => c.info.retracted === true) || undefined,
-    tags,
   };
-  const sourceEntries = new Map<string, { source: string; url?: string }>();
-  for (const c of all) {
-    const source = sourceName(c);
-    if (!sourceEntries.has(source))
-      sourceEntries.set(source, { source, url: sourceURL(source, c.info) });
-  }
   return {
     info,
-    content: info.abstract || cleanText(reference.text) || "",
-    contentKind: info.abstract ? "abstract" : "citation",
     abstractSource: abstract ? sourceName(abstract) : undefined,
-    citationSource: citation ? sourceName(citation) : undefined,
+    citationSource: citation
+      ? citation.info.countedBy || sourceName(citation)
+      : undefined,
     referenceSource: references ? sourceName(references) : undefined,
     firstAuthors,
     firstAuthorsByOrder: !explicitFirst,
     correspondingAuthors,
     lastAuthors,
-    sources: [...sourceEntries.values()],
   };
 }

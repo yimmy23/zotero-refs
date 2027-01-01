@@ -1,7 +1,6 @@
-.vscode
-build
-logs
-node_modules
+# generated or not ours
 package-lock.json
-yarn.lock
-pnpm-lock.yaml
+THIRD-PARTY-NOTICES.md
+LICENSE
+build
+.scaffold

@@ -1,15 +1,14 @@
 {
   "name": "zotero-refs",
   "type": "module",
-  "version": "1.5.1",
-  "description": "Refs — references, citations, related papers and a citation graph for every Zotero item",
+  "version": "2.0.0",
+  "description": "Refs — references, citations, and related papers for every Zotero item",
   "config": {
     "addonName": "Refs",
     "addonID": "refs@zotero-refs.app",
     "addonRef": "refs",
     "addonInstance": "Refs",
-    "prefsPrefix": "extensions.zotero.refs",
-    "contactEmail": "gilbertyim96@outlook.com"
+    "prefsPrefix": "extensions.zotero.refs"
   },
   "repository": {
     "type": "git",
@@ -20,33 +19,34 @@
     "url": "https://github.com/yimmy23/zotero-refs/issues"
   },
   "homepage": "https://github.com/yimmy23/zotero-refs#readme",
-  "license": "AGPL-3.0-or-later",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "start": "zotero-plugin serve",
     "build": "zotero-plugin build && tsc --noEmit",
-    "lint:check": "prettier --check . && eslint .",
-    "lint:fix": "prettier --write . && eslint . --fix",
+    "lint:check": "eslint . && prettier --check .",
+    "lint:fix": "eslint --fix . && prettier --write .",
     "release": "zotero-plugin release",
-    "test": "zotero-plugin test",
-    "update-deps": "npm update --save",
-    "test:offline": "node scripts/core-regression.mjs && node scripts/credentials-regression.mjs && node scripts/identity-import-regression.mjs && node scripts/network-regression.mjs && node scripts/pdf-session-regression.mjs && node scripts/boundary-engine-regression.mjs && node scripts/boundary-model-regression.mjs && node scripts/review-provider-regression.mjs && node scripts/review-prefs-regression.mjs && node scripts/locale-regression.mjs && node scripts/text-regression.mjs && node scripts/abstract-regression.mjs && node scripts/abstract-source-regression.mjs && node scripts/translation-regression.mjs && node scripts/author-display-regression.mjs && node scripts/author-identity-regression.mjs && node scripts/host-identity-regression.mjs && node scripts/parser-regression.mjs && node scripts/reader-regression.mjs && node scripts/ui-regression.mjs && node scripts/popup-regression.mjs && node scripts/view-regression.mjs && node scripts/citation-format-regression.mjs && node scripts/pubmed-regression.mjs && node scripts/source-regression.mjs && node scripts/graph-builder-regression.mjs && node scripts/related-regression.mjs && npm run test:sequence && node scripts/legacy-grouped-regression.mjs && node scripts/legacy-diagnostics-regression.mjs && node scripts/grouped-study-regression.mjs",
-    "check": "npm run build && npm run test:offline",
+    "test:offline": "node scripts/startup-regression.mjs && node scripts/core-regression.mjs && node scripts/storage-regression.mjs && node scripts/credentials-regression.mjs && node scripts/identity-import-regression.mjs && node scripts/network-regression.mjs && node scripts/pdf-session-regression.mjs && node scripts/closed-pdf-regression.mjs && node scripts/boundary-engine-regression.mjs && node scripts/boundary-model-regression.mjs && node scripts/review-provider-regression.mjs && node scripts/review-prefs-regression.mjs && node scripts/settings-regression.mjs && node scripts/locale-regression.mjs && node scripts/text-regression.mjs && node scripts/abstract-regression.mjs && node scripts/abstract-source-regression.mjs && node scripts/translation-regression.mjs && node scripts/author-display-regression.mjs && node scripts/author-identity-regression.mjs && node scripts/host-identity-regression.mjs && node scripts/parser-regression.mjs && node scripts/reader-regression.mjs && node scripts/citation-format-regression.mjs && node scripts/pubmed-regression.mjs && node scripts/source-regression.mjs && node scripts/related-regression.mjs && npm run test:sequence && node scripts/legacy-grouped-regression.mjs && node scripts/legacy-diagnostics-regression.mjs && node scripts/grouped-study-regression.mjs && node scripts/paper-list-regression.mjs && node scripts/paper-actions-regression.mjs && node scripts/paper-info-regression.mjs && node scripts/card-regression.mjs && node scripts/pane-regression.mjs && node scripts/pane-lists-regression.mjs && node scripts/export-regression.mjs && node scripts/api-regression.mjs && node scripts/within-regression.mjs && node scripts/trail-regression.mjs",
+    "kit:check": "node scripts/kit.mjs check",
+    "kit:sync": "node scripts/kit.mjs sync",
+    "check": "npm run kit:check && npm run build && npm run test:offline",
     "test:sequence": "node scripts/sequence-layout-regression.mjs && node scripts/sequence-decoder-regression.mjs && node scripts/sequence-regression.mjs && node scripts/sequence-reader-regression.mjs",
     "benchmark:sequence": "node scripts/sequence-benchmark.mjs"
   },
   "dependencies": {
-    "d3-force": "^3.0.1",
     "zotero-plugin-toolkit": "^5.2.0"
   },
   "devDependencies": {
-    "@types/d3-force": "^3.0.10",
+    "@fluent/bundle": "^0.19.1",
     "@types/node": "^26.6.6",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@xmldom/xmldom": "^0.9.12",
     "@zotero-plugin/eslint-config": "^0.6.7",
     "eslint": "^10.14.0",
+    "jsdom": "^31.3.0",
     "pdfjs-benchmark": "npm:pdfjs-dist@4.10.38",
     "prettier": "^3.9.10",
-    "typescript": "^5.9.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "zotero-plugin-scaffold": "^0.9.3",
     "zotero-types": "^4.1.3"
   },

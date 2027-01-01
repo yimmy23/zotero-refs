@@ -45,12 +45,6 @@ async function getInfoByArXiv(
   const published = tagText(entry, "published");
   const year = published?.slice(0, 4);
 
-  const categories: string[] = Array.from(
-    entry.getElementsByTagName("category"),
-  )
-    .map((c: any) => c.getAttribute?.("term") as string | null)
-    .filter((t: string | null): t is string => !!t);
-
   const comment = tagText(entry, "arxiv:comment");
   const doi = tagText(entry, "arxiv:doi");
 
@@ -62,7 +56,6 @@ async function getInfoByArXiv(
     year,
     publishDate: published,
     primaryVenue: comment,
-    tags: categories,
     type: "preprint",
     source: "arxiv",
     url: identifiersToURL({ arXiv: arxiv }),

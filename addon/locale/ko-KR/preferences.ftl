@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = PDF에서 분석한 참고문헌을 캐시에 저장
 pref-saveAPIReferences =
     .label = Web API에서 가져온 참고문헌을 캐시에 저장
-pref-notInLibraryOpacity = 라이브러리에 없는 논문의 불투명도
 
 pref-group-popup = 호버 카드
 pref-showPopup =
     .label = 참고문헌에 마우스를 올리면 카드 표시
 pref-popupDelay = 표시 지연(ms)
-pref-graphPopupDelay = 그래프 노드 표시 지연(ms)
 pref-popupRemoveDelay = 숨김 지연(ms)
 pref-ctrlClickTranslate =
     .label = 제목/요약을 Ctrl / Cmd + 클릭하여 번역(Translate for Zotero 플러그인 필요)
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = 세로
 
 pref-group-sections = 문헌 탐색
-pref-loadingRelated =
-    .label = 관련 논문 추천 불러오기
-pref-loadingCitations =
-    .label = “피인용” 목록 자동으로 불러오기
 pref-citationsPageSize = 페이지당 인용 수
-pref-graphEnable =
-    .label = 인용 그래프 섹션 사용
-pref-graphMaxNodes = 그래프 최대 노드 수
 
 pref-group-network = 네트워크
 pref-email = 연락용 이메일
@@ -48,7 +39,7 @@ pref-group-cnki = CNKI 知网研学(CNKI 참고문헌 목록에만 사용)
 pref-cnki-username = 사용자 이름
 pref-cnki-password = 비밀번호
 
-pref-help = { $name } Build { $version } { $time }
+pref-help = { $name } { $version } · { $time }
 
 pref-intro = 논문을 찾고, 미리 보고, 수집하는 방식을 설정합니다.
 pref-navigation =
@@ -62,21 +53,20 @@ pref-nav-cache = 캐시
 pref-nav-accounts = 계정
 pref-list-intro = 자동 불러오기와 참고문헌 목록의 가독성을 조정합니다.
 pref-types-hint = Zotero 유형 이름을 사용하세요. 예: book, letter, note, thesis.
-pref-opacity-hint = 값이 낮을수록 라이브러리에 없는 논문이 흐려집니다. 1이면 원래 선명도를 유지합니다.
-pref-popup-intro = 참고문헌 행이나 그래프 노드에서 메타데이터를 미리 봅니다. 시간은 밀리초 단위입니다.
+pref-popup-intro = 참고문헌 행에서 메타데이터를 미리 봅니다. 시간은 밀리초 단위입니다.
 pref-reader-intro = 일반 클릭은 PDF 안에서 이동합니다. Alt / Option을 누른 채 클릭하면 읽던 위치를 유지하면서 대상을 분할 화면에서 엽니다. 인용 호버 미리보기는 Zotero 기본 동작을 유지합니다.
-pref-discovery-intro = 불러올 탐색 섹션과 표시할 결과 수를 선택합니다.
+pref-discovery-intro = 인용한 논문을 한 번에 몇 편씩 불러올지 선택합니다.
 pref-group-cache = 로컬 캐시
 pref-cache-intro = 저장된 결과를 다시 사용해 불러오기를 빠르게 하고 반복 요청을 줄입니다.
 pref-cache-hint = 이 세션의 네트워크 응답에 적용됩니다. 0이면 비활성화됩니다. 저장된 참고문헌 목록은 따로 관리됩니다.
 pref-network-intro = 메타데이터 출처에 사용할 연락처와 선택적 인증 정보를 설정합니다.
-pref-email-hint = 요청 시 Crossref와 Unpaywall로 전송됩니다.
+pref-email-hint = Crossref에만 전송되며, 주소가 있으면 더 빨리 응답합니다. 비워 두면 전송하지 않습니다.
 pref-key-hint = 선택 사항입니다. Semantic Scholar 키를 사용하면 요청 한도가 늘어납니다.
 pref-cnki-hint = CNKI 참고문헌 목록에만 사용합니다. 비밀번호는 설정 파일이 아니라 Zotero의 로그인 저장소에 보관됩니다. 어느 한 칸이라도 바꾸면 저장된 세션에서 로그아웃됩니다.
 pref-autosave = 변경 사항은 자동으로 저장됩니다.
 
 pref-openAlexApiKey = OpenAlex API 키(선택)
-pref-openalex-hint = 기본 사용은 키 없이도 가능합니다. 키를 추가하면 그래프와 일괄 조회의 할당량이 늘어납니다.
+pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다.
 
 pref-review-title = PDF 참고문헌 구분을 AI로 확인
 pref-review-intro = 문헌 하나가 둘로 나뉘거나 두 문헌이 합쳐질 때, 온라인 모델이 각 문헌의 시작 위치를 판단할 수 있습니다. 기본적으로 Refs는 참고문헌을 로컬에서 나눕니다.

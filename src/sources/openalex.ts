@@ -1,16 +1,14 @@
-import { getPref } from "../utils/prefs";
-import { cleanText } from "../core/text";
+import { getSecret } from "../utils/credentials";
+import { cleanText, identifierKey } from "../core/text";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { CITED_CHIP_COLOR } from "../core/types";
-import { getString } from "../utils/locale";
 import type {
+  CitationQuery,
   Identifiers,
   MetaSource,
   PagedRefs,
   ReferenceResult,
   RefItem,
-  RefTag,
   SourceRequestOptions,
 } from "../core/types";
 
@@ -37,6 +35,17 @@ const FULL_SELECT = `${SELECT},referenced_works,related_works`;
  */
 const GRAPH_SELECT =
   "id,doi,title,display_name,publication_year,authorships,cited_by_count,ids,type,is_retracted";
+/** What a list row can still lack. A byline is only asked for where needed. */
+const ROW_SELECT =
+  "id,doi,title,display_name,publication_year,primary_location," +
+  "cited_by_count,ids,open_access,type,is_retracted";
+
+/** OpenAlex takes up to 100 values in one filter and returns 100 a page. */
+const BATCH = 100;
+/** Long DOIs end a batch earlier, so that the address stays acceptable. */
+const MAX_VALUES_LENGTH = 6000;
+/** Results that can be reached page by page. */
+const MAX_PAGED = 10_000;
 
 const TYPE_MAP: Record<string, string> = {
   article: "journalArticle",
@@ -47,8 +56,8 @@ const TYPE_MAP: Record<string, string> = {
 };
 
 /** Keep API keys in a header, out of URLs and URL-based debug messages. */
-function getJSON(url: string, options: SourceRequestOptions = {}) {
-  const key = String(getPref("openAlexApiKey") || "").trim();
+async function getJSON(url: string, options: SourceRequestOptions = {}) {
+  const key = await getSecret("openAlexApiKey");
   return http.getJSON<any>(url, {
     ...options,
     ...(key ? { headers: { Authorization: `Bearer ${key}` } } : {}),
@@ -123,19 +132,6 @@ function mapWork(w: any): RefItem {
         .filter(Boolean)
     : [];
 
-  const citationCount =
-    typeof w.cited_by_count === "number" ? w.cited_by_count : undefined;
-  const tags: RefTag[] =
-    citationCount && citationCount > 0
-      ? [
-          {
-            text: citationCount,
-            color: CITED_CHIP_COLOR,
-            tip: getString("tag-cited-tip", { args: { source: "OpenAlex" } }),
-          },
-        ]
-      : [];
-
   const oaUrl: string | undefined = w.open_access?.oa_url || undefined;
   const url = doi ? `https://doi.org/${doi}` : w.id;
 
@@ -151,8 +147,10 @@ function mapWork(w: any): RefItem {
     publishDate: w.publication_date,
     issn: cleanText(w.primary_location?.source?.issn_l),
     primaryVenue: cleanText(w.primary_location?.source?.display_name),
-    citationCount,
-    tags: tags.length ? tags : undefined,
+    citationCount:
+      typeof w.cited_by_count === "number" ? w.cited_by_count : undefined,
+    // A zero there mostly means that nobody has looked.
+    referenceCount: w.referenced_works_count || undefined,
     oaUrl,
     url,
     abstract: reconstructAbstract(w.abstract_inverted_index),
@@ -165,10 +163,17 @@ function mapWork(w: any): RefItem {
 /** work.id -> full REST path used for /works/{id} single-work lookups */
 function workPathFromIds(ids: Identifiers): string | undefined {
   if (ids.openAlex) return `${BASE}/works/${encodeURIComponent(ids.openAlex)}`;
-  if (ids.DOI)
-    return `${BASE}/works/https://doi.org/${encodeURIComponent(ids.DOI)}`;
+  const doi = ids.DOI || arXivDOI(ids);
+  if (doi) return `${BASE}/works/https://doi.org/${encodeURIComponent(doi)}`;
   if (ids.PMID) return `${BASE}/works/pmid:${encodeURIComponent(ids.PMID)}`;
   return undefined;
+}
+
+/** arXiv registers a DOI for every paper it holds. */
+function arXivDOI(ids: Identifiers): string | undefined {
+  return ids.arXiv
+    ? `10.48550/arxiv.${identifierKey("arXiv", ids.arXiv)}`
+    : undefined;
 }
 
 /** A hydrated OpenAlex work plus its referenced/related work ids. */
@@ -203,10 +208,7 @@ export async function getWorkFull(
   };
 }
 
-/**
- * Hydrate a list of bare OpenAlex work ids in batches of 50 (OpenAlex's
- * per-page ceiling for the `openalex_id:` OR filter).
- */
+/** Hydrate a list of bare OpenAlex work ids, a hundred per request. */
 export async function getWorksBatch(
   wids: string[],
   withRefs = false,
@@ -216,13 +218,13 @@ export async function getWorksBatch(
   const base = opts.lean ? GRAPH_SELECT : SELECT;
   const select = withRefs ? `${base},referenced_works` : base;
   const urls: string[] = [];
-  for (let i = 0; i < wids.length; i += 50) {
-    const batch = wids.slice(i, i + 50).filter(Boolean);
+  for (let i = 0; i < wids.length; i += BATCH) {
+    const batch = wids.slice(i, i + BATCH).filter(Boolean);
     if (!batch.length) continue;
     urls.push(
       `${BASE}/works?filter=openalex_id:${batch.join(
         "|",
-      )}&per-page=50&select=${select}`,
+      )}&per-page=${BATCH}&select=${select}`,
     );
   }
   // pages in parallel — the per-host gate already bounds concurrency
@@ -249,6 +251,107 @@ export async function getWorksBatch(
     }
   }
   return result;
+}
+
+/** The filter that finds a paper, and its value. */
+function lookupKey(ids: Identifiers): [filter: string, value: string] | null {
+  const doi = identifierKey("DOI", ids.DOI || arXivDOI(ids) || "");
+  // `|` and `,` separate values and filters. One of them, or something that
+  // is no DOI at all, would spoil the answer for all the others.
+  if (/^10\.\d{4,9}\/[^\s|,]+$/.test(doi)) return ["doi", doi];
+  const pmid = identifierKey("PMID", ids.PMID || "");
+  return /^\d{1,9}$/.test(pmid) ? ["pmid", pmid] : null;
+}
+
+/** What a lookup of many papers brought. */
+export interface WorkLookup {
+  /** In the order of the question; undefined where OpenAlex knows nothing. */
+  works: Array<RefItem | undefined>;
+  /** False when a request failed, so that asking again may bring more. */
+  complete: boolean;
+}
+
+/**
+ * Look many papers up at once by DOI or PubMed ID, a hundred per request.
+ * Only a paper that is `nameless` needs its authors; their affiliations make
+ * up most of an answer.
+ */
+export async function lookUpWorks(
+  papers: Array<{ identifiers: Identifiers; nameless?: boolean }>,
+  options: SourceRequestOptions = {},
+): Promise<WorkLookup> {
+  const works: WorkLookup["works"] = papers.map(() => undefined);
+  // Several entries can name one paper.
+  const wanted = new Map<string, { rows: number[]; nameless: boolean }>();
+  papers.forEach(({ identifiers, nameless }, row) => {
+    const key = lookupKey(identifiers)?.join(":");
+    if (!key) return;
+    const entry = wanted.get(key);
+    if (entry) {
+      entry.rows.push(row);
+      entry.nameless ||= !!nameless;
+    } else wanted.set(key, { rows: [row], nameless: !!nameless });
+  });
+  const batches: Array<{ filter: string; values: string[]; names: boolean }> =
+    [];
+  for (const filter of ["doi", "pmid"]) {
+    let length = Infinity;
+    for (const [key, { nameless }] of wanted) {
+      if (!key.startsWith(`${filter}:`)) continue;
+      const value = encodeURIComponent(key.slice(filter.length + 1));
+      let batch = batches.at(-1);
+      if (
+        !batch ||
+        batch.values.length >= BATCH ||
+        length + value.length > MAX_VALUES_LENGTH
+      ) {
+        batch = { filter, values: [], names: false };
+        batches.push(batch);
+        length = 0;
+      }
+      batch.values.push(value);
+      batch.names ||= nameless;
+      length += value.length + 1;
+    }
+  }
+  const answers = await Promise.all(
+    batches.map(({ filter, values, names }) =>
+      getJSON(
+        `${BASE}/works?filter=${filter}:${values.join("|")}&per-page=${BATCH}` +
+          `&select=${ROW_SELECT}${names ? ",authorships" : ""}`,
+        options,
+      ),
+    ),
+  );
+  let complete = true;
+  for (const answer of answers) {
+    if (!Array.isArray(answer?.results)) {
+      complete = false;
+      continue;
+    }
+    for (const work of answer.results) {
+      try {
+        const ref = mapWork(work);
+        for (const [kind, value] of [
+          ["doi", identifierKey("DOI", ref.identifiers.DOI || "")],
+          ["pmid", ref.identifiers.PMID || ""],
+        ])
+          for (const row of wanted.get(`${kind}:${value}`)?.rows ?? [])
+            works[row] ??= ref;
+      } catch (error) {
+        ztoolkit.log("[openalex] invalid record in a lookup", error);
+      }
+    }
+  }
+  return { works, complete };
+}
+
+/** Words for a search filter: OpenAlex reads signs and AND/OR/NOT as syntax. */
+function searchWords(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}-]+/gu, " ")
+    .trim();
 }
 
 async function getReferencesResult(
@@ -308,6 +411,7 @@ export const openalex: MetaSource & {
     offset?: number,
     limit?: number,
     options?: SourceRequestOptions,
+    query?: CitationQuery,
   ): Promise<PagedRefs | null>;
   getRelated(
     ids: Identifiers,
@@ -368,25 +472,39 @@ export const openalex: MetaSource & {
     offset = 0,
     limit = 25,
     options: SourceRequestOptions = {},
+    query: CitationQuery = {},
   ): Promise<PagedRefs | null> {
     let wid = ids.openAlex;
     if (!wid) {
-      const full = await getWorkFull(ids, options);
-      wid = full?.ref.identifiers.openAlex;
+      const path = workPathFromIds(ids);
+      const work = path && (await getJSON(`${path}?select=id`, options));
+      wid = work ? bareId(work.id) : undefined;
     }
     if (!wid) return null;
+    const words = searchWords(query.words || "");
+    const filter = [
+      `cites:${wid}`,
+      query.reviews && "type:review",
+      // Last, because a comma may belong to the words of a search.
+      words && `title_and_abstract.search:${encodeURIComponent(words)}`,
+    ].filter(Boolean);
     const page = Math.floor(offset / limit) + 1;
     const url =
-      `${BASE}/works?filter=cites:${wid}&per-page=${limit}&page=${page}` +
-      `&sort=cited_by_count:desc&select=${SELECT}`;
+      `${BASE}/works?filter=${filter.join(",")}&per-page=${limit}&page=${page}` +
+      `&sort=${query.newest ? "publication_date" : "cited_by_count"}:desc&select=${SELECT}`;
     const res = await getJSON(url, options);
     const results: any[] = res?.results;
     if (!Array.isArray(results)) return null;
     const items = results.map((w) => mapWork(w));
+    const total: number | undefined = res.meta?.count;
+    const next = offset + items.length;
     return {
       items,
-      total: res?.meta?.count,
-      nextOffset: items.length ? offset + items.length : undefined,
+      total,
+      nextOffset:
+        items.length && next < Math.min(total ?? Infinity, MAX_PAGED)
+          ? next
+          : undefined,
     };
   },
 

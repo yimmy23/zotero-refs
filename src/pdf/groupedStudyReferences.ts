@@ -15,7 +15,7 @@ interface StudyLine {
   height: number;
   pageNum?: number;
   column?: number;
-  _x?: number;
+  pageX?: number;
   url?: string;
 }
 const CATEGORY =
@@ -137,7 +137,7 @@ export function segmentGroupedStudyReferences<T extends StudyLine>(
       l.pageNum! < 0 ||
       !Number.isInteger(l.column) ||
       l.column! < 0 ||
-      (l._x !== undefined && !Number.isFinite(l._x))
+      (l.pageX !== undefined && !Number.isFinite(l.pageX))
     )
       return null;
     if (i) {
@@ -155,7 +155,7 @@ export function segmentGroupedStudyReferences<T extends StudyLine>(
       if (
         page === 0 &&
         column === 1 &&
-        (l._x === undefined || p._x === undefined || l._x <= p._x)
+        (l.pageX === undefined || p.pageX === undefined || l.pageX <= p.pageX)
       )
         return null;
     }

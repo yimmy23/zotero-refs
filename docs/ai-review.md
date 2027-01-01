@@ -1,6 +1,6 @@
-# Refs 1.3.0 大模型复核教程
+# 大模型复核教程
 
-[English guide](#ai-review-in-refs-130)
+[English guide](#ai-review)
 
 **日常阅读保持关闭即可。** 如果一条文献被拆成两条，或相邻两条文献合在一起，可以启用在线复核。它只判断某一行是不是新条目的开头，无法为扫描页做 OCR，也不会生成题名、年份或 DOI。
 
@@ -8,8 +8,8 @@
 
 1. 在 Zotero 打开 **设置 → Refs → 大模型**。
 2. 选择复核方式。电脑上已有可用的 Codex 或 Claude Code 时，直接选对应的 CLI。只有 API 密钥时，按下表选择服务。
-3. 打开一篇分段有误的 PDF。在右侧「参考文献」面板**长按「刷新」1 秒**，也可选择「更多 → 重新获取 · 跳过缓存」。如果只想从当前页向前查找，选择「更多 → 从 PDF 当前页向前解析」。
-4. 出现「正在复核参考文献分段…」说明 Refs 已开始尝试复核。完成后，对照 PDF 原页检查相邻两条的作者、年份和 DOI 是否各自完整。设置会自动保存。
+3. 打开一篇分段有误的 PDF。在右侧「引文脉络」区段打开「参考文献」，点标题旁的**重新读取**。如果只想从当前页向前查找，选择「更多 → 从 PDF 当前页往前读」。
+4. 出现「正在用 AI 核对分段」说明 Refs 已开始尝试复核。完成后，对照 PDF 原页检查相邻两条的作者、年份和 DOI 是否各自完整。设置会自动保存。
 
 ![Zotero 11 中的 Refs 大模型设置，选择 Codex CLI 后显示对应的三步教程](images/ai-review-zh.png)
 
@@ -29,12 +29,12 @@
 
 ## 怎样判断是否需要排查
 
-| 现象               | 检查方法                                                                                                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 没看到复核提示     | 先确认 PDF 已打开、选择了服务并跳过缓存。自动刷新、普通单击和 Ctrl 或 ⌘ 加单击都不会调用在线复核。只有发现符合复核条件的疑似错分时才会请求，即使已启用，也可能不发请求。                          |
-| 命令行程序找不到   | macOS 或 Linux 运行 `command -v codex` 或 `command -v claude`。Windows 运行 `where.exe codex` 或 `where.exe claude`，选择相应的 .exe 文件。将可执行文件的绝对路径填入「程序路径」，无需附加参数。 |
-| 提示「复核未完成」 | 本机结果会保留。CLI 请检查登录状态。API 请核对密钥、模型 ID、可用额度和结构化输出支持。兼容服务还需核对完整地址。                                                                                 |
-| 想停用或删除密钥   | 选择「关闭」会保留配置。要删除密钥，先选中对应服务和地址，清空密钥框，按 Tab 离开输入框，再关闭复核。                                                                                             |
+| 现象                | 检查方法                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 没看到复核提示      | 先确认条目有 PDF，并且选择了服务。切换条目时的自动读取不会调用在线复核，只有你点“重新读取”时才会。只有发现符合复核条件的疑似错分时才会请求，即使已启用，也可能不发请求。                          |
+| 命令行程序找不到    | macOS 或 Linux 运行 `command -v codex` 或 `command -v claude`。Windows 运行 `where.exe codex` 或 `where.exe claude`，选择相应的 .exe 文件。将可执行文件的绝对路径填入「程序路径」，无需附加参数。 |
+| 提示「AI 没核对完」 | 本机结果会保留。CLI 请检查登录状态。API 请核对密钥、模型 ID、可用额度和结构化输出支持。兼容服务还需核对完整地址。                                                                                 |
+| 想停用或删除密钥    | 选择「关闭」会保留配置。要删除密钥，先选中对应服务和地址，清空密钥框，按 Tab 离开输入框，再关闭复核。                                                                                             |
 
 ## 复核会发送什么
 
@@ -56,13 +56,13 @@
 
 连续编号清晰时优先保留规则结果。遇到适合复核的无编号书目，Refs 同时比较逻辑回归和 BiGRU 在直接判断、概率解码后的四组结果。本机还会检查页脚、跨栏和跨页位置。反复出现的卷页、年份、作者和缩进组合能帮助补回漏切。其余分歧需要四组预测一致且出版证据充分才会自动调整。可选复核也覆盖规则与模型共同漏掉的可疑位置。调整前会分段核对出版信息和标识符。
 
-## AI review in Refs 1.3.0
+## AI review
 
 Leave review off when entries look correct. If a long citation splits in two or two references run together, online review can help decide which lines start new entries. It cannot perform OCR or supply missing metadata.
 
 1. Open **Settings → Refs → AI review**. Choose one service below.
-2. Open the PDF. Under **References**, hold **Refresh** for one second or choose **More → Fetch again · bypass cache**. **More → Parse from current PDF page** also allows review.
-3. “Reviewing reference boundaries…” appears when Refs attempts a review. Check the result against the original PDF. Regular clicks, Ctrl- or Cmd-clicks and automatic refreshes skip review. Even a forced refresh can complete locally if no uncertain boundary qualifies for review.
+2. Open the PDF. In the **Citation Trail** section, turn to **References** and choose **Read again** beside the title. **More → Read backwards from the current PDF page** also allows review.
+3. “Checking the entries with AI” appears when Refs attempts a review. Check the result against the original PDF. Lists that load by themselves skip review. Even when you read again, Refs can finish on your computer if no uncertain boundary qualifies for review.
 
 ![Refs in Zotero 11 showing the Codex CLI setup](images/ai-review-en.png)
 

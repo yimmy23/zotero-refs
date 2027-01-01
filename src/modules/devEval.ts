@@ -11,15 +11,13 @@
 
 import { libraryIndex } from "../core/libmatch";
 import { refStorage } from "../core/storage";
-import { buildGraph } from "../graph/build";
-import { GraphView } from "../graph/view";
 import { semanticscholar } from "../sources/semanticscholar";
+import { readClosedPDF } from "../pdf/closedPDF";
 import { parsePDFReferences, parsePDFReferencesDetailed } from "../pdf/parser";
 import { parseSequencePDFReferences } from "../pdf/sequenceReader";
 import { openalex } from "../sources/openalex";
 import { crossref } from "../sources/crossref";
 import { attachReader, readerLinkState } from "../pdf/readerHook";
-import { showRefPopup, closePopup } from "../ui/rows";
 import { fetchAbstract } from "../sources/abstract";
 
 let registration = 0;
@@ -130,18 +128,15 @@ async function registerWhenReady(generation: number) {
           let result = await fn(Zotero, addon, {
             libraryIndex,
             refStorage,
-            buildGraph,
-            GraphView,
             semanticscholar,
             parsePDFReferences,
             parsePDFReferencesDetailed,
+            readClosedPDF,
             parseSequencePDFReferences,
             openalex,
             crossref,
             attachReader,
             readerLinkState,
-            showRefPopup,
-            closePopup,
             fetchAbstract,
           });
           if (typeof result !== "string") {

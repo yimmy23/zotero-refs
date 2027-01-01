@@ -1,58 +1,10 @@
-item-section-references-head-text =
-    .label = 参考文献
-item-section-references-sidenav-tooltip =
-    .tooltiptext = 参考文献
-item-section-citations-head-text =
-    .label = 被引用
-item-section-citations-sidenav-tooltip =
-    .tooltiptext = 引用了本文献的文章
-item-section-related-head-text =
-    .label = 推荐文献
-item-section-related-sidenav-tooltip =
-    .tooltiptext = 推荐文献
-item-section-graph-head-text =
-    .label = 引文图谱
-item-section-graph-sidenav-tooltip =
-    .tooltiptext = 本文献的引文图谱
-
-panel-count-suffix = 条参考文献
-panel-no-source = 没有可用的数据来源——请在阅读器中打开 PDF，或为条目补充 DOI / arXiv / PMID
 panel-api-fail = 未能从网络 API 获取参考文献
 panel-copy-all-done = 已复制全部参考文献
-panel-copy-all-tip = 双击复制全部参考文献
-panel-refresh-tip = 单击：刷新 · 长按：跳过缓存重新获取 · Ctrl+单击：从当前页向前解析（学位论文）
-panel-parsing = 正在解析 PDF…
-panel-requesting = 正在请求参考文献…
-panel-copied = 已复制
-popup-source-local = 本地（从引文解析）
-panel-import-all = 全部导入
-panel-import-all-tip = 将全部（或筛选后的）参考文献导入文库并建立双向关联
-panel-export-tip = 复制列表 — 单击：纯文本 · Ctrl+单击：Markdown · Shift+单击：CSV
-panel-export-done = 参考文献已复制
-panel-search-placeholder = 筛选参考文献…
-panel-cached = 缓存
-row-api-only-tip = 仅在线来源——未能与 PDF 中印出的条目对齐
+panel-parsing = 正在读 PDF
+panel-requesting = 正在查网上的来源
 
-citations-count-suffix = 篇引证文献
-citations-load-more = 加载更多
-citations-load = 加载引证文献
-
-related-count-suffix = 篇相关文献
-related-refresh = 更新推荐
-related-search-placeholder = 筛选相关文献…
-related-refresh-tip = 重新获取推荐
 related-manual = 已有关联
-related-manual-tip = 已保存在 Zotero 中的人工关联，不是算法推荐。
-related-source-rank = { $source } 第 { $rank } 项
-related-ranking = 综合推荐 · { $sources }
-related-ranking-tip = 按来源列表位次进行倒数排名融合。位次和综合顺序不代表相似概率或证据质量，不以被引数加权。
-related-loading-more = 正在补充其他来源 · { $sources }
-related-partial = 部分来源推荐 · { $sources }
-related-no-identifier = 添加 DOI、PMID 或 arXiv 标识后可获取在线推荐。
-
-graph-loading = 正在构建引文图谱…
-graph-unavailable = 暂时无法生成图谱，请检查 DOI / PMID 或重试。
-graph-rebuild = 重新构建
+related-source-rank = { $source } 推荐第 { $rank } 位
 
 menu-references =
     .label = 参考文献
@@ -63,13 +15,6 @@ menu-import-refs =
 menu-copy-refs =
     .label = 复制参考文献
 
-graph-legend-origin = 本文
-graph-legend-reference = 参考文献
-graph-legend-citation = 引证文献
-graph-legend-related = OpenAlex 推荐
-graph-legend-hint = 实心节点：已在文库 · 箭头：引用
-graph-legend-edge-tip = 实心节点：已在文库。箭头：引用文献 → 被引文献。虚线：OpenAlex 来源推荐，不代表已确认的引用关系。细线：书目耦合，即共享参考文献。
-
 import-confirm = 将 { $count } 条参考文献导入文库并与本条目关联？附件按 Zotero 设置自动下载。导入过程中点击进度窗口可随时停止。
 import-cancel-hint = 点击此处停止
 import-stopping = 正在停止——先处理完当前这一条……
@@ -78,141 +23,43 @@ import-finished = 已导入并关联 { $ok } 条
 import-failed = { $count } 条未能导入：
 import-failed-more = ……另有 { $count } 条
 
-row-tip = 单击：复制 · 长按：编辑 · Ctrl/⌘+单击：在文库中定位或在线打开 · 悬停：详情
-row-tip-readonly = 单击：复制 · Ctrl/⌘+单击：在文库中定位或在线打开 · 悬停：详情
-row-import-tip = 导入文库并与本条目关联 · Ctrl/⌘+单击：选择分类
-row-relate-tip = 关联文库中已有的条目 · Ctrl/⌘+单击：选择分类
-row-unlink-tip = 取消关联（条目仍保留在文库中）
-row-details = 详情
-row-details-tip = 打开详情 · 引文处按 Alt+Enter · Escape 返回
 retracted-badge = 已撤稿
-retracted-tip = OpenAlex / PubMed 标记为已撤稿
-retracted-import-confirm = 该文献已被标记为撤稿，仍要导入吗？
-citations-filter-placeholder = 筛选引证文献…
-graph-menu-import = 导入文库并关联
-graph-menu-locate = 在文库中显示
-graph-menu-open-doi = 打开 DOI
-graph-menu-pubmed = 在 PubMed 中打开
-graph-menu-scholar = 在 Google Scholar 中检索
-graph-menu-copy = 复制引文
-graph-menu-recenter = 以此文献为中心重建图谱
-graph-back-home = 回到本文
-graph-centered-on = 当前中心：
-popup-import = + 导入
+retracted-tip = OpenAlex 或 PubMed 标记为已撤稿
+retracted-import-confirm = 这篇文献已撤稿，仍要加入文库吗？
 
 # 徽章提示——同一概念统一文案，绝不显示原始 API 字段名
-tag-cited-tip = 被引次数（{ $source } 统计）
-tag-refcount-tip = 参考文献数（{ $source } 统计）
-tag-download-tip = 知网下载量
-tag-oa-tip = 开放获取（{ $status }）
-tag-oa-pdf-tip = 开放获取 PDF 全文
-tag-scholar-tip = 在 Google Scholar 检索该标题
-tag-pubmed-search-tip = 在 PubMed 检索该标题
-popup-untitled = 文献
-
-# 来源徽章提示
-source-tip-pdf = 从 PDF 文本层解析
-source-tip-crossref = Crossref——DOI 注册机构的官方元数据
-source-tip-semanticscholar = Semantic Scholar——Allen AI 研究所的学术检索
-source-tip-openalex = OpenAlex——完全开放的学术著作目录
-source-tip-pubmed = PubMed——美国国立医学图书馆生物医学文献库
-source-tip-unpaywall = Unpaywall——开放获取状态
-source-tip-readpaper = ReadPaper 论文阅读平台
-source-tip-connectedpapers = Connected Papers——可视化文献探索
-source-tip-cnki = 中国知网 CNKI
-source-tip-arxiv = arXiv——开放获取预印本库
-source-tip-zotero = 该文献已在你的 Zotero 文库中
+tag-cited-tip = 被引次数，来自 { $source }
+tag-refcount-tip = 参考文献数，来自 { $source }
 
 # 进度窗口标题/行
 progress-refs = 参考文献
-progress-refs-local = [缓存] 参考文献
-progress-refs-pending = [获取中] 参考文献
 progress-refs-done = [完成] 参考文献
-progress-refs-fail = [失败] 参考文献
-progress-searching-url = 正在查找链接
-progress-no-url = 未找到可打开的链接
-progress-importing = 正在导入文献
-progress-import-done = [完成] 导入
-progress-import-fail = [失败] 导入
-progress-unlinking = 正在取消关联
-progress-unlinked = 已取消关联
-panel-requesting-source = 正在请求 { $source } 参考文献…
+panel-requesting-source = 正在问 { $source }
 importer-search-doi = 正在查找 DOI
 importer-importing = 正在导入
 importer-create = 正在创建条目
-parser-read-text = 读取文本
-parser-analyze = 分析版面
-parser-review = 正在复核参考文献分段…
-parser-done = 完成
-graph-status-lookup = 正在 OpenAlex 查询本文…
-graph-status-refs = 正在加载 { $count } 条参考文献…
-graph-status-citing = 正在加载引证文献…
-graph-status-related = 正在加载相关文献…
-graph-status-match = 正在与文库匹配…
-graph-status-edges = 正在构建连线…
-graph-status-ready = 图谱就绪：{ $nodes } 个节点，{ $edges } 条连线
+parser-read-text = 正在读 PDF
+parser-analyze = 正在分析版面
+parser-review = 正在用 AI 核对分段
+parser-done = 读完了
 
-panel-clear-search = 清除筛选
-panel-no-matches = 没有匹配的文献，请尝试减少关键词。
-panel-loading = 正在加载文献…
-panel-ready = 点击刷新，加载本文的参考文献。
-panel-empty = 尚未找到参考文献。请打开 PDF，或检查条目的 DOI、PMID、arXiv 标识后刷新。
-panel-not-found = 在线来源没有收录本文的参考文献。请核对标识符，或打开 PDF 后刷新。
-panel-not-found-pdf = PDF 和在线来源里都没有找到参考文献列表。
-panel-load-failed = 暂时无法加载结果，请重试。
-panel-retry = 重试
-panel-refresh = 刷新
-panel-check-boundaries = 部分结果，请核对文献分段
-panel-review-failed = 复核未完成，保留本地识别结果。
-panel-edits-preserved = 已保留编辑后的列表：刷新结果中部分引用无法唯一匹配
-panel-actions = 更多
-panel-fetch-fresh = 重新获取 · 跳过缓存
-panel-from-page = 从 PDF 当前页向前解析
-panel-export-text = 复制列表 · 纯文本
-panel-export-markdown = 复制列表 · Markdown
-panel-export-csv = 复制列表 · CSV
-citations-empty = 该数据源暂未返回被引文献。
-citations-ready = 点击下方按钮，获取引用本文的文献。
 panel-partial = 部分结果
-panel-pdf-pending = 已有结果 · PDF 仍在加载
-related-empty = 暂无相关文献，点击刷新获取推荐。
-related-empty-result = 当前来源暂无推荐文献。
-related-partial-empty = 已响应来源暂无推荐，其他来源暂不可用。
 popup-detail-label = 文献详情
-popup-translate-failed = 翻译失败
-popup-publication-label = 发表信息
-popup-notes-label = 备注
+popup-translate-failed = 没有翻译成功
 popup-abstract-label = 摘要
 popup-citation-label = 原始引文
 popup-copy = 复制
-popup-copy-tip = 复制完整文本
 popup-translate = 翻译
 popup-translating = 翻译中…
 popup-original = 原文
-popup-sources-label = 信息来源
-graph-nodes = 个节点
-popup-first-authors-label = 第一作者
 popup-corresponding-authors-label = 通讯作者
-popup-link-pdf = 阅读全文
-popup-fulltext-tip = 打开可用的全文
+popup-link-pdf = 全文
 popup-link-doi = 论文页面
 popup-link-pubmed = PubMed
 popup-link-scholar = 谷歌学术
-popup-link-zotero = 在 Zotero 中查看
-popup-open-reader = 在 Zotero 阅读器中打开
-popup-cited-count = 被引 { $count } 次
-popup-reference-count = 参考文献 { $count } 篇
-popup-first-listed-author-label = 首位作者
 popup-last-listed-author-label = 末位作者
 popup-cofirst-authors-label = 共同第一作者
-popup-cocorresponding-authors-label = 共同通讯作者
-popup-abstract-source = 摘要来自 { $source }
 
-popup-rank = 期刊评价
-panel-help = 操作说明
-panel-help-close = 关闭操作说明
-panel-help-body = 单击复制 · 长按编辑 · 悬停查看详情
-    { $key } + 单击在文库中定位或在线打开
 api-pending = 待保存
 api-saved = 已保存
 api-unsaved = 未保存
@@ -224,3 +71,280 @@ api-limited = 请求受限或额度不足
 api-configuration = 请检查模型和接口地址
 api-network = 连接失败，请稍后重试
 api-unexpected = 响应异常，请检查配置和输出格式
+
+# 列表里的一行
+row-cited = 被引 { $count }
+row-unnamed = 没认出题名，先照原文显示
+row-online-only = PDF 里没读到，网上查到 { $count } 条
+row-working = 正在处理
+row-held = 已在文库
+row-link = 和本文关联
+row-copy = 复制引文
+row-more = 更多操作
+row-edit = 改正这条引文
+row-edit-hint = 回车保存，Esc 取消
+row-mentions = 本文正文里引用了 { $count } 次
+row-within = 文库里有 { $count } 篇引用它
+reading-unread = 未读
+reading-to-read = 待读
+reading-reading = 在读
+reading-read = 已读
+reading-not-reading = 不读
+
+# 能做的事
+do-add =
+    { $count ->
+        [1] 加入文库
+       *[other] 把 { $count } 篇加入文库
+    }
+do-add-linked =
+    { $count ->
+        [1] 加入文库并关联
+       *[other] 把 { $count } 篇加入文库并关联
+    }
+do-collection = 加入到分类
+do-open-pdf = 打开 PDF
+do-read-pdf = 读取 PDF
+do-reveal = 在文库中显示
+do-unlink =
+    { $count ->
+        [1] 取消关联
+       *[other] 取消 { $count } 篇的关联
+    }
+do-follow = 看它的引文
+do-find-entry = 在 PDF 里看第 { $number } 条
+do-open-page = 打开网页
+do-copy =
+    { $count ->
+        [1] 复制引文
+       *[other] 复制 { $count } 条引文
+    }
+do-copy-words = 复制选中的文字
+do-correct = 改正这条引文…
+
+# 提示条
+search-clear = 清空搜索
+notice-elsewhere = 《{ $paper }》：{ $text }
+busy-adding = 正在加入文库 { $done } / { $total }
+busy-stopping = 正在停止，先做完这一篇
+busy-undo = 正在撤销
+busy-page = 正在找它的网页
+stop = 停止
+undo = 撤销
+retry = 重试
+search-scholar = 在谷歌学术里搜
+done-added =
+    { $count ->
+        [1] 已加入 { $name }
+       *[other] 已加入 { $count } 篇
+    }
+done-added-linked =
+    { $count ->
+        [1] 已加入 { $name } 并关联
+       *[other] 已加入 { $count } 篇并关联
+    }
+done-linked =
+    { $count ->
+        [1] 已关联 { $name }
+       *[other] 已关联 { $count } 篇
+    }
+done-unlinked =
+    { $count ->
+        [1] 已取消和 { $name } 的关联
+       *[other] 已取消 { $count } 篇的关联
+    }
+done-partly = 加入了 { $added } 篇，{ $failed } 篇没成功
+done-stopped = 已停止，加入了 { $added } 篇，还剩 { $left } 篇
+show-failed = 查看这 { $count } 篇
+failed-add =
+    { $count ->
+        [1] 没能加入 { $name }
+       *[other] { $count } 篇都没能加入
+    }
+failed-page = 没找到 { $name } 的网页
+failed-action = 没有成功，请再试一次
+
+# 一次加入很多篇之前先问
+confirm-add-title = 把 { $count } 篇加入文库？
+confirm-add-yes = 加入 { $count } 篇
+confirm-add =
+    { $collections ->
+        [0] 不会放进任何分类。
+        [1] 会放进“{ $collection }”。
+       *[other] 会放进 { $collections } 个分类。
+    }
+confirm-add-linked =
+    { $collections ->
+        [0] 会和本文关联。
+        [1] 会放进“{ $collection }”，并和本文关联。
+       *[other] 会放进本文所在的 { $collections } 个分类，并和本文关联。
+    }
+confirm-add-files = PDF 按 Zotero 的设置下载。中途可以停止，已经加入的会留下。
+confirm-add-retracted = 其中 { $count } 篇已撤稿。
+
+# 侧栏“引文脉络”
+item-section-trail-head-text =
+    .label = 引文脉络
+item-section-trail-sidenav-tooltip =
+    .tooltiptext = 引文脉络
+section-refresh =
+    .tooltiptext = 重新读取
+section-more =
+    .tooltiptext = 更多
+trail = 引文脉络
+tab-references = 参考文献
+tab-citations = 被引用
+tab-related = 推荐
+search = 搜索
+sort = 排序和筛选
+close = 关闭
+settings = 设置…
+compact = 紧凑列表
+loose = 找不到条目的改正（{ $count }）
+loose-use =
+    { $number ->
+        [0] 用到选中的条目
+       *[other] 用到第 { $number } 条
+    }
+loose-delete = 删除这处改正
+how-to = 怎么用
+how-to-text = 单击看详情，双击打开，右键看全部操作。也可以用键盘：空格看详情，回车打开，/ 搜索。
+
+# 排序和筛选
+order-printed = 原文顺序
+order-usual = 默认顺序
+order-mentioned = 本文提到多的在前
+order-cited = 被引多的在前
+order-newest = 新的在前
+only-absent = 只看还没有收的
+only-held = 只看已在文库的
+only-reviews = 只看综述
+clear-filter = 清除筛选
+search-list = 在 { $count } 条里搜索
+search-citations = 在全部 { $count } 篇里搜索
+search-papers = 搜索题名和摘要
+
+# 整份列表能做的事
+do-add-all =
+    { $count ->
+        [0] 全部加入文库
+       *[other] 全部加入文库（{ $count } 篇）…
+    }
+do-copy-list = 复制整份列表
+do-copy-shown = 复制显示的 { $count } 条
+copy-text = 纯文本
+copy-markdown = Markdown
+copy-csv = CSV
+done-copied =
+    { $count ->
+       *[other] 已复制 { $count } 条
+    }
+do-reread-references = 重新读取 PDF 和网络
+do-reread-citations = 重新查谁引用了它
+do-reread-related = 重新取推荐
+do-read-page = 从 PDF 当前页往前读
+
+# 列表下面的一行
+foot-shown = 显示 { $shown } / { $total }
+show-all = 全部显示
+foot-seen = 已显示 { $seen } 篇
+foot-seen-of = 已显示 { $seen } / { $total }
+foot-all = 共 { $seen } 篇
+foot-seen-some =
+    { $total ->
+        [0] 看过的 { $seen } 篇里有 { $shown } 篇
+       *[other] 前 { $seen } 篇里有 { $shown } 篇，共 { $total } 篇
+    }
+show-more = 再看 { $count } 篇
+show-more-unknown = 再看一些
+busy-more = 正在加载…
+foot-no-id = 填上 DOI 后还会有推荐
+foot-silent = { $source } 没有回应
+related-own = 已关联
+cited-own = 文库里的（{ $count }）
+cited-online = 网上查到的
+related-tip = 两个来源都推荐的排在前面。先后不等于有多相似，也不等于质量高低。
+
+# 正在做什么、出了什么问题
+busy-pdf = 正在读 PDF，先显示网上查到的
+busy-references = 正在读参考文献
+busy-citations = 正在查谁引用了它
+busy-related = 正在取推荐
+failed-references = 网上的来源没有全部连上，先显示已有的
+failed-citations = 没连上，剩下的还没取到
+failed-related = 没连上推荐的来源
+note-partial = 这份列表还没读全
+note-unsure = 有些条目的分段拿不准，请对照 PDF 核对
+note-unreviewed = AI 没核对完，先用本机读出的结果
+note-loose = 你的 { $count } 处改正在这份列表里找不到对应的条目，可以在“更多”里处理
+
+# 没有可显示的
+read-now = 现在读取
+fill-in-doi = 填写 DOI
+blank-unmatched = 没有匹配的文献
+blank-unmatched-words = { $count } 条里没找到“{ $words }”。
+blank-unmatched-citations = 引用本文的文献里没找到“{ $words }”。
+blank-only-held = 这 { $count } 条都还没有收进文库。
+blank-only-absent = 这 { $count } 条都已在文库。
+blank-only-reviews = 引用本文的文献里没有查到综述。
+blank-references = 还没有读取参考文献
+blank-references-hint = 先读 PDF，再查网上的来源。
+blank-offline = 连不上网上的来源
+blank-offline-hint = 请检查网络，再试一次。
+blank-nowhere = 没找到参考文献
+blank-nowhere-hint = PDF 和网上都没有。如果每章后面各有一份，先翻到那一份的最后一页。
+blank-not-online = 网上没有这篇的参考文献
+blank-open-pdf = 打开 PDF，可以从原文里读出来。
+blank-read-pdf = 可以从 PDF 里读出来，不用打开。
+blank-add-pdf = 给它加上 PDF，就可以从原文里读出来。
+blank-no-id-references = 还查不到它的参考文献
+blank-no-id-or-pdf = 填上 DOI、PMID 或 arXiv 编号，或者加上 PDF。
+blank-no-id = 填上 DOI、PMID 或 arXiv 编号就能查。
+blank-no-id-citations = 这篇没有 DOI，查不到谁引用了它
+blank-no-id-related = 这篇没有 DOI，没法推荐
+blank-citations = 还没有查谁引用了它
+blank-citations-hint = 先问 OpenAlex，它答不上来再问 Semantic Scholar。
+blank-offline-citations = 没连上，暂时不知道谁引用了它
+blank-uncited = 没有查到引用它的文献
+blank-uncited-hint = 以 { $source } 收录的为准。
+blank-related = 还没有取推荐
+blank-related-hint = 综合 OpenAlex 和 Semantic Scholar 的推荐。
+blank-offline-related = 没连上，暂时没有推荐
+blank-unrelated = 没有推荐的文献
+
+# 一篇文献的详情
+card-authors = { $names } 等
+card-translate-tip = { $key } + 单击翻译标题
+card-cited =
+    { $count ->
+       *[other] 被引
+    }
+card-references =
+    { $count ->
+       *[other] 参考文献
+    }
+card-mentions = 次文中引用
+card-within = 篇库内论文引用
+card-notes = { $count } 条标注
+card-asking = 正在查摘要…
+card-from = 来自 { $source }
+card-link = 关联
+card-page = 第 { $page } 页
+trail-own = 本文发表于 { $year }
+trail-bar = { $years }：{ $count } 篇
+trail-back = 回到上一篇
+trail-empty = 还没有选论文
+trail-empty-hint = 在文库里选一篇，就能看到它建立在哪些工作上、之后谁引用了它。
+trail-held = 已在文库
+trail-absent = 还没有收
+trail-drag = 拖动可以只看一段年份
+trail-years = 只看 { $years } · 显示全部年份
+trail-undated = 有 { $count } 篇不知道年份，只在表格里
+trail-citers = { $count ->
+    [0] 库内没有别的论文引用它
+   *[other] 库内有 { $count } 篇引用它
+  }
+trail-read = 已读 { $count } 篇的列表
+section-trail =
+    .tooltiptext = 引文脉络
+blank-years = 这 { $count } 条都不在选中的年份里。
