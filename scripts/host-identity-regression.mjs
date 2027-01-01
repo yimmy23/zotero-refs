@@ -255,6 +255,7 @@ function fixture(options = {}) {
   const shared = {
     "../utils/window": windowTools,
     "../utils/locale": { getString: (key) => key, getLocaleID: (key) => key },
+    "../utils/credentials": { getSecret: async () => "" },
     "../utils/prefs": {
       getPref: (key) => prefs.get(key),
       getNumPref: (key, fallback) => prefs.get(key) ?? fallback,

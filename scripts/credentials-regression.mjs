@@ -28,10 +28,10 @@ const compiled = await build({
 function fixture(options = {}) {
   const prefs = new Map(Object.entries(options.prefs || {}));
   const logins = [];
-  const calls = { add: 0, modify: 0, remove: 0 };
+  const calls = { add: 0, remove: 0, search: 0 };
   class LoginInfo {
-    constructor(origin, action, realm, username, password) {
-      Object.assign(this, { origin, action, realm, username, password });
+    constructor(origin, action, httpRealm, username, password) {
+      Object.assign(this, { origin, action, httpRealm, username, password });
     }
   }
   const context = vm.createContext({
@@ -44,26 +44,24 @@ function fixture(options = {}) {
         set: (key, value) => prefs.set(key, value),
       },
     },
+    Ci: { nsILoginInfo: {} },
     Components: {
       interfaces: { nsILoginInfo: {} },
       Constructor: () => LoginInfo,
     },
     Services: {
       logins: {
-        findLogins(origin, action, realm) {
+        async searchLoginsAsync({ origin, httpRealm }) {
+          calls.search++;
           if (options.broken) throw new Error("login store unavailable");
           return logins.filter(
-            (login) => login.origin === origin && login.realm === realm,
+            (login) => login.origin === origin && login.httpRealm === httpRealm,
           );
         },
         async addLoginAsync(login) {
           if (options.failWrite) throw new Error("write refused");
           calls.add++;
           logins.push(login);
-        },
-        modifyLogin(old, login) {
-          calls.modify++;
-          logins.splice(logins.indexOf(old), 1, login);
         },
         removeLogin(login) {
           calls.remove++;
@@ -72,17 +70,12 @@ function fixture(options = {}) {
       },
     },
   });
-  if (options.asyncOnly) {
+  // Zotero 11 has this one instead.
+  if (options.eleven) {
     const manager = context.Services.logins;
-    const { findLogins, modifyLogin, removeLogin } = manager;
-    manager.searchLoginsAsync = async ({ origin, httpRealm }) =>
-      findLogins(origin, null, httpRealm);
-    manager.modifyLoginAsync = async (old, login) => modifyLogin(old, login);
+    const { removeLogin } = manager;
     manager.removeLoginAsync = async (login) => removeLogin(login);
-    for (const method of ["findLogins", "modifyLogin", "removeLogin"])
-      manager[method] = () => {
-        throw Error("Synchronous storage removed");
-      };
+    delete manager.removeLogin;
   }
   vm.runInContext(
     `(function () {\n${compiled.outputFiles[0].text}\n})();`,
@@ -95,51 +88,74 @@ const PREF = "extensions.zotero.refs.CNKI.password";
 
 test("password round-trips through the login manager, never prefs", async () => {
   const f = fixture();
-  assert.equal(await f.getCNKIPassword(), "");
-  assert.equal(await f.setCNKIPassword("first"), true);
-  assert.equal(await f.setCNKIPassword("second"), true);
-  assert.equal(await f.getCNKIPassword(), "second");
+  assert.equal(await f.getSecret("CNKI"), "");
+  assert.equal(await f.setSecret("CNKI", "first"), true);
+  assert.equal(await f.setSecret("CNKI", "second"), true);
+  assert.equal(await f.getSecret("CNKI"), "second");
   assert.equal(f.logins.length, 1);
-  assert.deepEqual(f.calls, { add: 1, modify: 1, remove: 0 });
   assert.equal(f.prefs.has(PREF), false);
-  assert.equal(await f.setCNKIPassword(""), true);
-  assert.equal(await f.getCNKIPassword(), "");
+  assert.equal(await f.setSecret("CNKI", ""), true);
+  assert.equal(await f.getSecret("CNKI"), "");
   assert.equal(f.logins.length, 0);
 });
 
 test("a legacy plaintext pref moves into the login manager and is cleared", async () => {
   const f = fixture({ prefs: { [PREF]: " legacy-secret " } });
-  await f.migrateCNKIPassword();
-  assert.equal(await f.getCNKIPassword(), "legacy-secret");
+  await f.moveOldSecrets();
+  assert.equal(await f.getSecret("CNKI"), "legacy-secret");
   assert.equal(f.prefs.get(PREF), "");
 });
 
 test("a failed migration keeps the legacy pref so the password is not lost", async () => {
   const f = fixture({ prefs: { [PREF]: "legacy-secret" }, failWrite: true });
-  await f.migrateCNKIPassword();
+  await f.moveOldSecrets();
   assert.equal(f.prefs.get(PREF), "legacy-secret");
+});
+
+test("keys move as well, and one that can't be moved is used where it is", async () => {
+  const old = {
+    "extensions.zotero.refs.s2ApiKey": "one",
+    "extensions.zotero.refs.openAlexApiKey": "two",
+  };
+  for (const failWrite of [false, true]) {
+    const f = fixture({ prefs: old, failWrite });
+    await f.moveOldSecrets();
+    assert.equal(await f.getSecret("s2ApiKey"), "one");
+    assert.equal(await f.getSecret("openAlexApiKey"), "two");
+    const left = [...f.prefs.values()].filter(Boolean);
+    assert.deepEqual(left, failWrite ? ["one", "two"] : []);
+    assert.equal(f.logins.length, failWrite ? 0 : 2);
+  }
+});
+
+test("the login manager is asked once, not for every request", async () => {
+  const f = fixture();
+  await f.setSecret("s2ApiKey", "key");
+  const { search } = f.calls;
+  for (let i = 0; i < 3; i++)
+    assert.equal(await f.getSecret("s2ApiKey"), "key");
+  assert.equal(f.calls.search, search);
 });
 
 test("an unusable login store reads as no password instead of throwing", async () => {
   const f = fixture({ broken: true });
-  assert.equal(await f.getCNKIPassword(), "");
-  assert.equal(await f.setCNKIPassword("x"), false);
+  assert.equal(await f.getSecret("CNKI"), "");
+  assert.equal(await f.setSecret("CNKI", "x"), false);
 });
 
-test("async-only storage updates existing credentials and serializes competing saves", async () => {
-  const f = fixture({ asyncOnly: true });
+test("Zotero 11's storage updates existing credentials and serializes competing saves", async () => {
+  const f = fixture({ eleven: true });
   assert.deepEqual(
     await Promise.all([
-      f.setCNKIPassword("first"),
-      f.setCNKIPassword("second"),
+      f.setSecret("CNKI", "first"),
+      f.setSecret("CNKI", "second"),
     ]),
     [true, true],
   );
-  assert.equal(await f.getCNKIPassword(), "second");
+  assert.equal(await f.getSecret("CNKI"), "second");
   assert.equal(f.logins.length, 1);
-  assert.equal(await f.setCNKIPassword(""), true);
-  assert.equal(await f.getCNKIPassword(), "");
-  assert.deepEqual(f.calls, { add: 1, modify: 1, remove: 1 });
+  assert.equal(await f.setSecret("CNKI", ""), true);
+  assert.equal(await f.getSecret("CNKI"), "");
 });
 
 let failed = 0;

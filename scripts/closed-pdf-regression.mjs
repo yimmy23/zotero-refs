@@ -69,9 +69,7 @@ function setup({ pdfjs = ["mjs"], size = 1000, opens = async () => 3 } = {}) {
         const ending = url.match(/pdf\.(\w+)$/)[1];
         log.push(`load ${ending}`);
         if (!pdfjs.includes(ending)) throw new Error("404");
-        if (ending === "mjs") return library;
-        inner.pdfjsLib = library;
-        return {};
+        return library;
       },
       Worker: class {
         alive = true;
@@ -320,19 +318,8 @@ test("files that are not there or too large are left alone", async () => {
   assert.deepEqual(large.log, ["load mjs"]);
 });
 
-test("Zotero 7 has pdf.js as a script, and without any nobody tries twice", async () => {
-  const seven = setup({ pdfjs: ["js"] });
-  let page;
-  const read = async () => {
-    [page] = seven.pages;
-    return "read";
-  };
-  const item = seven.paper("/a.pdf");
-  assert.equal(await seven.readClosedPDF(item, read, going), "read");
-  assert.deepEqual(seven.log.slice(0, 2), ["load mjs", "load js"]);
-  assert.equal(page.workers[0].type, "classic");
-  assert.match(page.workers[0].url, /pdf\.worker\.js$/);
-
+test("without pdf.js nobody tries twice", async () => {
+  const read = async () => "read";
   const other = setup({ pdfjs: [] });
   await assert.rejects(
     other.readClosedPDF(other.paper("/a.pdf"), read, going),
@@ -341,5 +328,5 @@ test("Zotero 7 has pdf.js as a script, and without any nobody tries twice", asyn
   assert.equal(other.pages.length, 0);
   const again = other.readClosedPDF(other.paper("/a.pdf"), read, going);
   assert.equal(await again, undefined);
-  assert.equal(other.log.length, 2);
+  assert.equal(other.log.length, 1);
 });

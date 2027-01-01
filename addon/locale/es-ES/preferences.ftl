@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = Guardar en caché las referencias extraídas del PDF
 pref-saveAPIReferences =
     .label = Guardar en caché las referencias obtenidas de API web
-pref-notInLibraryOpacity = Opacidad de los artículos que no están en tu biblioteca
 
 pref-group-popup = Tarjeta emergente
 pref-showPopup =
     .label = Mostrar una tarjeta flotante al pasar el ratón sobre una referencia
 pref-popupDelay = Retardo al mostrar (ms)
-pref-graphPopupDelay = Retardo al mostrar en nodos del grafo (ms)
 pref-popupRemoveDelay = Retardo al ocultar (ms)
 pref-ctrlClickTranslate =
     .label = Ctrl / Cmd+clic en el título/resumen para traducir (requiere el complemento Translate for Zotero)
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = Vertical
 
 pref-group-sections = Descubrimiento de bibliografía
-pref-loadingRelated =
-    .label = Cargar recomendaciones de artículos relacionados
-pref-loadingCitations =
-    .label = Cargar automáticamente la lista «Citado por»
 pref-citationsPageSize = Citas por página
-pref-graphEnable =
-    .label = Activar la sección del grafo de citas
-pref-graphMaxNodes = Máximo de nodos en el grafo
 
 pref-group-network = Red
 pref-email = Correo de contacto
@@ -62,21 +53,20 @@ pref-nav-cache = Caché
 pref-nav-accounts = Cuentas
 pref-list-intro = Controla la carga automática y la legibilidad de la lista.
 pref-types-hint = Usa los nombres de tipo de Zotero, por ejemplo: book, letter, note, thesis.
-pref-opacity-hint = Los valores bajos atenúan los artículos que no están en tu biblioteca. Usa 1 para el contraste máximo.
-pref-popup-intro = Previsualiza metadatos desde las filas de referencias y los nodos del grafo. Los retardos están en milisegundos.
+pref-popup-intro = Previsualiza metadatos desde las filas de referencias. Los retardos están en milisegundos.
 pref-reader-intro = Un clic normal salta dentro del PDF. Mantén pulsada Alt / Option al hacer clic para conservar tu posición y abrir el destino en vista dividida. La vista previa de citas al pasar el ratón sigue siendo la de Zotero.
-pref-discovery-intro = Elige qué secciones de descubrimiento se cargan y cuánto muestran.
+pref-discovery-intro = Elige cuántos artículos citantes se cargan cada vez.
 pref-group-cache = Caché local
 pref-cache-intro = Reutiliza los resultados guardados para cargar artículos más rápido y reducir solicitudes repetidas.
 pref-cache-hint = Se aplica a las respuestas de red de esta sesión. 0 desactiva esa caché; las listas de referencias guardadas son independientes.
 pref-network-intro = Configura los datos de contacto y las credenciales opcionales de las fuentes de metadatos.
-pref-email-hint = Se envía a Crossref y Unpaywall con las solicitudes.
+pref-email-hint = Solo se envía a Crossref, que responde más rápido si conoce una dirección. Déjalo vacío para no enviar ninguna.
 pref-key-hint = Opcional. Una clave de Semantic Scholar puede aumentar el límite de solicitudes.
 pref-cnki-hint = Solo para listas de referencias de CNKI. La contraseña se guarda en el almacén de credenciales de Zotero, no en el archivo de configuración. Cambiar cualquiera de los campos cierra la sesión en caché.
 pref-autosave = Los cambios se guardan automáticamente.
 
 pref-openAlexApiKey = Clave API de OpenAlex (opcional)
-pref-openalex-hint = El acceso anónimo básico funciona sin clave. Añade una para aumentar la cuota de grafos y consultas por lotes.
+pref-openalex-hint = Sin clave, la cuota diaria es pequeña. Una clave gratuita la aumenta.
 
 pref-review-title = Revisar con IA los límites de las referencias del PDF
 pref-review-intro = Si una referencia se divide en dos o dos entradas aparecen unidas, un modelo en línea puede ayudar a identificar dónde empieza cada una. De forma predeterminada, Refs separa las referencias en tu dispositivo.

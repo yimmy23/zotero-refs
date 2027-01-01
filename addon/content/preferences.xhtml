@@ -141,25 +141,6 @@
         min="1"
         max="50"
         step="1" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-notInLibraryOpacity"
-          data-l10n-id="pref-notInLibraryOpacity"
-        ></html:label
-        ><html:p
-          id="refs-pref-notInLibraryOpacity-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-opacity-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-notInLibraryOpacity"
-        type="number"
-        preference="notInLibraryOpacity"
-        min="0.1"
-        max="1"
-        step="0.05"
-        aria-describedby="refs-pref-notInLibraryOpacity-hint" /></html:div
   ></html:section>
   <html:section
     id="refs-settings-review"
@@ -411,19 +392,6 @@
     ><html:div class="refs-pref-row"
       ><html:div class="refs-pref-copy"
         ><html:label
-          for="refs-pref-graphPopupDelay"
-          data-l10n-id="pref-graphPopupDelay"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-graphPopupDelay"
-        type="number"
-        preference="graphPopupDelay"
-        min="0"
-        max="10000"
-        step="1" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
           for="refs-pref-popupRemoveDelay"
           data-l10n-id="pref-popupRemoveDelay"
         ></html:label></html:div
@@ -487,11 +455,7 @@
       data-l10n-id="pref-group-sections"
     ></html:h2
     ><html:p class="refs-pref-hint" data-l10n-id="pref-discovery-intro"></html:p
-    ><checkbox
-      id="refs-pref-loadingCitations"
-      preference="loadingCitations"
-      data-l10n-id="pref-loadingCitations"
-      native="true" /><html:div class="refs-pref-row"
+    ><html:div class="refs-pref-row"
       ><html:div class="refs-pref-copy"
         ><html:label
           for="refs-pref-citationsPageSize"
@@ -503,27 +467,6 @@
         preference="citationsPageSize"
         min="5"
         max="100"
-        step="1" /></html:div
-    ><checkbox
-      id="refs-pref-loadingRelated"
-      preference="loadingRelated"
-      data-l10n-id="pref-loadingRelated"
-      native="true" /><checkbox
-      id="refs-pref-graphEnable"
-      preference="graphEnable"
-      data-l10n-id="pref-graphEnable"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-graphMaxNodes"
-          data-l10n-id="pref-graphMaxNodes"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-graphMaxNodes"
-        type="number"
-        preference="graphMaxNodes"
-        min="10"
-        max="200"
         step="1" /></html:div
   ></html:section>
   <html:section
@@ -610,7 +553,6 @@
       ><html:input
         id="refs-pref-s2ApiKey"
         type="password"
-        preference="s2ApiKey"
         autocomplete="off"
         aria-describedby="refs-pref-s2ApiKey-hint"
     /></html:div>
@@ -635,7 +577,6 @@
       ><html:input
         id="refs-pref-openAlexApiKey"
         type="password"
-        preference="openAlexApiKey"
         autocomplete="off"
         aria-describedby="refs-pref-openAlexApiKey-hint"
     /></html:div>

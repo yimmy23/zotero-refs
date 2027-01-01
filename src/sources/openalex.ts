@@ -1,4 +1,4 @@
-import { getPref } from "../utils/prefs";
+import { getSecret } from "../utils/credentials";
 import { cleanText, identifierKey } from "../core/text";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
@@ -56,8 +56,8 @@ const TYPE_MAP: Record<string, string> = {
 };
 
 /** Keep API keys in a header, out of URLs and URL-based debug messages. */
-function getJSON(url: string, options: SourceRequestOptions = {}) {
-  const key = String(getPref("openAlexApiKey") || "").trim();
+async function getJSON(url: string, options: SourceRequestOptions = {}) {
+  const key = await getSecret("openAlexApiKey");
   return http.getJSON<any>(url, {
     ...options,
     ...(key ? { headers: { Authorization: `Bearer ${key}` } } : {}),

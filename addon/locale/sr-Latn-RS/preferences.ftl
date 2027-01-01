@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = Čuvaj u kešu reference pročitane iz PDF-a
 pref-saveAPIReferences =
     .label = Čuvaj u kešu reference preuzete s mreže
-pref-notInLibraryOpacity = Neprozirnost radova kojih nema u biblioteci
 
 pref-group-popup = Lebdeća kartica
 pref-showPopup =
     .label = Prikaži karticu kad je pokazivač iznad reference
 pref-popupDelay = Odlaganje prikaza (ms)
-pref-graphPopupDelay = Odlaganje prikaza nad čvorovima mreže (ms)
 pref-popupRemoveDelay = Odlaganje skrivanja (ms)
 pref-ctrlClickTranslate =
     .label = Ctrl / Cmd+klik na naslov ili sažetak prevodi tekst (potreban je dodatak Translate for Zotero)
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = Uspravno
 
 pref-group-sections = Otkrivanje literature
-pref-loadingRelated =
-    .label = Učitavaj preporuke srodnih radova
-pref-loadingCitations =
-    .label = Spisak „Citiraju ovaj rad“ učitavaj automatski
 pref-citationsPageSize = Citata po strani
-pref-graphEnable =
-    .label = Uključi odeljak s mrežom citata
-pref-graphMaxNodes = Najveći broj čvorova u mreži
 
 pref-group-network = Mreža
 pref-email = E-adresa za kontakt
@@ -62,21 +53,20 @@ pref-nav-cache = Keš
 pref-nav-accounts = Nalozi
 pref-list-intro = Odredite šta se učitava samo i koliko je spisak referenci čitljiv.
 pref-types-hint = Upišite Zoterove nazive vrsta, na primer: book, letter, note, thesis.
-pref-opacity-hint = Što je vrednost manja, to su bleđi radovi kojih nema u biblioteci. Vrednost 1 daje pun kontrast.
-pref-popup-intro = Pregled podataka o radu iz spiska referenci i iz mreže citata. Sva odlaganja su u milisekundama.
+pref-popup-intro = Pregled podataka o radu iz spiska referenci. Sva odlaganja su u milisekundama.
 pref-reader-intro = Običan klik vodi na drugo mesto u PDF-u. Ako pri kliku držite Alt / Option, odredište se otvara u podeljenom prikazu, a vi ostajete na mestu gde čitate. Pregled citata pod pokazivačem i dalje prikazuje sam Zotero.
-pref-discovery-intro = Izaberite koji se odeljci za otkrivanje učitavaju i koliko prikazuju.
+pref-discovery-intro = Izaberite koliko se radova koji citiraju učitava odjednom.
 pref-group-cache = Lokalni keš
 pref-cache-intro = Sačuvani rezultati ubrzavaju učitavanje i smanjuju broj ponovljenih zahteva.
 pref-cache-hint = Važi za mrežne odgovore u ovoj sesiji. Vrednost 0 isključuje taj keš; sačuvani spiskovi referenci su odvojeni.
 pref-network-intro = Podaci za kontakt i neobavezni ključevi za izvore podataka.
-pref-email-hint = Šalje se uz zahteve servisima Crossref i Unpaywall.
+pref-email-hint = Šalje se samo servisu Crossref, koji brže odgovara kada zna adresu. Ostavite prazno da se ne šalje ništa.
 pref-key-hint = Neobavezno. Uz ključ za Semantic Scholar može biti dozvoljeno više zahteva.
 pref-cnki-hint = Koristi se samo za spiskove referenci s CNKI-ja. Lozinka se čuva među prijavama u Zoteru, a ne u datoteci s podešavanjima. Izmena bilo kog od ova dva polja odjavljuje sačuvanu sesiju.
 pref-autosave = Izmene se čuvaju same.
 
 pref-openAlexApiKey = API ključ za OpenAlex (neobavezno)
-pref-openalex-hint = Osnovni pristup radi i bez ključa. Ključ povećava dozvoljenu potrošnju za mreže citata i grupne upite.
+pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava.
 
 pref-review-title = AI provera granica između referenci u PDF-u
 pref-review-intro = Kad se jedna referenca podeli na dve, ili se dve spoje u jednu, mrežni model može da pomogne da se odredi gde svaka počinje. Refs inače deli reference na vašem uređaju.

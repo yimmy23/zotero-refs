@@ -98,13 +98,18 @@ test("HTTP gate transfers released capacity without exceeding its limit", async 
     {},
     "\nexport { HostGate };\n",
   );
-  const gate = new HostGate(1);
+  const gate = new HostGate({
+    host: "example.org",
+    atOnce: 1,
+    every: 0,
+    kind: "",
+  });
   await gate.acquire();
   let waitingEntered = false;
   const waiting = gate.acquire().then(() => {
     waitingEntered = true;
   });
-  gate.release();
+  gate.done();
   let newcomerEntered = false;
   const newcomer = gate.acquire().then(() => {
     newcomerEntered = true;
@@ -112,9 +117,9 @@ test("HTTP gate transfers released capacity without exceeding its limit", async 
   await waiting;
   assert.equal(waitingEntered, true);
   assert.equal(newcomerEntered, false);
-  gate.release();
+  gate.done();
   await newcomer;
-  gate.release();
+  gate.done();
 });
 
 test("Library edits remove stale identifier/title matches", async () => {

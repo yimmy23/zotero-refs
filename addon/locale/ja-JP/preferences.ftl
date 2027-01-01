@@ -9,13 +9,11 @@ pref-savePDFReferences =
     .label = PDF から解析した参考文献をキャッシュする
 pref-saveAPIReferences =
     .label = Web API から取得した参考文献をキャッシュする
-pref-notInLibraryOpacity = ライブラリにない論文の不透明度
 
 pref-group-popup = ホバーカード
 pref-showPopup =
     .label = 参考文献にマウスを重ねたときにカードを表示
 pref-popupDelay = 表示までの時間（ミリ秒）
-pref-graphPopupDelay = グラフのノードでの表示までの時間（ミリ秒）
 pref-popupRemoveDelay = 非表示までの時間（ミリ秒）
 pref-ctrlClickTranslate =
     .label = タイトル／抄録を Ctrl / Cmd+クリックで翻訳（Translate for Zotero プラグインが必要）
@@ -30,14 +28,7 @@ pref-split-vertically =
     .label = 垂直
 
 pref-group-sections = 文献の発見
-pref-loadingRelated =
-    .label = 関連論文のおすすめを読み込む
-pref-loadingCitations =
-    .label = 「被引用」リストを自動で読み込む
 pref-citationsPageSize = 1 ページあたりの引用数
-pref-graphEnable =
-    .label = 引用グラフのセクションを有効にする
-pref-graphMaxNodes = グラフの最大ノード数
 
 pref-group-network = ネットワーク
 pref-email = 連絡先メールアドレス
@@ -62,21 +53,20 @@ pref-nav-cache = キャッシュ
 pref-nav-accounts = アカウント
 pref-list-intro = 自動読み込みと参考文献リストの見やすさを調整します。
 pref-types-hint = Zotero の種類名を使用してください。例：book, letter, note, thesis。
-pref-opacity-hint = 値を下げるとライブラリにない論文が薄くなります。1 で通常の濃さになります。
-pref-popup-intro = 参考文献の行やグラフのノードからメタデータをプレビューします。時間はミリ秒単位です。
+pref-popup-intro = 参考文献の行からメタデータをプレビューします。時間はミリ秒単位です。
 pref-reader-intro = 通常のクリックでは PDF 内を移動します。Alt / Option を押しながらクリックすると、読んでいる位置を保ったまま移動先を分割表示で開きます。引用のホバープレビューは Zotero 標準のままです。
-pref-discovery-intro = 読み込む発見セクションと表示量を選択します。
+pref-discovery-intro = 被引用論文を一度に読み込む件数を選択します。
 pref-group-cache = ローカルキャッシュ
 pref-cache-intro = 保存済みの結果を再利用して読み込みを速め、重複するリクエストを減らします。
 pref-cache-hint = このセッションのネットワーク応答に適用されます。0 で無効になります。保存済みの参考文献リストは別に管理されます。
 pref-network-intro = メタデータ情報源の連絡先と任意の認証情報を設定します。
-pref-email-hint = リクエスト時に Crossref と Unpaywall に送信されます。
+pref-email-hint = Crossref にのみ送信されます。アドレスがあると応答が速くなります。空欄なら何も送信しません。
 pref-key-hint = 任意。Semantic Scholar のキーでリクエスト上限を増やせます。
 pref-cnki-hint = CNKI の参考文献リストにのみ使用します。パスワードは設定ファイルではなく Zotero のログイン情報ストアに保存されます。いずれかの欄を変更すると、保存中のセッションからログアウトします。
 pref-autosave = 変更は自動的に保存されます。
 
 pref-openAlexApiKey = OpenAlex API キー（任意）
-pref-openalex-hint = 基本的な利用はキーなしでも可能です。キーを追加すると、グラフや一括検索の利用枠が増えます。
+pref-openalex-hint = キーなしでは 1 日の利用枠が小さめです。無料のキーで増やせます。
 
 pref-review-title = PDF 参考文献の区切りを AI で確認
 pref-review-intro = 1 件の文献が 2 つに分かれたり、2 件がつながったりする場合、オンラインモデルで各文献の始まりを判定できます。既定では、Refs は端末上で参考文献を分割します。

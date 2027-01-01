@@ -13,7 +13,8 @@ import { authorFamilyName } from "../core/authorNames";
 
 /**
  * Crossref (api.crossref.org) — the official DOI registration agency
- * metadata source. Free, no key required; a `mailto` param buys access to
+ * metadata source. Free, no key required. The reader may leave
+ * an address in the settings; a `mailto` param with it buys access to
  * Crossref's "polite pool" (faster, more reliable rate limits).
  */
 
@@ -29,8 +30,10 @@ const TYPE_MAP: Record<string, string> = {
 };
 
 function withMailto(url: string): string {
+  const email = politeEmail();
+  if (!email) return url;
   const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}mailto=${encodeURIComponent(politeEmail())}`;
+  return `${url}${sep}mailto=${encodeURIComponent(email)}`;
 }
 
 /** Map a single `message.reference[]` entry to a RefItem. */

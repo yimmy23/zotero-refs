@@ -1,4 +1,4 @@
-import { config } from "../../package.json";
+import { enter, keepQuiet, limitOf, type Limit } from "../kit/limits";
 import { getNumPref, getPref } from "../utils/prefs";
 import { clearTimeout, setTimeout } from "../utils/window";
 import type { RequestFailure, SourceRequestOptions } from "./types";
@@ -89,15 +89,6 @@ async function untilDeadline<T>(
     if (timer !== undefined) clearTimeout(timer);
   }
 }
-const HOST_LIMITS: Record<string, number> = {
-  "api.crossref.org": 3,
-  "api.semanticscholar.org": 2,
-  "api.openalex.org": 4,
-  "export.arxiv.org": 1,
-  "eutils.ncbi.nlm.nih.gov": 3,
-  "kns.cnki.net": 1,
-  default: 4,
-};
 
 /**
  * Newest waiter first keeps hover/UI lookups responsive. A waiter queued this
@@ -105,21 +96,14 @@ const HOST_LIMITS: Record<string, number> = {
  */
 const MAX_QUEUE_WAIT = 3000;
 
-const HOST_INTERVALS: Record<string, number> = {
-  "export.arxiv.org": 3000,
-  "eutils.ncbi.nlm.nih.gov": 350,
-};
-
 class HostGate {
   private active = 0;
   private queue: Array<{ wake: () => void; at: number }> = [];
-  private nextStart = 0;
+  /** what the requests under way have to say when they end */
+  private leaving: Array<() => void> = [];
   private starting: Promise<void> = Promise.resolve();
   private deferred?: RequestFailure;
-  constructor(
-    private limit: number,
-    private interval = 0,
-  ) {}
+  constructor(private readonly limit: Limit) {}
 
   get cooldown(): RequestFailure | undefined {
     return this.deferred?.retryAt && this.deferred.retryAt > Date.now()
@@ -130,6 +114,7 @@ class HostGate {
   defer(error: RequestFailure) {
     if ((error.retryAt || 0) > (this.deferred?.retryAt || 0))
       this.deferred = error;
+    if (error.retryAt) keepQuiet(this.limit.host, error.retryAt);
   }
 
   async acquire(deadline: Deadline = Infinity): Promise<boolean> {
@@ -138,7 +123,7 @@ class HostGate {
       (this.cooldown?.retryAt || 0) >= deadlineAt(deadline)
     )
       return false;
-    if (this.active < this.limit) this.active++;
+    if (this.active < this.limit.atOnce) this.active++;
     else {
       let waiter!: { wake: () => void; at: number };
       let entered = false;
@@ -163,16 +148,18 @@ class HostGate {
     let expired = false;
     const start = this.starting.then(async () => {
       if (expired || Date.now() >= deadlineAt(deadline)) return false;
+      // Zest asks the same services from the same address, so its requests
+      // and its back-offs count here as well (kit/limits).
       while (true) {
-        const earliest = Math.max(this.nextStart, this.cooldown?.retryAt || 0);
-        if (earliest >= deadlineAt(deadline)) return false;
-        const wait = earliest - Date.now();
-        if (wait <= 0) break;
-        await Zotero.Promise.delay(wait);
+        const entered = enter(this.limit);
+        if (entered.wait === undefined) {
+          this.leaving.push(entered.leave);
+          break;
+        }
+        if (Date.now() + entered.wait >= deadlineAt(deadline)) return false;
+        await Zotero.Promise.delay(entered.wait);
         if (expired || Date.now() >= deadlineAt(deadline)) return false;
-        if ((this.cooldown?.retryAt || 0) <= earliest) break;
       }
-      this.nextStart = Date.now() + this.interval;
       return true;
     });
     this.starting = start.then(
@@ -193,7 +180,14 @@ class HostGate {
     }
   }
 
-  release() {
+  /** The request has ended. */
+  done() {
+    this.leaving.shift()?.();
+    this.release();
+  }
+
+  /** Give the place to the next one in line. */
+  private release() {
     // Transfer the reserved slot to the newest waiting consumer (LIFO), unless
     // the oldest has already waited past MAX_QUEUE_WAIT (bounded starvation).
     const next =
@@ -217,19 +211,12 @@ class Http {
   }
 
   private gateFor(url: string) {
-    let host = "default";
-    try {
-      host = new URL(url).host;
-    } catch {
-      // not a URL — use the default gate
-    }
-    let gate = this.gates.get(host);
+    const limit = limitOf(url);
+    const key = `${limit.host} ${limit.kind} ${limit.atOnce}`;
+    let gate = this.gates.get(key);
     if (!gate) {
-      gate = new HostGate(
-        HOST_LIMITS[host] ?? HOST_LIMITS.default,
-        HOST_INTERVALS[host] ?? 0,
-      );
-      this.gates.set(host, gate);
+      gate = new HostGate(limit);
+      this.gates.set(key, gate);
     }
     return gate;
   }
@@ -434,7 +421,7 @@ class Http {
             : { kind: "unavailable", recoverable: true };
         ztoolkit.log(`[http] ${method} ${url} failed`, error);
       } finally {
-        gate.release();
+        gate.done();
       }
       if (extendedTimeout) {
         attempt--;
@@ -495,8 +482,5 @@ class Http {
 
 export const http = new Http();
 
-/** Contact email: Crossref polite pool and Unpaywall required parameter. */
-export function politeEmail(): string {
-  const email = (getPref("email") as string)?.trim();
-  return email || config.contactEmail;
-}
+/** The address the reader left for Crossref; empty when there is none. */
+export const politeEmail = () => String(getPref("email") || "").trim();

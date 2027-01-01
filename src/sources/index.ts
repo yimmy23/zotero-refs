@@ -26,7 +26,6 @@ import { openalex } from "./openalex";
 import { pubmed } from "./pubmed";
 import { readpaper } from "./readpaper";
 import { semanticscholar } from "./semanticscholar";
-import { unpaywall } from "./unpaywall";
 
 export const sources = {
   crossref,
@@ -34,7 +33,6 @@ export const sources = {
   openalex,
   arxiv,
   pubmed,
-  unpaywall,
   cnki,
   readpaper,
   connectedpapers,
@@ -72,7 +70,6 @@ export function infoCandidates(ref: RefItem): {
         () => semanticscholar.getInfoByDOI!(DOI),
         () => crossref.getInfoByDOI!(DOI),
         () => openalex.getInfoByDOI!(DOI),
-        () => unpaywall.getInfoByDOI!(DOI),
         () => readpaper.getInfoByTitleWithDOI(ref.title || ref.text || "", DOI),
       ],
     };

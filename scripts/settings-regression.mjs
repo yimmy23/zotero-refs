@@ -17,20 +17,24 @@ async function settings({ password = "", ...options } = {}) {
     options,
   );
   const { window, document } = app;
-  const logins = password ? [{ password }] : [];
+  const logins = password
+    ? [{ username: "CNKI", httpRealm: "CNKI", password }]
+    : [];
   window.Services.logins = {
     searchLoginsAsync: async ({ httpRealm }) =>
-      httpRealm === "CNKI" ? [...logins] : [],
+      logins.filter((login) => login.httpRealm === httpRealm),
     addLoginAsync: async (login) => void logins.push(login),
-    modifyLoginAsync: async (old, login) =>
-      void logins.splice(logins.indexOf(old), 1, login),
     removeLoginAsync: async (login) =>
       void logins.splice(logins.indexOf(login), 1),
   };
-  window.Components.interfaces = {};
+  window.Ci = {};
   window.Components.Constructor = () =>
     function (origin, action, realm, user, secret) {
-      this.password = secret;
+      Object.assign(this, {
+        httpRealm: realm,
+        username: user,
+        password: secret,
+      });
     };
   const page = new window.DOMParser().parseFromString(
     `<root xmlns:html="http://www.w3.org/1999/xhtml">${markup}</root>`,
@@ -103,6 +107,24 @@ await runAll([
       assert.ok(![...app.prefs.values()].includes("changed-secret"));
       await app.enter(secret, "");
       assert.deepEqual(app.logins, []);
+    },
+  ],
+  [
+    "a key of a service is saved with the logins and can then be tested",
+    async () => {
+      const app = await settings();
+      const at = (id) => app.document.getElementById(`refs-pref-s2ApiKey${id}`);
+      await app.settle(0);
+      assert.equal(at("").getAttribute("preference"), null);
+      assert.equal(at("-test").disabled, true);
+      await app.enter(at(""), " my-key ");
+      await app.settle(0);
+      assert.deepEqual(
+        app.logins.map((login) => [login.httpRealm, login.password]),
+        [["s2ApiKey", "my-key"]],
+      );
+      assert.equal(at("-test").disabled, false);
+      assert.ok(![...app.prefs.values()].includes("my-key"));
     },
   ],
   [

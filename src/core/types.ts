@@ -11,7 +11,6 @@ export type SourceID =
   | "arxiv"
   | "pubmed"
   | "europepmc"
-  | "unpaywall"
   | "cnki"
   | "readpaper"
   | "connectedpapers"
@@ -194,7 +193,6 @@ export const SOURCE_NAME: Record<string, string> = {
   openalex: "OpenAlex",
   pubmed: "PubMed",
   europepmc: "Europe PMC",
-  unpaywall: "Unpaywall",
   readpaper: "ReadPaper",
   connectedpapers: "Connected Papers",
   cnki: "CNKI",

@@ -10,7 +10,7 @@ import type {
 } from "../core/types";
 import { http } from "../core/http";
 import { relatedLimit, withRelatedRank } from "../core/related";
-import { getPref } from "../utils/prefs";
+import { getSecret } from "../utils/credentials";
 
 /**
  * Semantic Scholar — official Graph API.
@@ -33,8 +33,8 @@ const REFERENCE_FIELDS = FIELDS.replace("referenceCount,", "");
 const REFERENCE_PAGE_SIZE = 1000;
 const MAX_REFERENCE_PAGES = 20;
 
-function authHeaders(): Record<string, string> {
-  const key = ((getPref("s2ApiKey") as string) || "").trim();
+async function authHeaders(): Promise<Record<string, string>> {
+  const key = await getSecret("s2ApiKey");
   return key ? { "x-api-key": key } : {};
 }
 
@@ -95,7 +95,7 @@ async function fetchByPid(
 ): Promise<RefItem | null> {
   const data = await http.getJSON<any>(
     `${GRAPH_API}/paper/${encodeURIComponent(pid)}?fields=${FIELDS}`,
-    { ...options, headers: authHeaders() },
+    { ...options, headers: await authHeaders() },
   );
   if (!data) return null;
   return mapPaper(data);
@@ -128,7 +128,7 @@ async function firstFromList(
 ): Promise<any | null> {
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   return res?.data?.[0] || null;
 }
@@ -178,7 +178,7 @@ async function getReferencesResult(
   for (let page = 0; page < MAX_REFERENCE_PAGES; page++) {
     const response = await http.getJSONResult<any>(`${url}&offset=${offset}`, {
       ...options,
-      headers: authHeaders(),
+      headers: await authHeaders(),
     });
     // An unknown paper, or `data: null` for a list the publisher withholds,
     // is an answer: asking again cannot produce the references.
@@ -283,7 +283,7 @@ async function getCitations(
   const url = `${GRAPH_API}/paper/${encodeURIComponent(pid)}/citations?offset=${offset}&limit=${limit}&fields=${FIELDS}`;
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   if (!res?.data) return null;
   const items: RefItem[] = res.data
@@ -304,7 +304,7 @@ async function getRelated(
   const url = `${RECOMMENDATIONS_API}/papers/forpaper/${encodeURIComponent(pid)}?fields=${fields}&limit=${bounded}`;
   const res = await http.getJSON<any>(url, {
     ...options,
-    headers: authHeaders(),
+    headers: await authHeaders(),
   });
   const list: unknown = res?.recommendedPapers;
   if (!Array.isArray(list)) return null;

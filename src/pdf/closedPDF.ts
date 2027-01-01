@@ -37,8 +37,7 @@ interface Library {
 type PageWindow = Window &
   typeof globalThis & {
     /** From addon/content/closedPDF.js. */
-    load(url: string): Promise<Partial<Library>>;
-    pdfjsLib?: Library;
+    load(url: string): Promise<unknown>;
   };
 
 interface Page {
@@ -75,20 +74,14 @@ async function openPage(): Promise<Page> {
   document.documentElement!.append(element);
   await loaded;
   const win = element.contentWindow as PageWindow;
-  // Zotero 7 has a script that leaves a global behind, later ones a module.
-  for (const [ending, type] of [
-    ["mjs", "module"],
-    ["js", "classic"],
-  ] as const)
-    try {
-      const module = await win.load(`${PDFJS}/build/pdf.${ending}`);
-      const library = module.getDocument ? (module as Library) : win.pdfjsLib;
-      if (!library) continue;
-      const url = `${PDFJS}/build/pdf.worker.${ending}`;
-      return { win, library, newWorker: () => new win.Worker(url, { type }) };
-    } catch (error) {
-      ztoolkit.log(`[closedPDF] no pdf.${ending}`, error);
-    }
+  try {
+    const library = (await win.load(`${PDFJS}/build/pdf.mjs`)) as Library;
+    const url = `${PDFJS}/build/pdf.worker.mjs`;
+    const newWorker = () => new win.Worker(url, { type: "module" });
+    if (library?.GlobalWorkerOptions) return { win, library, newWorker };
+  } catch (error) {
+    ztoolkit.log("[closedPDF] no pdf.mjs", error);
+  }
   missing = true;
   throw new Error("pdf.js was not found");
 }

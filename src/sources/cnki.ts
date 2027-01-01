@@ -13,7 +13,7 @@ import {
 } from "../core/text";
 import { http } from "../core/http";
 import { getPref, setPref } from "../utils/prefs";
-import { getCNKIPassword } from "../utils/credentials";
+import { getSecret } from "../utils/credentials";
 import { searchForms } from "./cnkiForms";
 
 /**
@@ -471,12 +471,7 @@ async function getReferences(
   // Without an account the panel explains how to enter one.
   const username = (getPref("CNKI.username") || "").trim();
   if (!username) return null;
-  // The preference still holds the password where the login manager refused it.
-  const password = (
-    (await getCNKIPassword()) ||
-    getPref("CNKI.password") ||
-    ""
-  ).trim();
+  const password = await getSecret("CNKI");
   if (!password) return null;
   const name = await recordName(ids.CNKI, title, options);
   if (!name) return null;

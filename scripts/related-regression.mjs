@@ -45,6 +45,7 @@ async function load({
   const stubs = {
     "../core/http":
       "export const http = {getJSON: (...args) => fixtureHTTP(...args)};",
+    "../utils/credentials": "export const getSecret = async () => '';",
     "../utils/prefs": "export const getPref = () => undefined;",
     "../utils/locale": "export const getString = key => key;",
   };
@@ -55,7 +56,6 @@ async function load({
     "crossref",
     "pubmed",
     "readpaper",
-    "unpaywall",
   ]) {
     stubs[`./${name}`] = `export const ${name} = {};`;
   }

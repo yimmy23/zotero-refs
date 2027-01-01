@@ -510,6 +510,7 @@ test("OpenAlex keeps explicit co-corresponding flags and never guesses from last
   const { mapWork } = env.load(
     "src/sources/openalex.ts",
     {
+      "../utils/credentials": { getSecret: async () => "" },
       "../utils/prefs": {},
       "../core/text": env.text,
       "../core/http": {},

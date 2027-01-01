@@ -3,18 +3,14 @@ import { cancelAllTimers } from "./utils/window";
 import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
 import { initLocale } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
-import { migrateCNKIPassword } from "./utils/credentials";
+import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
 import { config } from "../package.json";
 import { libraryIndex } from "./core/libmatch";
 import { refStorage } from "./core/storage";
 import { libraryChanged } from "./model/holdings";
 import { forgetPapers } from "./model/papers";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
-import {
-  registerItemMenus,
-  registerWindowMenus,
-  unregisterItemMenus,
-} from "./modules/menus";
+import { registerItemMenus, unregisterItemMenus } from "./modules/menus";
 import { registerDevEval, unregisterDevEval } from "./modules/devEval";
 import { closePage } from "./pdf/closedPDF";
 import {
@@ -51,7 +47,8 @@ const parts: Record<string, () => unknown> = {
       src: `${rootURI}content/preferences.xhtml`,
     }),
   "library index": () => libraryIndex.register(),
-  "CNKI password": migrateCNKIPassword,
+  passwords: moveOldSecrets,
+  "old settings": dropOldSettings,
   // Readers left open during an update still hold the old copy's callbacks.
   // They have to go before the same section IDs are registered again.
   "old sections": unregisterItemPaneSections,
@@ -88,7 +85,6 @@ async function onStartup() {
 function onMainWindowLoad(win: _ZoteroTypes.MainWindow) {
   win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-addon.ftl`);
   openWindow(win as unknown as Window);
-  registerWindowMenus(win);
 }
 
 function onMainWindowUnload(win: Window) {

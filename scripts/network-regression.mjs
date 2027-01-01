@@ -647,21 +647,25 @@ test("Queue expiration settles and removes abandoned work without consuming host
     () => new Promise((resolve) => releases.push(() => resolve(ok({})))),
   );
   const active = [1, 2, 3].map((id) =>
-    f.http.getJSON(`https://api.crossref.org/active-${id}`),
+    f.http.getJSON(
+      `https://api.crossref.org/works/active-${id}?mailto=me@example.org`,
+    ),
   );
   await flush();
   assert.equal(f.calls.length, 3);
   const expired = await f.http.getJSONResult(
-    "https://api.crossref.org/expired",
+    "https://api.crossref.org/works/expired?mailto=me@example.org",
     { totalTimeout: 20 },
   );
   assert.equal(expired.error.kind, "deadline");
   assert.equal(f.calls.length, 3);
-  const next = f.http.getJSON("https://api.crossref.org/newest");
+  const next = f.http.getJSON(
+    "https://api.crossref.org/works/newest?mailto=me@example.org",
+  );
   releases.shift()();
   await flush();
   assert.equal(f.calls.length, 4);
-  assert.equal(f.calls.at(-1).url.pathname, "/newest");
+  assert.equal(f.calls.at(-1).url.pathname, "/works/newest");
   for (const release of releases.splice(0)) release();
   await Promise.all([...active, next]);
 });
@@ -782,24 +786,32 @@ test("A long-queued waiter is served before newer ones so bursts cannot starve i
     { Date: ClockDate },
   );
   const active = [1, 2, 3].map((id) =>
-    f.http.getJSON(`https://api.crossref.org/busy-${id}`),
+    f.http.getJSON(
+      `https://api.crossref.org/works/busy-${id}?mailto=me@example.org`,
+    ),
   );
   await flush();
   assert.equal(f.calls.length, 3);
-  const oldest = f.http.getJSON("https://api.crossref.org/oldest");
+  const oldest = f.http.getJSON(
+    "https://api.crossref.org/works/oldest?mailto=me@example.org",
+  );
   await flush();
   // Within the bound, the newest waiter still wins (hover responsiveness).
-  const recent = f.http.getJSON("https://api.crossref.org/recent");
+  const recent = f.http.getJSON(
+    "https://api.crossref.org/works/recent?mailto=me@example.org",
+  );
   await flush();
   releases.shift()();
   await flush();
-  assert.equal(f.calls.at(-1).url.pathname, "/recent");
+  assert.equal(f.calls.at(-1).url.pathname, "/works/recent");
   offset += 3500;
-  const newest = f.http.getJSON("https://api.crossref.org/newest-burst");
+  const newest = f.http.getJSON(
+    "https://api.crossref.org/works/newest-burst?mailto=me@example.org",
+  );
   await flush();
   releases.shift()();
   await flush();
-  assert.equal(f.calls.at(-1).url.pathname, "/oldest");
+  assert.equal(f.calls.at(-1).url.pathname, "/works/oldest");
   for (const release of releases.splice(0)) release();
   await flush();
   for (const release of releases.splice(0)) release();
@@ -813,14 +825,19 @@ test("A queued shared request retains its longer subscriber after the owner expi
       new Promise((resolve) => releases.push(() => resolve(ok({ value: 1 })))),
   );
   const active = [1, 2, 3].map((id) =>
-    f.http.getJSON(`https://api.crossref.org/active-${id}`),
+    f.http.getJSON(
+      `https://api.crossref.org/works/active-${id}?mailto=me@example.org`,
+    ),
   );
   await flush();
-  const owner = f.http.getJSONResult("https://api.crossref.org/shared-queued", {
-    totalTimeout: 20,
-  });
+  const owner = f.http.getJSONResult(
+    "https://api.crossref.org/works/shared-queued?mailto=me@example.org",
+    {
+      totalTimeout: 20,
+    },
+  );
   const follower = f.http.getJSONResult(
-    "https://api.crossref.org/shared-queued",
+    "https://api.crossref.org/works/shared-queued?mailto=me@example.org",
     { totalTimeout: 200 },
   );
   assert.equal((await owner).error.kind, "deadline");
@@ -828,7 +845,7 @@ test("A queued shared request retains its longer subscriber after the owner expi
   releases.shift()();
   await flush();
   assert.equal(f.calls.length, 4);
-  assert.equal(f.calls.at(-1).url.pathname, "/shared-queued");
+  assert.equal(f.calls.at(-1).url.pathname, "/works/shared-queued");
   for (const release of releases.splice(0)) release();
   assert.equal((await follower).data.value, 1);
   await Promise.all(active);
@@ -841,15 +858,21 @@ test("Expired callers retain active transport slots until the transports settle"
   );
   const expired = await Promise.all(
     [1, 2, 3].map((id) =>
-      f.http.getJSONResult(`https://api.crossref.org/stalled-${id}`, {
-        totalTimeout: 20,
-      }),
+      f.http.getJSONResult(
+        `https://api.crossref.org/works/stalled-${id}?mailto=me@example.org`,
+        {
+          totalTimeout: 20,
+        },
+      ),
     ),
   );
   assert.ok(expired.every((result) => result.error.kind === "deadline"));
-  const next = await f.http.getJSONResult("https://api.crossref.org/fourth", {
-    totalTimeout: 20,
-  });
+  const next = await f.http.getJSONResult(
+    "https://api.crossref.org/works/fourth?mailto=me@example.org",
+    {
+      totalTimeout: 20,
+    },
+  );
   assert.equal(next.error.kind, "deadline");
   assert.equal(f.calls.length, 3);
   for (const release of releases.splice(0)) release();
@@ -955,6 +978,31 @@ test("S2 completion and genuine empty pages are distinct from unavailability", a
   assert.equal(result.items.length, 0);
   assert.equal(result.nextOffset, 0);
   assert.ok(result.error.retryAt > Date.now());
+});
+
+test("Zest's requests and back-offs count as well, and no e-mail is made up", async () => {
+  const f = await fixture(() => new Promise(() => {}));
+  const record = (host, active, quiet = 0) =>
+    (f.context.Zotero.__sharedRequestLimits = JSON.stringify({
+      [host]: { active, next: {}, quiet },
+    }));
+  const later = Date.now() + 20_000;
+  // Crossref lets somebody it doesn't know ask for one work at a time.
+  record("api.crossref.org", [["zest1", later]]);
+  const full = await f.http.getJSONResult(
+    "https://api.crossref.org/works/10.1%2Fa",
+    { totalTimeout: 20 },
+  );
+  assert.equal(full.error.kind, "deadline");
+  record("api.openalex.org", [], later);
+  const quiet = await f.http.getJSONResult(
+    "https://api.openalex.org/works/W1",
+    {
+      totalTimeout: 20,
+    },
+  );
+  assert.equal(quiet.ok, false);
+  assert.equal(f.calls.length, 0);
 });
 
 let failed = 0;
