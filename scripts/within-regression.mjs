@@ -122,9 +122,14 @@ const tests = [
       assert.ok(
         await app.window.IOUtils.exists("/synthetic/refs-cache/citing.json"),
       );
-      app.addon.data.alive = true;
-      await app.plugin.default.onStartup();
-      const again = app.addon.api;
+      // The next start: the same library and files, a new copy of Refs.
+      const next = await pane({ files: app.files });
+      const same = next.paper({
+        title: "A review that cites the host",
+        date: "2021",
+      });
+      assert.equal(same.id, one.id);
+      const again = next.addon.api;
       assert.deepEqual(here(await again.citedWithin([app.host.id])), [1]);
       assert.deepEqual(
         here(await again.citingItems(app.host.id)).map(({ itemID }) => itemID),

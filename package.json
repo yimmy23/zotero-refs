@@ -1,7 +1,7 @@
 {
   "name": "zotero-refs",
   "type": "module",
-  "version": "1.5.1",
+  "version": "2.0.0",
   "description": "Refs — references, citations, and related papers for every Zotero item",
   "config": {
     "addonName": "Refs",

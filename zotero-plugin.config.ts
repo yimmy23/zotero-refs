@@ -18,6 +18,21 @@ const downloads = "https://github.com/{{owner}}/{{repo}}/releases/download";
 /** A version such as 2.0.0-1 is offered to those who run a test version. */
 const feed = version.includes("-") ? "update-beta.json" : "update.json";
 
+/**
+ * The last version for Zotero 7 to 9, as it was published. Zotero offers the
+ * newest version that it can run, so this one has to stay in the feed.
+ */
+const before10 = {
+  version: "1.5.1",
+  update_link:
+    "https://github.com/yimmy23/zotero-refs/releases/download/v1.5.1/refs.xpi",
+  update_hash:
+    "sha512:a6cf3799a3528126a319e1148391e9ee984248e40827c56b59685f0b0cfce76e0c869bb712c32f049e1f0059a6989cc5cdb9bdcdd393d3bdd39f41700348d5ec",
+  applications: {
+    zotero: { strict_min_version: "6.999", strict_max_version: "11.*" },
+  },
+};
+
 export default defineConfig({
   name: config.addonName,
   id: config.addonID,
@@ -28,6 +43,7 @@ export default defineConfig({
   xpiDownloadLink: `${downloads}/v{{version}}/{{xpiName}}.xpi`,
 
   build: {
+    makeUpdateJson: { updates: [before10] },
     assets: ["addon/**/*"],
     // `__name__` in the files under addon/ becomes the value here
     define: { ...config, author, description, homepage, buildVersion: version },

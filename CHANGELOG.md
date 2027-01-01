@@ -1,5 +1,15 @@
 # Refs
 
+## 2.0.0
+
+参考文献、被引用和推荐合并成一个“引文脉络”区段，默认用紧凑列表，同样的高度能看到更多文献。新增按年份排列的引文脉络页，并显示每条文献在文库里被几篇引用、在正文里被提到几次。没有打开的 PDF 也能读取。你改正过的引文单独保存，重新读取后仍然有效。与 Zest 2.0 互相读取和跳转。
+
+旧的引用图谱已移除，由引文脉络页代替。需要 Zotero 10 或更高版本，Zotero 7 到 9 请继续使用 1.5.1。密钥和密码移到 Zotero 的登录管理器，不再内置联系邮箱。协议改为 PolyForm Noncommercial 1.0.0，禁止商业使用。
+
+References, citing papers and recommendations are now one Citation Trail section with a compact list that shows more papers at once. A new page lays out a paper's citations by year. Entries show how many papers in your library cite them and how often the text mentions them. PDFs are read without being open. Your corrections are kept apart and survive reading a list again. Refs and Zest 2.0 read from and lead to each other.
+
+The old citation graph is gone; the trail page takes its place. Zotero 10 or later is required: stay on 1.5.1 with Zotero 7 to 9. Keys and passwords moved to Zotero's login manager, and no contact address is built in. The licence is now PolyForm Noncommercial 1.0.0: no commercial use.
+
 ## 1.5.1
 
 「全部导入」不会再被其他通知打断，结束时会列出没能导入的条目。列表为空时会说明原因，打开 PDF 后参考文献自动加载，切换条目后标题上的数量保持正确。界面更接近 Zotero 原生样式，窄侧栏里能看到更多题录，悬浮卡会显示你设置的标签颜色。
