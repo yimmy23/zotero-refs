@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
 
@@ -33,6 +33,19 @@ const before10 = {
   },
 };
 
+/** A `__name__` that got no value would reach the user as it stands. */
+function allFilledIn() {
+  const root = `${build}/addon`;
+  const left = readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.(js|json|x?html|css|ftl|svg)$/.test(file))
+    .flatMap((file) =>
+      (readFileSync(`${root}/${file}`, "utf8").match(/__\w+?__/g) ?? []).map(
+        (name) => `${name} in ${file}`,
+      ),
+    );
+  if (left.length) throw new Error(`No value for ${left.join(", ")}`);
+}
+
 export default defineConfig({
   name: config.addonName,
   id: config.addonID,
@@ -46,7 +59,15 @@ export default defineConfig({
     makeUpdateJson: { updates: [before10] },
     assets: ["addon/**/*"],
     // `__name__` in the files under addon/ becomes the value here
-    define: { ...config, author, description, homepage, buildVersion: version },
+    define: {
+      ...config,
+      author,
+      description,
+      homepage,
+      buildVersion: version,
+      buildTime: "{{buildTime}}",
+    },
+    hooks: { "build:copyAssets": allFilledIn },
     prefs: { prefix: config.prefsPrefix },
     esbuildOptions: [
       {
