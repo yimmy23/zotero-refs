@@ -116,6 +116,33 @@ runPanes([
     },
   ],
   [
+    "a paper that two lists have is one dot, and lights up from either",
+    async () => {
+      const page = await trail();
+      const held = page.paper({ title: R1, DOI: "10.1000/r1", date: "2010" });
+      page.host.relatedItems = [held.key];
+      await page.it.open(page.host);
+      const row = () =>
+        page.it.pane
+          .lists()
+          .find(({ relation }) => relation === "related")
+          .refs.find(({ title }) => title === R1);
+      await until(() => page.dots() >= 3 && row(), "both lists");
+      const named = () =>
+        page
+          .all(".refs-timeline-dot")
+          .filter((one) => text(one.querySelector("title")) === R1);
+      await new Promise((done) => setTimeout(done, 80));
+      assert.equal(named().length, 1);
+      assert.ok(named()[0].classList.contains("is-held"));
+      page.it.pane.point("related", row());
+      await until(
+        () => named()[0].querySelector(".refs-timeline-chosen"),
+        "the mark on the one dot",
+      );
+    },
+  ],
+  [
     "only some years, in every list, and all of them again",
     async () => {
       const page = await trail();
