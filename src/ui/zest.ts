@@ -14,6 +14,7 @@ export type ZestSection = "reading" | "annotations" | "info";
 
 interface ZestAPI {
   show?(place: { itemID: number; section: ZestSection }): Promise<boolean>;
+  openWorkbench?(place: { page: string; itemID: number }): boolean;
   annotationCount?(item: Zotero.Item): number;
   readStatus?(item: Zotero.Item): string;
   /** Pages read, in percent. */
@@ -62,6 +63,12 @@ export async function showInZest(itemID: number, section: ZestSection) {
     return false;
   }
 }
+
+/** Show one of our pages in Zest's workbench, if Zest takes pages in. */
+export const openInZest = async (page: string, itemID: number) =>
+  (await ask(async (api) => api.openWorkbench?.({ page, itemID }))?.catch(
+    () => false,
+  )) === true;
 
 /** The user's annotations, if there is a place to look at them. */
 export function annotationsOf(item: Zotero.Item): number {

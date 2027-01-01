@@ -181,9 +181,27 @@ const done = await refs.show({ itemID, list: "citations", entry });
 
 Selects the item in the library and turns the side pane to one of its lists:
 `"references"`, `"citations"` or `"related"`. With `entry`, one of the keys of
-an entry, that entry is selected as soon as the list is there. Only call it
+an entry or several names of one work, that entry is selected as soon as the list is there. Only call it
 when the user clicked on something that leads there. `false` means that it was
 not possible.
+
+## Pages
+
+```js
+const pages = refs.pages(); // [{ id, title, icon, url }]
+```
+
+Pages of Refs that can be shown in a frame of a privileged window, such as
+`"trail"` (citation trail). Look again after Refs was updated or switched off.
+The frame and the page send each other strings with `postMessage`, each a JSON
+object:
+
+| From  | Message                       | Meaning                                       |
+| ----- | ----------------------------- | --------------------------------------------- |
+| page  | `{"type":"ready"}`            | It listens now.                               |
+| frame | `{"type":"paper","itemID":1}` | Look at this paper.                           |
+| page  | `{"type":"paper","itemID":1}` | A paper of the library was chosen in the page |
+| page  | `{"type":"bye"}`              | Refs stops. Take the frame away.              |
 
 ## Being told
 

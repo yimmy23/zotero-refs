@@ -345,3 +345,28 @@ card-asking = Looking for the abstract…
 card-from = From { $source }
 card-link = Relate
 card-page = Page { $page }
+trail-own = This paper, { $year }
+trail-bar = { $years }: { $count } papers
+trail-back = Back to the paper before
+trail-empty = No paper yet
+trail-empty-hint = Select a paper in your library to see what it builds on and who cites it.
+trail-held = In your library
+trail-absent = Not there yet
+trail-drag = Drag to see only some years
+trail-years = Only { $years } · Show all years
+trail-undated = { $count ->
+    [one] One paper has no year and is only in the table
+   *[other] { $count } papers have no year and are only in the table
+  }
+trail-citers = { $count ->
+    [0] Nobody else in your library cites it
+    [one] One paper in your library cites it
+   *[other] { $count } papers in your library cite it
+  }
+trail-read = { $count ->
+    [one] 1 list read
+   *[other] { $count } lists read
+  }
+section-trail =
+    .tooltiptext = Citation trail
+blank-years = None of these { $count } is from the years you chose.

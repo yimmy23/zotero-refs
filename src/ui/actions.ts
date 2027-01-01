@@ -44,6 +44,8 @@ export interface Place {
   /** Papers are opened and shown in the window and library tab of this. */
   element: HTMLElement;
   notices: NoticeStack;
+  /** The window of Zotero it belongs to, where it is shown in another one. */
+  main?(): MainWindow;
   /** Is this list still what the user sees here? */
   current(): boolean;
   /** Choose rows and bring them into view. */
@@ -71,8 +73,13 @@ export interface Place {
 
 type MainWindow = _ZoteroTypes.MainWindow;
 
-const windowOf = ({ element }: Place) =>
-  element.ownerDocument!.defaultView as unknown as MainWindow;
+const windowOf = ({ element, main }: Place) =>
+  main?.() ?? (element.ownerDocument!.defaultView as unknown as MainWindow);
+
+/** From a window of our own the user is taken to Zotero's. */
+const cameFromAfar = (place: Place) => {
+  if (place.main) windowOf(place).focus();
+};
 
 /** Asked again: an item may have been edited or removed in the meantime. */
 const itemOf = ({ list }: Place, ref: RefItem) =>
@@ -206,24 +213,30 @@ export async function openPaper(place: Place, ref: RefItem) {
   const pane = windowOf(place).ZoteroPane as any;
   const item = await itemOf(place, ref);
   const file = item && (await item.getBestAttachment());
-  if (file) await pane.viewAttachment(file.id);
-  else if (item && !pageOf(ref, item)) await revealPaper(place, ref);
+  if (file) {
+    await pane.viewAttachment(file.id);
+    cameFromAfar(place);
+  } else if (item && !pageOf(ref, item)) await revealPaper(place, ref);
   else await openPage(place, ref);
 }
 
 /** The PDF of the paper in view itself. */
 export async function openOwnPDF(place: Place) {
   const file = await place.list.subject.item?.getBestAttachment();
-  if (file) await (windowOf(place).ZoteroPane as any).viewAttachment(file.id);
+  if (!file) return;
+  await (windowOf(place).ZoteroPane as any).viewAttachment(file.id);
+  cameFromAfar(place);
 }
 
 export async function revealPaper(place: Place, ref: RefItem) {
   const select = captureLibrarySelection(
-    place.element.ownerDocument,
-    place.element,
+    windowOf(place).document,
+    place.main ? undefined : place.element,
   );
   const item = await itemOf(place, ref);
-  if (item) await select(item.id);
+  if (!item) return;
+  await select(item.id);
+  cameFromAfar(place);
 }
 
 /** Can the PDF be opened at this entry? */

@@ -258,6 +258,11 @@ export function citingItems(item: Zotero.Item): number[] {
   return [...found];
 }
 
+/** The papers of a library that cite an entry, as far as they were read. */
+export const citingPapers = (ref: RefItem, libraryID: number): number[] => [
+  ...citersOf(workOf(ref), libraryID),
+];
+
 /** The entry of a list that is this item, by the first of its keys. */
 export function entryFor(
   item: Zotero.Item,

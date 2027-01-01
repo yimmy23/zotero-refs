@@ -2,6 +2,7 @@ import { clearPopupTranslations } from "../core/popupTranslation";
 import { closeCards } from "./card";
 import { removeMenu } from "./menu";
 import { forgetPanes, registerPane } from "./pane";
+import { closePages } from "./trailPage";
 import { registerTheme, unregisterTheme } from "./theme";
 
 /** Everything Refs draws, from the start of the plugin to its end. */
@@ -24,6 +25,7 @@ export function closeWindow(win: Window) {
 /** What is on screen goes at once; the windows are closed one by one. */
 export function stopUI() {
   closeCards();
+  closePages();
   forgetPanes();
   clearPopupTranslations();
 }

@@ -12,6 +12,8 @@ import { closeCorrections } from "./model/corrections";
 import { closeCitedWithin, itemsEdited, itemsGone } from "./model/citedWithin";
 import { libraryChanged } from "./model/holdings";
 import { forgetPapers } from "./model/papers";
+import { openPage } from "./ui/trailPage";
+import { guard } from "./utils/guard";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import { registerItemMenus, unregisterItemMenus } from "./modules/menus";
 import { registerDevEval, unregisterDevEval } from "./modules/devEval";
@@ -160,6 +162,8 @@ function onNotify(
 }
 
 export default {
+  /** called by addon/content/trail.js when it is shown */
+  onPageLoad: guard("trail.open", openPage),
   onStartup,
   onShutdown,
   onMainWindowLoad,

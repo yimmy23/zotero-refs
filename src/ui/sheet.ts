@@ -13,6 +13,8 @@ import {
 import { holdingOf, takeStock } from "../model/holdings";
 import { isDue } from "../model/list";
 import type { Change, ListView, PaperList } from "../model/list";
+import { isWithin } from "../model/timeline";
+import type { Years } from "../model/timeline";
 import { getString } from "../utils/locale";
 import {
   addPapers,
@@ -84,6 +86,14 @@ export interface SheetHost {
   follow?(ref: RefItem): void;
   /** Let the user enter an identifier for the paper in view. */
   identify?(): void;
+  /** The window of Zotero to open papers in, where that isn't this one. */
+  main?(): _ZoteroTypes.MainWindow;
+  /** All lists are wanted, not only the open one. */
+  readonly eager?: boolean;
+  /** Only papers of these years. */
+  years?(): Years | undefined;
+  /** Papers of all years again. */
+  unlimited?(): void;
 }
 
 /** Is a paper of the list one of these, too? */
@@ -250,7 +260,8 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     this.heard(data, change);
     // Nobody sees the rows of a sheet that lies under another one.
     if (this.open && change !== "status") this.arrange(true);
-    if (this.open && change === "rows") void takeStock(data);
+    if ((this.open || this.host.eager) && change === "rows")
+      void takeStock(data);
     if (this.open) this.warn(data);
     this.host.changed(this);
   }
@@ -308,11 +319,12 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     const others = ahead.length
       ? data.refs.filter((ref) => !isAmong(ahead, ref))
       : data.refs;
+    const years = this.host.years?.();
     this.put(
       [
         ...arrange(ahead, { order, only, words }, known),
         ...arrange(others, this.task(), known),
-      ],
+      ].filter((ref) => !years || isWithin(ref, years)),
       news,
     );
   }
@@ -333,11 +345,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     return el(this.host.doc, "div", "refs-group", text);
   }
 
-  /** The paper that goes by this name (core/workKeys). */
-  named(key: string): RefItem | undefined {
+  /** The paper that goes by one of these names (core/workKeys). */
+  named(names: string[]): RefItem | undefined {
     const { data } = this;
     return [...(data?.own ?? []), ...(data?.refs ?? [])].find((ref) =>
-      keysOf(workOf(ref)).includes(key),
+      keysOf(workOf(ref)).some((key) => names.includes(key)),
     );
   }
 
@@ -357,7 +369,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
 
   /** Is only a part of the list on screen? */
   get narrowed(): boolean {
-    return this.filtered || !!this.words;
+    return this.filtered || !!this.words || !!this.host.years?.();
   }
 
   sort(order: Order) {
@@ -381,7 +393,26 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   clear() {
     this.only = "all";
     this.words = "";
+    this.host.unlimited?.();
     this.again();
+  }
+
+  /** Other years are wanted now. */
+  limited() {
+    if (!this.data) return;
+    this.arrange(false);
+    this.box.position = undefined;
+    this.host.changed(this);
+  }
+
+  /** Everything that is known to be in it, whatever is on screen. */
+  get papers(): readonly RefItem[] {
+    const { data } = this;
+    if (!data) return [];
+    const ahead = this.ahead(data);
+    return ahead.length
+      ? [...ahead, ...data.refs.filter((ref) => !isAmong(ahead, ref))]
+      : data.refs;
   }
 
   /** The user wants to see it in another way: from the top. */
@@ -479,9 +510,14 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       title: getString("blank-unmatched"),
       hint: words
         ? getString("blank-unmatched-words", { args: { count, words } })
-        : getString(only === "held" ? "blank-only-held" : "blank-only-absent", {
-            args: { count },
-          }),
+        : only === "all"
+          ? getString("blank-years", { args: { count } })
+          : getString(
+              only === "held" ? "blank-only-held" : "blank-only-absent",
+              {
+                args: { count },
+              },
+            ),
       step: { label: getString("clear-filter"), run: () => this.clear() },
     };
   }
@@ -578,6 +614,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       mentions: (ref) => this.mentions(ref),
       within: (ref) => citedWithin(ref, data.subject.libraryID),
       follow: host.follow?.bind(host),
+      main: host.main?.bind(host),
     };
   }
 

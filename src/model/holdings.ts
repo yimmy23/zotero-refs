@@ -20,6 +20,10 @@ const working = new WeakSet<RefItem>();
 /** Undefined until the library has been asked. */
 export const holdingOf = (ref: RefItem) => holdings.get(ref);
 
+/** It was made from this item, so nobody has to look. */
+export const noteHolding = (ref: RefItem, item: Zotero.Item) =>
+  void holdings.set(ref, { item, linked: false });
+
 /** Is it being added or linked at this moment? */
 export const isWorking = (ref: RefItem) => working.has(ref);
 

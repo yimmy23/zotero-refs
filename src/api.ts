@@ -18,6 +18,7 @@ import {
 } from "./model/references";
 import type { KnownList } from "./model/references";
 import { showPaper } from "./ui/pane";
+import { describePage } from "./ui/trailPage";
 import { numberOf, titleOf } from "./ui/paperText";
 import { setTimeout } from "./utils/window";
 
@@ -49,6 +50,8 @@ export interface RefsAPI {
   coverage(libraryID: number): Promise<{ read: number; papers: number }>;
   /** Turns to a list of a paper in the side pane. False if it can't. */
   show(place: Place): Promise<boolean>;
+  /** Pages that can be shown in a frame. docs/api.md has the messages. */
+  pages(): Page[];
   /** Tells which papers have a different list now. Returns what stops it. */
   onChange(listener: (itemIDs: number[]) => void): () => void;
 }
@@ -69,8 +72,16 @@ export interface Citing {
 export interface Place {
   itemID: number;
   list?: "references" | "citations" | "related";
-  /** One of the keys of an entry. */
-  entry?: string;
+  /** One of the keys of an entry, or several names of one work. */
+  entry?: string | string[];
+}
+
+export interface Page {
+  id: string;
+  title: string;
+  /** An SVG that takes its colour from `context-stroke`. */
+  icon: string;
+  url: string;
 }
 
 export interface List {
@@ -391,6 +402,13 @@ const api: RefsAPI = Object.freeze({
   coverage: (libraryID: number) =>
     or({ read: 0, papers: 0 }, countPapers(libraryID)),
   show: (place: Place) => or(false, show(place)),
+  pages() {
+    try {
+      return isRunning() ? [describePage()] : [];
+    } catch {
+      return [];
+    }
+  },
   keysOf(work: Work) {
     try {
       return keysOf(work);

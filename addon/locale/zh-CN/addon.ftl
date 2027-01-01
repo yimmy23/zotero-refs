@@ -330,3 +330,21 @@ card-asking = 正在查摘要…
 card-from = 来自 { $source }
 card-link = 关联
 card-page = 第 { $page } 页
+trail-own = 本文发表于 { $year }
+trail-bar = { $years }：{ $count } 篇
+trail-back = 回到上一篇
+trail-empty = 还没有选论文
+trail-empty-hint = 在文库里选一篇，就能看到它建立在哪些工作上、之后谁引用了它。
+trail-held = 已在文库
+trail-absent = 还没有收
+trail-drag = 拖动可以只看一段年份
+trail-years = 只看 { $years } · 显示全部年份
+trail-undated = 有 { $count } 篇不知道年份，只在表格里
+trail-citers = { $count ->
+    [0] 库内没有别的论文引用它
+   *[other] 库内有 { $count } 篇引用它
+  }
+trail-read = 已读 { $count } 篇的列表
+section-trail =
+    .tooltiptext = 引文脉络
+blank-years = 这 { $count } 条都不在选中的年份里。

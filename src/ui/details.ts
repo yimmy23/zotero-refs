@@ -447,7 +447,8 @@ export class Details {
     const holding = holdingOf(ref);
     const item = holding?.item;
     const { kind } = slotOf(ref, {
-      linkable: !!list.subject.item,
+      // It can be the paper in view itself.
+      linkable: !!list.subject.item && list.subject.item !== item,
       editable: canEdit(list.subject.libraryID),
     });
     const pdf = !!item && hasPDF(item);

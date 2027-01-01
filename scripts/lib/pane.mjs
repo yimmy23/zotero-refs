@@ -12,6 +12,9 @@ const MODULES = {
   related: "model/related",
   storage: "core/storage",
   subject: "core/subject",
+  timeline: "model/timeline",
+  trail: "ui/trail",
+  trailPage: "ui/trailPage",
 };
 
 const series = (count, make) =>

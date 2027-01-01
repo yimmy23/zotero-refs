@@ -2,6 +2,8 @@ import { config } from "../../package.json";
 import { itemSubject } from "../core/subject";
 import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
+import { openTrail } from "./trailPage";
+import type { Years } from "../model/timeline";
 import { numberText, shortNumber } from "../utils/format";
 import { captureLibrarySelection } from "../utils/window";
 import { guard, guardAsync } from "../utils/guard";
@@ -29,6 +31,19 @@ type Header = Pick<
   "setSectionSummary" | "setSectionButtonStatus"
 >;
 
+/** A page of its own around the lists, instead of Zotero's side pane. */
+export interface Frame {
+  main(): _ZoteroTypes.MainWindow;
+  follow(ref: RefItem): void;
+  /** One paper was chosen, or none or several. */
+  choose(ref?: RefItem): void;
+  /** Something is different in one of the lists. */
+  changed(): void;
+  years(): Years | undefined;
+  unlimited(): void;
+  identify(): void;
+}
+
 /**
  * What the paper in view cites, who cites it and what else is worth reading,
  * in Zotero's side pane. One of the three lists is open at a time. The pane
@@ -54,7 +69,21 @@ export class Pane implements SheetHost {
   private subject?: Subject;
   private room?: ResizeObserver;
 
-  constructor(readonly doc: Document) {
+  readonly eager: boolean;
+  readonly main?: Frame["main"];
+  readonly follow?: Frame["follow"];
+  readonly years?: Frame["years"];
+  readonly unlimited?: Frame["unlimited"];
+
+  constructor(
+    readonly doc: Document,
+    private readonly frame?: Frame,
+  ) {
+    this.eager = !!frame;
+    this.main = frame?.main;
+    this.follow = frame?.follow;
+    this.years = frame?.years;
+    this.unlimited = frame?.unlimited;
     const scroller = (this.scroller = el(doc, "div", "refs-scroller"));
     scroller.id = freshID("panel");
     scroller.setAttribute("role", "tabpanel");
@@ -80,6 +109,11 @@ export class Pane implements SheetHost {
       leave: () => this.unsearch(),
       enter: () => this.focus(),
     });
+    const more: HTMLButtonElement = button(doc, {
+      icon: "more",
+      name: getString("row-more"),
+      run: () => this.openMore(more),
+    });
     this.blank = new Part(el(doc, "div", "refs-blank"));
     this.foot = new Part(el(doc, "div", "refs-foot"));
     this.element = el(
@@ -94,6 +128,14 @@ export class Pane implements SheetHost {
         el(doc, "span", "refs-space"),
         this.find,
         this.sort,
+        // In the side pane it is in the head of the section.
+        frame &&
+          button(doc, {
+            icon: "refresh",
+            name: getString("retry"),
+            run: () => this.refresh(),
+          }),
+        frame && more,
       ),
       el(doc, "div", "refs-busy"),
       this.field.element,
@@ -160,7 +202,10 @@ export class Pane implements SheetHost {
   }
 
   /** Turn to a list, and to one of its papers as soon as it is there. */
-  async turn(relation: Relation, entry?: string): Promise<boolean> {
+  async turn(
+    relation: Relation,
+    entry: string | string[] = [],
+  ): Promise<boolean> {
     const sheet = this.sheets.find((one) => one.relation === relation);
     const { subject } = this;
     if (!sheet || !subject) return false;
@@ -168,12 +213,48 @@ export class Pane implements SheetHost {
       (Element & { open?: boolean }) | null;
     if (section) section.open = true;
     this.turnTo(sheet);
-    if (!entry) return true;
+    const names = [entry].flat();
+    if (!names.length) return true;
     const found = await until(() =>
-      this.subject === subject ? sheet.named(entry) : undefined,
+      this.subject === subject ? sheet.named(names) : undefined,
     );
-    if (found && this.subject === subject) sheet.reveal([found]);
+    if (found && this.subject === subject) {
+      sheet.reveal([found]);
+      this.settle();
+    }
     return !!found;
+  }
+
+  get place(): Place | undefined {
+    return this.sheet.place;
+  }
+
+  /** What is in the three lists, and how many there are altogether. */
+  lists() {
+    return this.sheets.map((sheet) => ({
+      relation: sheet.relation,
+      refs: sheet.papers,
+      total: sheet.count(),
+    }));
+  }
+
+  /** Turn to one paper of a list. */
+  point(relation: Relation, ref: RefItem) {
+    this.sheets.find((one) => one.relation === relation)?.reveal([ref]);
+    this.settle();
+  }
+
+  /** The page shows the one paper that is chosen, however that came about. */
+  private settle() {
+    const { frame, sheet } = this;
+    const { selection } = sheet.box;
+    if (frame)
+      frame.choose(selection.size === 1 ? selection.all()[0] : undefined);
+  }
+
+  /** Other years are wanted now. */
+  limited() {
+    this.sheet.limited();
   }
 
   visible() {
@@ -227,23 +308,31 @@ export class Pane implements SheetHost {
     this.sheet.refresh();
   }
 
+  openTrail() {
+    const item = this.subject?.item;
+    const win = this.doc.defaultView;
+    if (item && win) void openTrail(win, item);
+  }
+
   openMore(at: Element) {
     this.clear();
     openMenu(this.doc, this.moreMenu(), at);
   }
 
   private moreMenu(): MenuEntry[] {
+    // A page is always wide enough for the table.
+    const compact: MenuEntry = {
+      label: getString("compact"),
+      checked: getPref("compactList") !== false,
+      run: () => {
+        setPref("compactList", getPref("compactList") === false);
+        this.paint();
+      },
+    };
     return [
       ...this.sheet.moreMenu(),
       null,
-      {
-        label: getString("compact"),
-        checked: getPref("compactList") !== false,
-        run: () => {
-          setPref("compactList", getPref("compactList") === false);
-          this.paint();
-        },
-      },
+      ...(this.frame ? [] : [compact]),
       { label: getString("how-to"), icon: "info", run: () => this.help() },
       { label: getString("settings"), icon: "gear", run: openSettings },
     ];
@@ -262,13 +351,14 @@ export class Pane implements SheetHost {
 
   choose(ref: RefItem, by: Chooser) {
     const { card, sheet } = this;
-    if (by === "menu" || sheet.box.selection.size !== 1) card.close();
+    if (this.frame) this.settle();
+    else if (by === "menu" || sheet.box.selection.size !== 1) card.close();
     else if (by === "pointer") card.toggle(ref);
     else card.follow(ref);
   }
 
   hover(ref?: RefItem) {
-    this.card.hover(ref);
+    if (!this.frame) this.card.hover(ref);
   }
 
   clear() {
@@ -278,6 +368,10 @@ export class Pane implements SheetHost {
   key(event: KeyboardEvent): boolean {
     const { card } = this;
     const { active } = this.sheet.box.selection;
+    if (this.frame) {
+      if (event.key === "/") this.search();
+      return event.key === "/";
+    }
     switch (event.key) {
       case " ":
         if (active) card.toggle(active);
@@ -293,7 +387,7 @@ export class Pane implements SheetHost {
     return false;
   }
 
-  private focus() {
+  focus() {
     this.sheet.box.element.focus({ preventScroll: true });
   }
 
@@ -316,6 +410,7 @@ export class Pane implements SheetHost {
 
   /** Zotero's own field for it is in the same side pane. */
   identify() {
+    if (this.frame) return this.frame.identify();
     const details = this.element.closest("item-details") as
       (Element & { scrollToPane?(id: string, how: string): void }) | null;
     details?.scrollToPane?.("info", "instant");
@@ -342,13 +437,18 @@ export class Pane implements SheetHost {
     });
     this.tabs.show(tabs, this.sheet.relation);
     this.header?.setSectionSummary(counted.join(" · "));
+    this.frame?.changed();
   }
 
   private paint() {
+    this.settle();
     const { sheet, field, scroller, element } = this;
     this.count();
     element.classList.toggle("is-busy", sheet.busy);
-    element.classList.toggle("is-compact", getPref("compactList") !== false);
+    element.classList.toggle(
+      "is-compact",
+      !!this.frame || getPref("compactList") !== false,
+    );
     this.header?.setSectionButtonStatus("refresh", { disabled: sheet.busy });
     scroller.setAttribute("aria-busy", String(sheet.busy));
     scroller.setAttribute("aria-label", getString(`tab-${sheet.relation}`));
@@ -432,7 +532,7 @@ export function forgetPanes() {
 export interface Target {
   list?: Relation;
   /** One of the keys of a paper in that list (core/workKeys). */
-  entry?: string;
+  entry?: string | string[];
 }
 
 /** Zotero draws a section when it comes into view, and lists are read first. */
@@ -507,6 +607,14 @@ export function registerPane() {
       icon: `${icons}/20/quote.svg`,
     },
     sectionButtons: [
+      {
+        type: "trail",
+        icon: `${icons}/trail.svg`,
+        l10nID: getLocaleID("section-trail"),
+        onClick: guard("pane.trail", ({ body }) =>
+          panes.get(body)?.openTrail(),
+        ),
+      },
       {
         type: "refresh",
         icon: `${icons}/refresh.svg`,

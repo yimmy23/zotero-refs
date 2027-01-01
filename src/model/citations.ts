@@ -38,28 +38,30 @@ interface Pages {
   seen: Map<string, Identifiers>;
 }
 
+/** An item of the library as a row of a list. */
+export function itemRef(paper: Zotero.Item): RefItem {
+  const field = (name: string) =>
+    String(paper.getField(name as "title") || "") || undefined;
+  return {
+    identifiers: hostIdentifiers(paper),
+    authors: itemAuthors(paper),
+    title: field("title"),
+    year: field("year"),
+    publishDate: field("date"),
+    primaryVenue: field("publicationTitle"),
+    type: paper.itemType,
+    source: "zotero",
+    libItemID: paper.id,
+  };
+}
+
 /** Papers of the library that are known to cite it, as rows of their own. */
 function ownCiters({ item }: Subject): RefItem[] {
   if (!item) return [];
   return citingItems(item).flatMap((id): RefItem[] => {
     try {
       const paper = Zotero.Items.get(id);
-      if (!paper || paper.deleted) return [];
-      const field = (name: string) =>
-        String(paper.getField(name as "title") || "") || undefined;
-      return [
-        {
-          identifiers: hostIdentifiers(paper),
-          authors: itemAuthors(paper),
-          title: field("title"),
-          year: field("year"),
-          publishDate: field("date"),
-          primaryVenue: field("publicationTitle"),
-          type: paper.itemType,
-          source: "zotero",
-          libItemID: paper.id,
-        },
-      ];
+      return paper && !paper.deleted ? [itemRef(paper)] : [];
     } catch {
       // Some of it isn't loaded yet.
       return [];

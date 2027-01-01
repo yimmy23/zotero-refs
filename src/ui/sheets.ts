@@ -365,7 +365,7 @@ export class CitationsSheet extends Sheet<CitationList> {
   });
 
   protected begin(data: CitationList, view: ListView) {
-    const asks = this.open && mayAsk(data.subject);
+    const asks = (this.open || this.host.eager) && mayAsk(data.subject);
     showCitations(data, view, asks ? this.question : undefined);
   }
 
@@ -497,7 +497,7 @@ export class CitationsSheet extends Sheet<CitationList> {
       shown: this.rows.filter((ref) => !data.own?.includes(ref)).length,
     };
     const text =
-      this.only !== "all"
+      this.only !== "all" || this.host.years?.()
         ? "foot-seen-some"
         : size === undefined
           ? "foot-seen"
@@ -615,11 +615,13 @@ export class RelatedSheet extends Sheet<RelatedList> {
 
   /** Recommendations are only looked for while someone could see them. */
   protected live() {
-    return super.live() && this.open && this.host.visible();
+    const wanted = this.open || !!this.host.eager;
+    return super.live() && wanted && this.host.visible();
   }
 
   protected begin(data: RelatedList, view: ListView) {
-    if (this.open) showRelated(data, view, mayAsk(data.subject));
+    if (this.open || this.host.eager)
+      showRelated(data, view, mayAsk(data.subject));
   }
 
   protected end(data: RelatedList, view: ListView) {
@@ -633,7 +635,7 @@ export class RelatedSheet extends Sheet<RelatedList> {
   }
 
   protected closed(data: RelatedList, view: ListView) {
-    leaveRelated(data, view);
+    if (!this.host.eager) leaveRelated(data, view);
   }
 
   sighted() {
