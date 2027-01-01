@@ -1,5 +1,11 @@
 # Refs
 
+## 2.0.1
+
+能读懂用分号隔开作者的参考文献（MDPI、ACS 的写法），不再把作者当成题名。“引文脉络”的列表更紧凑，题名更宽。列表晚加载或收起区段时，侧栏不再自己滚动。设置页底部显示正确的构建时间。冬日小惊喜只会自己出现一次，想再看可以在设置里打开。
+
+References that separate their authors with semicolons, as MDPI and ACS do, are read correctly; an author is no longer taken for the title. The Citation Trail lists are denser and give titles more room. The side pane no longer scrolls by itself when a list arrives late or a section is closed. The settings show the real build time. The winter surprise comes by itself only once; turn it on in the settings to see it again.
+
 ## 2.0.0
 
 参考文献、被引用和推荐合并成一个“引文脉络”区段，默认用紧凑列表，同样的高度能看到更多文献。新增按年份排列的引文脉络页，并显示每条文献在文库里被几篇引用、在正文里被提到几次。没有打开的 PDF 也能读取。你改正过的引文单独保存，重新读取后仍然有效。与 Zest 2.0 互相读取和跳转。联网来源连不上时，不再反复重试。使用教程见 docs/guide.zh-CN.md。
