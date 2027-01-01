@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { disk, earlier } from "./lib/disk.mjs";
 import { pane, R1, R2, runPanes, until } from "./lib/pane.mjs";
 
 /**
@@ -135,6 +136,23 @@ const tests = [
         here(await again.citingItems(app.host.id)).map(({ itemID }) => itemID),
         [one.id],
       );
+    },
+  ],
+  [
+    "what 1.5 has read counts from the first start on",
+    async () => {
+      const title = "A review that cites the host";
+      const before = await pane();
+      const one = before.paper({ title, date: "2021" });
+      const identity = before.storage.itemStateKey(one);
+      const refs = [{ authors: [], ...host }];
+      const files = disk(
+        earlier({ [`1/${one.key}`]: { FUSED: { t: 1, identity, refs } } }),
+      );
+      const app = await pane({ files });
+      assert.equal(app.paper({ title, date: "2021" }).key, one.key);
+      const { api } = app.addon;
+      assert.deepEqual(here(await api.citedWithin([app.host.id])), [1]);
     },
   ],
   [
