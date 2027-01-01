@@ -4,6 +4,7 @@ import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
 import { openTrail } from "./trailPage";
 import type { Years } from "../model/timeline";
+import { stayPut } from "../kit/sections";
 import { numberText, shortNumber } from "../utils/format";
 import { captureLibrarySelection } from "../utils/window";
 import { guard, guardAsync } from "../utils/guard";
@@ -648,7 +649,10 @@ export function registerPane() {
       pane.header = props;
       pane.show(itemSubject(item));
     }),
-    onToggle: guard("pane.onToggle", ({ body }) => panes.get(body)?.sighted()),
+    onToggle: guard("pane.onToggle", ({ body }) => {
+      stayPut(body);
+      panes.get(body)?.sighted();
+    }),
     onDestroy: guard("pane.onDestroy", ({ body }) => {
       panes.get(body)?.dispose();
       panes.delete(body);
