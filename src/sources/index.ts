@@ -24,7 +24,6 @@ import { connectedpapers } from "./connectedpapers";
 import { crossref } from "./crossref";
 import { openalex } from "./openalex";
 import { pubmed } from "./pubmed";
-import { readpaper } from "./readpaper";
 import { semanticscholar } from "./semanticscholar";
 
 export const sources = {
@@ -34,7 +33,6 @@ export const sources = {
   arxiv,
   pubmed,
   cnki,
-  readpaper,
   connectedpapers,
 } satisfies Record<string, MetaSource>;
 
@@ -72,7 +70,6 @@ export function infoCandidates(ref: RefItem): {
         ...(ids.PMID ? [() => pubmed.getInfoByPMID(ids.PMID!)] : []),
         () => crossref.getInfoByDOI!(DOI),
         () => semanticscholar.getInfoByDOI!(DOI),
-        () => readpaper.getInfoByTitleWithDOI(ref.title || ref.text || "", DOI),
       ],
     };
   }
@@ -96,10 +93,7 @@ export function infoCandidates(ref: RefItem): {
   if (isChinese(refText || title)) {
     return {
       according: "Title",
-      thunks: [
-        exact(() => cnki.getInfoByTitle!(title, refText)),
-        exact(() => readpaper.getInfoByTitle!(title, refText)),
-      ],
+      thunks: [exact(() => cnki.getInfoByTitle!(title, refText))],
     };
   }
   return {
@@ -110,7 +104,6 @@ export function infoCandidates(ref: RefItem): {
       // when it does its abstract coverage beats every other source
       exact(() => pubmed.getInfoByTitle(title)),
       exact(() => semanticscholar.getInfoByTitle!(title, refText)),
-      exact(() => readpaper.getInfoByTitle!(title, refText)),
       exact(() => connectedpapers.getInfoByTitle!(title, refText)),
       // A search uses up far more of what it allows than all the others.
       exact(() => openalex.getInfoByTitle!(title, refText)),

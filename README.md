@@ -61,7 +61,7 @@ Refs 采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，**禁止商业使�
 
 ## 致谢
 
-Refs 起步时是 MuiseDestiny 的 [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) 的重新实现，最早的 PDF 解析器由它移植而来，此后已经重写。感谢 [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) 和 [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold)。数据来自 Crossref、OpenAlex、Semantic Scholar、arXiv、PubMed、知网、ReadPaper 和 Connected Papers。
+Refs 起步时是 MuiseDestiny 的 [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) 的重新实现，最早的 PDF 解析器由它移植而来，此后已经重写。感谢 [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) 和 [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold)。数据来自 Crossref、OpenAlex、Semantic Scholar、arXiv、PubMed、知网和 Connected Papers。
 
 ---
 
@@ -124,7 +124,7 @@ Versions up to 1.5.1 were released under AGPL-3.0-or-later, and copies already o
 
 ### Credits
 
-Refs began as a reimplementation of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) by MuiseDestiny, and its first PDF parser was ported from there. It has been rewritten since. Thanks to [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) and [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold). Data come from Crossref, OpenAlex, Semantic Scholar, arXiv, PubMed, CNKI, ReadPaper and Connected Papers.
+Refs began as a reimplementation of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) by MuiseDestiny, and its first PDF parser was ported from there. It has been rewritten since. Thanks to [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) and [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold). Data come from Crossref, OpenAlex, Semantic Scholar, arXiv, PubMed, CNKI and Connected Papers.
 
 ### Development
 

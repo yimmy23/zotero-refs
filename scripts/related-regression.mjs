@@ -55,7 +55,6 @@ async function load({
     "connectedpapers",
     "crossref",
     "pubmed",
-    "readpaper",
   ]) {
     stubs[`./${name}`] = `export const ${name} = {};`;
   }
