@@ -1188,6 +1188,47 @@ test("when OpenAlex has given out all lists of the day, only lists without a key
   assert.equal((await list("10.5555/b")).complete, true);
 });
 
+test("a key for OpenAlex that is refused gets in nobody's way, and a wrong one isn't sent again", async () => {
+  for (const [status, sentAgain] of [
+    [401, 0],
+    // not activated yet: the next request may find it is
+    [403, 1],
+  ]) {
+    const logs = [];
+    const f = await fixture(
+      ({ options }) =>
+        options.headers?.Authorization
+          ? failure(status)
+          : ok({ id: "https://openalex.org/W1", title: "One", results: [] }),
+      { ztoolkit: { log: (...args) => logs.push(args.join(" ")) } },
+    );
+    let key = "synthetic-wrong";
+    f.context.Zotero.Prefs.get = (name) =>
+      name.endsWith("openAlexApiKey") ? key : undefined;
+    const list = async (DOI) =>
+      (await f.lookUpWorks([{ identifiers: { DOI } }])).complete;
+    const sent = () =>
+      f.calls
+        .map(({ options }) => options.headers?.Authorization)
+        .filter(Boolean);
+    assert.equal(await list("10.5555/a"), true, `${status}`);
+    assert.equal(sent().length, 1);
+    assert.equal(await list("10.5555/b"), true);
+    assert.equal(sent().length, 1 + sentAgain, `${status}`);
+    assert.equal(
+      (await f.getWorkFull({ DOI: "10.5555/a" }))?.ref.title,
+      "One",
+      "a single record as well",
+    );
+    key = "synthetic-other";
+    const before = sent().length;
+    assert.equal(await list("10.5555/c"), true);
+    assert.deepEqual(sent().slice(before), [`Bearer ${key}`]);
+    assert.ok(logs.length);
+    assert.doesNotMatch(logs.join(" "), /synthetic-/);
+  }
+});
+
 test("single records are asked for although an older Zest made all of OpenAlex wait", async () => {
   const f = await fixture(() =>
     ok({ id: "https://openalex.org/W1", title: "One paper" }),
