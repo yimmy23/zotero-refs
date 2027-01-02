@@ -228,7 +228,8 @@ export class Details {
 
   /** The list is mostly read from top to bottom. */
   private nextTitles(): string[] {
-    const { refs } = this.options.place.list;
+    const { place } = this.options;
+    const refs = place.shown?.() ?? place.list.refs;
     const at = refs.indexOf(this.ref);
     return at < 0
       ? []
@@ -614,14 +615,14 @@ export const detailsCSS = `
   mask-image: linear-gradient(to top, transparent, #000 10px);
 }
 .refs-details :is(.refs-details-title, .refs-details-translation > span, .refs-details-byline, .refs-details-venue, p) { user-select: text; cursor: text; }
-/* One line for the people. Names that are too long for it end in dots. */
-.refs-details-byline { display: flex; gap: 14px; margin-block-start: 7px; line-height: 1.5; white-space: nowrap; }
-.refs-role { display: inline-flex; flex: 0 1 auto; align-items: baseline; gap: 5px; min-width: 0; }
+/* One line for the people, or two where that is too narrow for both. */
+.refs-details-byline { display: flex; flex-wrap: wrap; gap: 0 14px; margin-block-start: 7px; line-height: 1.5; white-space: nowrap; }
+.refs-role { display: inline-flex; flex: 0 1 auto; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
 .refs-role > span { flex: none; color: var(--refs-note); font-size: var(--refs-font-small); }
 .refs-role > b { min-width: 0; overflow: hidden; font-size: var(--refs-font-control); font-weight: 500; text-overflow: ellipsis; }
 .refs-details-venue { display: flex; gap: 8px; font-size: var(--refs-font-control); line-height: 1.5; white-space: nowrap; }
-.refs-details-venue > :first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.refs-details-venue > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.refs-details-venue > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.refs-details-venue > :nth-child(2) { flex: none; font-variant-numeric: tabular-nums; }
 :is(.refs-details-facts, .refs-details-mine) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; margin-block-start: 6px; }
 .refs-details-mine .refs-dot { margin-inline-end: 5px; }
 /* The figures stay together, so that none of them is left alone in a line. */

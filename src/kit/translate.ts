@@ -38,6 +38,8 @@ export interface TranslatorHost {
   setTimeout(task: () => void, ms: number): number;
   clearTimeout(id?: number): void;
   choice(): unknown;
+  /** For an abstract in the reader's own language, where English won't do. */
+  others: readonly string[];
   log(message: string, error: unknown): void;
 }
 
@@ -75,7 +77,7 @@ const SILENCE = 30_000;
 /** Microsoft answers in well under a second, or not at all. */
 const QUICK = 5_000;
 /** From then on the view says that it is slow. */
-export const SLOW = 8_000;
+const SLOW = 8_000;
 /** Tasks of the other plugin can't be ended: so many at most are left open. */
 const TASKS = 4;
 /** What nobody asked for leaves room for what somebody clicks on. */
@@ -101,12 +103,12 @@ export class Job {
   /** what the other plugin calls its service; "" for Microsoft */
   service = "";
   since = 0;
+  /** When it began or text came last: a stream can stop on its way. */
+  moved = 0;
   /** The one that came first couldn't, and this is from the other. */
   swapped = false;
   /** Is the translation what is read, as soon as there is one? */
   shown = true;
-  /** Services that failed since it was last started. */
-  failed = new Set<Via>();
 
   /** counts the starts: an older one changes nothing any more */
   run = 0;
@@ -127,11 +129,13 @@ export class Job {
     return Math.max(0, Math.floor((Date.now() - this.since) / SECOND));
   }
 
+  /** Seconds without anything new to read. */
+  get still() {
+    return Math.max(0, Math.floor((Date.now() - this.moved) / SECOND));
+  }
+
   get slow() {
-    return (
-      (this.state === "waiting" || this.state === "thinking") &&
-      Date.now() - this.since >= SLOW
-    );
+    return isRunning(this) && Date.now() - this.moved >= SLOW;
   }
 }
 
@@ -140,7 +144,7 @@ export class Job {
 const base = (language: string) => language.split("-")[0].toLowerCase();
 
 /** What a text is written in, as far as that can be seen. */
-export function languageOf(text: string, kind: Kind): string | undefined {
+function languageOf(text: string, kind: Kind): string | undefined {
   const count = (pattern: RegExp) => text.match(pattern)?.length ?? 0;
   const letters = count(/\p{L}/gu) || 1;
   const share = (pattern: RegExp) => count(pattern) / letters;
@@ -149,7 +153,8 @@ export function languageOf(text: string, kind: Kind): string | undefined {
   // "EGFR-TKI治疗耐药机制" is Chinese, whatever it counts.
   if (share(/[\u3400-\u9fff]/g) >= 0.2) return "zh-CN";
   if (share(/[\u0400-\u04ff]/g) > 0.3) return "ru-RU";
-  const english = count(/\b(?:the|of|and|for|with|from|was|were)\b/gi);
+  // Words such as "of", "for" and "was" are in Dutch, Danish or German too.
+  const english = count(/\b(?:the|and|with|from|were)\b/gi);
   return english >= (kind === "title" ? 1 : 3) ? "en-US" : undefined;
 }
 
@@ -172,29 +177,40 @@ function setting(name: string): string {
   }
 }
 
-function wanted(): string[] {
+function wanted(others: readonly string[]): string[] {
   let own = "";
   try {
     own = Zotero.locale;
   } catch {
     // The ones at the end still give a usable answer.
   }
-  return [plugin() ? setting("targetLanguage") : "", own, "zh-CN", "en-US"]
-    .filter((language) => /^[a-z]{2,3}(-[\w-]+)?$/i.test(language))
-    .filter(Boolean);
+  return [
+    plugin() ? setting("targetLanguage") : "",
+    own,
+    "en-US",
+    ...others,
+  ].filter((language) => /^[a-z]{2,3}(-[\w-]+)?$/i.test(language));
 }
 
 /**
  * Into the language chosen in Translate for Zotero, else Zotero's own. An
  * abstract in that language goes the other way, because someone asked for it.
  */
-function directionOf(text: string, kind: Kind, hint = ""): Direction {
+function directionOf(
+  text: string,
+  kind: Kind,
+  others: readonly string[],
+  hint = "",
+): Direction {
   const from = languageOf(text, kind) ?? LATIN[base(hint)];
-  const languages = wanted();
+  const languages = wanted(others);
   const to =
     kind === "abstract" && from
       ? languages.find((language) => base(language) !== base(from))
       : undefined;
+  // A Japanese title can be without any kana. Who translates it can tell.
+  if (kind === "title" && from === "zh-CN" && base(languages[0]) === "ja")
+    return { to: languages[0] };
   return { from, to: to ?? languages[0] };
 }
 
@@ -205,6 +221,8 @@ export function needsTranslation({
 }: Job): "yes" | "maybe" | "no" {
   if (!/\p{L}{2}/u.test(source)) return "no";
   if (from) return base(from) === base(to) ? "no" : "yes";
+  if (base(to) === "ja" && /^[^\p{L}]*\p{Script=Han}/u.test(source))
+    return "maybe";
   return base(to) === "en" ? "maybe" : "yes";
 }
 
@@ -228,21 +246,16 @@ const withoutLoose = (text: string) =>
     ? text.replace(/\*\*(?![\s\S]*\*\*)/, "")
     : text.replace(/(?<!\*)\*$/, "");
 
+/** Short enough for a key, and long enough that no two texts share one. */
 function hashOf(text: string): string {
-  let a = 0xdeadbeef;
-  let b = 0x41c6ce57;
+  let a = text.length;
+  let b = 7;
   for (let at = 0; at < text.length; at++) {
-    const code = text.charCodeAt(at);
-    a = Math.imul(a ^ code, 2654435761);
-    b = Math.imul(b ^ code, 1597334677);
+    const code = text.charCodeAt(at) + 1;
+    a = (a * 65_599 + code) % 2_147_483_647;
+    b = (b * 92_821 + code) % 2_147_483_629;
   }
-  a =
-    Math.imul(a ^ (a >>> 16), 2246822507) ^
-    Math.imul(b ^ (b >>> 13), 3266489909);
-  b =
-    Math.imul(b ^ (b >>> 16), 2246822507) ^
-    Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  return a.toString(36) + b.toString(36).padStart(6, "0");
 }
 
 const HEADINGS: Readonly<Record<string, string>> = {
@@ -254,9 +267,11 @@ const HEADINGS: Readonly<Record<string, string>> = {
   objectives: "目的",
 };
 
+const SIMPLIFIED = /^zh(?:-(?:cn|sg|hans)\b.*)?$/i;
+
 /** A line that says only "Results" has come back as election results. */
 function withHeadings({ source, direction: { from, to } }: Job): string {
-  if ((from && base(from) !== "en") || base(to) !== "zh") return source;
+  if ((from && base(from) !== "en") || !SIMPLIFIED.test(to)) return source;
   return source.replace(
     /^([\t ]*)(Background|Methods|Results|Conclusions|Objectives?)([\t ]*[:：]?[\t ]*)$/gim,
     (_, before: string, heading: string, after: string) =>
@@ -296,6 +311,8 @@ export class Translator {
   private readonly jobs = new Map<string, Job>();
   private readonly kept = new Map<string, Kept>();
   private loading?: Promise<void>;
+  /** The file is there, but it could not be read. */
+  private unread = false;
   private writing = Promise.resolve();
   private timer?: number;
   private tasks = 0;
@@ -334,12 +351,15 @@ export class Translator {
     if (kind === "title") text = text.replace(/(?<=[^.])\.$/, "");
     if (!text) return undefined;
     void this.load();
-    const direction = directionOf(text, kind, hint);
+    const direction = directionOf(text, kind, this.host.others, hint);
     const same = kind === "title" ? plainTitle(text) || text : text;
     const key = `${kind[0]}${hashOf(`${direction.to}\n${same}`)}`;
     let job = this.jobs.get(key);
-    if (job) this.jobs.delete(key);
-    else {
+    if (job) {
+      this.jobs.delete(key);
+      // The plugin it was translated with may have started only now.
+      if (job.state === "idle") this.recall(job);
+    } else {
       job = new Job(key, text, kind, direction);
       job.shown = kind === "title";
       this.recall(job);
@@ -375,17 +395,20 @@ export class Translator {
 
   /**
    * Translate it now, whoever asks. `via` is a service that the user picked
-   * for this one; `again` passes over what is kept.
+   * for this one; `again` passes over what is kept. `alone`: nobody asked.
    */
   async start(
     job: Job,
-    { via, again = false }: { via?: Via; again?: boolean } = {},
+    {
+      via,
+      again = false,
+      alone = false,
+    }: { via?: Via; again?: boolean; alone?: boolean } = {},
   ) {
     if (isRunning(job) && !via) return;
     job.halt?.();
     const run = ++job.run;
     const now = () => run === job.run && !this.closed;
-    job.failed.clear();
     job.shown = true;
     this.begin(job, via ?? this.order(job.kind)[0], false);
     await this.load();
@@ -395,7 +418,7 @@ export class Translator {
       return;
     }
     if (job.coming && !via && !again) {
-      await job.coming;
+      await this.during(job, job.coming, now);
       if (!now() || job.state === "done" || job.state === "same") return;
     }
     // A service can have come or gone while the file was read.
@@ -403,11 +426,17 @@ export class Translator {
     let answer: Answer = { state: "failed" };
     for (const [at, each] of line.entries()) {
       this.begin(job, each, at > 0);
+      if (alone && each === "plugin") await this.turn(job, now);
+      if (!now()) return;
       const last = at === line.length - 1;
-      answer = await this.ask(job, each, { last, now, mine: !at || !!via });
+      answer = await this.ask(job, each, {
+        last,
+        now,
+        again,
+        mine: !at || !!via,
+      });
       if (!now()) return;
       if (answer.state === "done" || answer.state === "same") break;
-      job.failed.add(each);
     }
     this.settle(job, answer);
   }
@@ -429,12 +458,7 @@ export class Translator {
     const [first] = this.order("title");
     if (!first) return;
     if (first === "microsoft") void this.ahead(next, job);
-    else
-      while (this.tasks >= TASKS_ALONE) {
-        await this.pause(500);
-        if (!due()) return;
-      }
-    await this.start(job);
+    await this.start(job, { alone: true });
     if (job.state === "failed" || job.state === "busy")
       this.restUntil = Date.now() + REST;
   }
@@ -454,12 +478,38 @@ export class Translator {
 
   // ---------- one after the other ----------
 
+  /** The seconds go on while a job waits for something else. */
+  private async during(job: Job, other: Promise<void>, now: () => boolean) {
+    let over = false;
+    void other.finally(() => (over = true));
+    const tick = () => {
+      if (over || !now()) return;
+      this.tell(job);
+      this.host.setTimeout(tick, SECOND);
+    };
+    this.host.setTimeout(tick, SECOND);
+    await other;
+  }
+
+  /** What nobody asked for waits until few tasks are left, if it is still seen. */
+  private async turn(job: Job, now: () => boolean) {
+    while (now() && this.tasks >= TASKS_ALONE) {
+      await this.pause(500);
+      if (!now()) return;
+      if (!job.watchers.size) {
+        job.run++;
+        job.state = "idle";
+      } else this.tell(job);
+    }
+  }
+
   private begin(job: Job, via: Via | undefined, swapped: boolean) {
     Object.assign(job, {
       state: "waiting",
       via,
       service: via === "plugin" ? pluginService().name : "",
       since: Date.now(),
+      moved: Date.now(),
       partial: "",
       swapped,
     } satisfies Partial<Job>);
@@ -495,9 +545,18 @@ export class Translator {
   private ask(
     job: Job,
     via: Via,
-    { last, now, mine }: { last: boolean; now: () => boolean; mine: boolean },
+    {
+      last,
+      now,
+      mine,
+      again,
+    }: { last: boolean; now: () => boolean; mine: boolean; again: boolean },
   ): Promise<Answer> {
     const { host } = this;
+    // The user can choose another one while this one is at work.
+    const who = via === "plugin" ? pluginService() : { id: "", name: "" };
+    const first = this.firstOf(job.kind);
+    job.service = who.name;
     return new Promise((resolve) => {
       const controls: { abort?: () => void } = {};
       let heard = Date.now();
@@ -517,7 +576,9 @@ export class Translator {
       const news = (text: string) => {
         if (over) return;
         heard = Date.now();
-        job.partial = withoutLoose(text);
+        const partial = withoutLoose(text);
+        if (partial !== job.partial) job.moved = heard;
+        job.partial = partial;
         job.state = text ? "receiving" : "thinking";
         // Not at once: an error message can stand in the same place for the
         // moment before the service says that it failed.
@@ -536,14 +597,14 @@ export class Translator {
       clock = host.setTimeout(tick, SECOND);
       const asked =
         via === "plugin"
-          ? this.askPlugin(job, news)
+          ? this.askPlugin(job, { service: who.id, again, news })
           : this.askMicrosoft([job], controls, () => !over).then(
               ([one]) => one,
             );
       asked.then(
         (answer) => {
           // Even when nobody waits any more: it was paid for.
-          if (mine) this.keep(job, via, answer);
+          if (mine) this.keep(job, { via, service: who.name, first }, answer);
           end(answer);
         },
         // What it says can hold a key or the text, so it is never logged.
@@ -554,7 +615,11 @@ export class Translator {
 
   private async askPlugin(
     { source, kind, direction: { from, to } }: Job,
-    news: (text: string) => void,
+    {
+      service,
+      again,
+      news,
+    }: { service: string; again: boolean; news: (text: string) => void },
   ): Promise<Answer> {
     const other = plugin();
     if (!other) return { state: "failed" };
@@ -566,7 +631,6 @@ export class Translator {
       open = false;
     };
     const forgotten = this.host.setTimeout(leave, TASK_FORGOTTEN);
-    const service = pluginService().id;
     const langfrom = from ?? (setting("sourceLanguage") || "en-US");
     try {
       const services = other.data?.translate?.services;
@@ -607,6 +671,7 @@ export class Translator {
         });
         const running = services.runTranslationTask(task, {
           noDisplay: true,
+          noCache: again,
           noCheckZoteroItemLanguage: true,
         });
         // What is there before anyone can have answered is "Translating…",
@@ -729,13 +794,25 @@ export class Translator {
         jobs.push(job);
     }
     if (!jobs.length) return;
-    const asked = this.askMicrosoft(jobs, {}, () => !this.closed).then(
+    const controls: { abort?: () => void } = {};
+    let late = false;
+    const limit = this.host.setTimeout(() => {
+      late = true;
+      controls.abort?.();
+    }, QUICK);
+    const by = {
+      via: "microsoft",
+      service: "",
+      first: this.firstOf("title"),
+    } as const;
+    const wanted = () => !this.closed && !late;
+    const asked = this.askMicrosoft(jobs, controls, wanted).then(
       (answers) => {
         for (const [at, job] of jobs.entries()) {
           job.coming = undefined;
           const answer = answers[at];
           if (answer.state !== "done" && answer.state !== "same") continue;
-          this.keep(job, "microsoft", answer);
+          this.keep(job, by, answer);
           if (job.state !== "idle" && job.state !== "waiting") continue;
           job.via = "microsoft";
           this.settle(job, answer);
@@ -747,6 +824,7 @@ export class Translator {
     );
     for (const job of jobs) job.coming = asked;
     await asked;
+    this.host.clearTimeout(limit);
   }
 
   /** Forget the ones not looked at for longest. */
@@ -790,51 +868,58 @@ export class Translator {
     return true;
   }
 
-  private keep(job: Job, via: Via, { state, text = "" }: Answer) {
+  private keep(
+    job: Job,
+    by: Pick<Kept, "via" | "service" | "first">,
+    { state, text = "" }: Answer,
+  ) {
     if (state !== "done" && state !== "same") return;
     this.kept.delete(job.key);
-    this.kept.set(job.key, {
-      text,
-      via,
-      service: via === "plugin" ? pluginService().name : "",
-      first: this.firstOf(job.kind),
-      shown: true,
-    });
+    this.kept.set(job.key, { ...by, text, shown: true });
     this.writeSoon();
   }
 
   private load(): Promise<void> {
     return (this.loading ??= (async () => {
-      try {
-        const path = this.path();
-        if (!(await IOUtils.exists(path))) return;
-        const file = JSON.parse(
-          await IOUtils.readUTF8(path, { decompress: true }),
-        );
-        const later = new Map(this.kept);
-        this.kept.clear();
-        for (const [key, raw] of file.texts as [string, Kept][]) {
-          const { text, service, via, first, shown } = raw;
-          if (
-            /^[ta]\w+$/.test(key) &&
-            (text === "" || clean(text, MOST_RESULT)) &&
-            (via === "plugin" || via === "microsoft")
-          )
-            this.kept.set(key, {
-              text,
-              via,
-              service: String(service ?? "").slice(0, 100),
-              first: String(first ?? "").slice(0, 200),
-              shown: shown !== false,
-            });
-        }
-        for (const [key, one] of later) this.kept.set(key, one);
-      } catch (error) {
-        this.host.log("[translate] the kept ones can't be read", error);
-      }
+      this.unread = !(await this.read());
       for (const job of this.jobs.values())
         if (job.state === "idle" && this.recall(job)) this.tell(job);
     })());
+  }
+
+  /** What is in the file, below what is newer. False if that can't be read. */
+  private async read(): Promise<boolean> {
+    try {
+      const path = this.path();
+      if (!(await IOUtils.exists(path))) return true;
+      const file = JSON.parse(
+        await IOUtils.readUTF8(path, { decompress: true }),
+      );
+      const later = new Map(this.kept);
+      this.kept.clear();
+      for (const entry of Array.isArray(file?.texts) ? file.texts : []) {
+        const [key, raw] = Array.isArray(entry) ? entry : [];
+        const { text, service, via, first, shown } = raw ?? {};
+        if (
+          typeof key === "string" &&
+          /^[ta]\w+$/.test(key) &&
+          (text === "" || clean(text, MOST_RESULT)) &&
+          (via === "plugin" || via === "microsoft")
+        )
+          this.kept.set(key, {
+            text,
+            via,
+            service: String(service ?? "").slice(0, 100),
+            first: String(first ?? "").slice(0, 200),
+            shown: shown !== false,
+          });
+      }
+      for (const [key, one] of later) this.kept.set(key, one);
+      return true;
+    } catch (error) {
+      this.host.log("[translate] the kept ones can't be read", error);
+      return false;
+    }
   }
 
   private writeSoon() {
@@ -846,14 +931,19 @@ export class Translator {
     if (this.timer === undefined) return this.writing;
     this.host.clearTimeout(this.timer);
     this.timer = undefined;
-    for (const kind of ["title", "abstract"] as const) {
-      const keys = [...this.kept.keys()].filter((key) => key[0] === kind[0]);
-      for (const key of keys.slice(0, -MOST_KEPT[kind])) this.kept.delete(key);
-    }
-    const text = JSON.stringify({ v: 1, texts: [...this.kept] });
     return (this.writing = this.writing.then(async () => {
+      // Another program may have held it for a moment. If it still can't be
+      // read it is broken, and what is new takes its place.
+      if (this.unread) await this.read();
+      this.unread = false;
+      for (const kind of ["title", "abstract"] as const) {
+        const keys = [...this.kept.keys()].filter((key) => key[0] === kind[0]);
+        for (const key of keys.slice(0, -MOST_KEPT[kind]))
+          this.kept.delete(key);
+      }
       try {
         const path = this.path();
+        const text = JSON.stringify({ v: 1, texts: [...this.kept] });
         await IOUtils.writeUTF8(path, text, {
           compress: true,
           tmpPath: `${path}.tmp`,

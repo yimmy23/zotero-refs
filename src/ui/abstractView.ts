@@ -11,8 +11,8 @@ import { Part } from "./part";
 import { sourceName } from "./paperText";
 import {
   canSwitch,
-  canTranslate,
   endingText,
+  jobFor,
   progressText,
   serviceName,
   swappedText,
@@ -40,6 +40,8 @@ export class AbstractView {
   private readonly head: Part;
   private readonly note: Part;
   private readonly prose: HTMLElement;
+  /** Stays while the seconds go on, and so does the button beside it. */
+  private readonly words: HTMLElement;
   private readonly more: HTMLButtonElement;
   private job?: Job;
   private unwatch?: () => void;
@@ -47,7 +49,6 @@ export class AbstractView {
   /** How high all of the card may be. Without that nothing is folded. */
   private most?: number;
   private folded = false;
-  private running = false;
 
   constructor(
     private readonly doc: Document,
@@ -57,6 +58,7 @@ export class AbstractView {
     this.head = new Part(el(doc, "div", "refs-details-section"));
     this.note = new Part(el(doc, "div", "refs-details-progress"));
     this.prose = el(doc, "div", "refs-details-prose");
+    this.words = el(doc, "span", "");
     this.more = button(doc, {
       kind: "link",
       key: "more",
@@ -83,10 +85,7 @@ export class AbstractView {
   use(described: Described) {
     this.shown = described;
     const { abstract } = described;
-    const job =
-      abstract && canTranslate("abstract")
-        ? translator.job(abstract, "abstract")
-        : undefined;
+    const job = jobFor(abstract, "abstract");
     if (job !== this.job) {
       this.unwatch?.();
       this.job = job;
@@ -109,12 +108,9 @@ export class AbstractView {
   }
 
   private told() {
-    const running = !!this.job && isRunning(this.job);
-    const settled = running !== this.running || !running;
     this.paint();
-    if (settled) this.resized();
-    // The card stays as it is while words come in, only its end moves.
-    else if (this.most !== undefined) this.fold(this.most);
+    // A translation can be longer, and the card has to stay in the window.
+    this.resized();
   }
 
   private paint() {
@@ -127,7 +123,6 @@ export class AbstractView {
     if (!partial) prose.style.minHeight = "";
     else if (!prose.style.minHeight)
       prose.style.minHeight = `${prose.getBoundingClientRect().height}px`;
-    this.running = running;
     const any = !!(abstract || printed || asking);
     this.element.hidden = !any;
     const link = (key: string, label: string, run: () => void) =>
@@ -193,14 +188,14 @@ export class AbstractView {
     const words = job ? (running ? progressText(job) : endingText(job)) : "";
     const other = !!job && canSwitch(job);
     const swapped = running && job.swapped;
-    this.note.show([words, other, swapped], () => [
-      words &&
-        el(doc, "span", "", swapped ? `${swappedText(job)} ${words}` : words),
-      other && switchButton(doc, job!),
-    ]);
     // A count that changes every second is not read out each time.
     if (running) this.note.element.removeAttribute("role");
     else this.note.element.setAttribute("role", "status");
+    this.note.show([!!words, other], () => [
+      words && this.words,
+      other && switchButton(doc, job!),
+    ]);
+    this.words.textContent = swapped ? `${swappedText(job)} ${words}` : words;
     prose.lang = translated || partial ? job!.direction.to : "";
     if (!abstract) fill(prose, printed ? [el(doc, "p", "", printed)] : []);
     else
@@ -221,6 +216,8 @@ export class AbstractView {
   private turn(open: boolean) {
     setPref("abstractOpen", open);
     this.resized();
+    if (!open && this.element.parentElement)
+      this.element.parentElement.scrollTop = 0;
   }
 
   /**
@@ -257,7 +254,7 @@ export class AbstractView {
       prose.hidden = false;
     }
     prose.classList.toggle("is-folded", this.folded);
-    body.scrollTop = this.folded ? 0 : scrollTop;
+    body.scrollTop = scrollTop;
   }
 }
 

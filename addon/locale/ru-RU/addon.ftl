@@ -325,6 +325,7 @@ translate-waiting = Ожидание ответа: { $source }, { $seconds } с
 translate-thinking = { $source } готовит перевод, { $seconds } с
 translate-receiving = { $source } переводит: символов { $count }, { $seconds } с
 translate-slow = { $source } пока ничего не прислал, { $seconds } с
+translate-stalled = { $source } не присылает нового уже { $seconds } с, символов пока: { $count }
 translate-swapped = Первая служба не дала перевода, поэтому использован { $source }.
 translate-same = Текст уже на этом языке.
 translate-stopped = Перевод остановлен.

@@ -10,12 +10,20 @@ export const translator = new Translator({
   setTimeout,
   clearTimeout,
   choice: () => getPref("translateService"),
+  others: [],
   log: (message, error) => ztoolkit.log(message, error),
 });
 
 /** Somebody can translate such a text, and the user wants it here. */
 export const canTranslate = (kind: Kind) =>
   !!getPref("ctrlClickTranslate") && translator.order(kind).length > 0;
+
+/** The text as something to translate, if that would be of any use. */
+export function jobFor(text: string, kind: Kind): Job | undefined {
+  const job =
+    text && canTranslate(kind) ? translator.job(text, kind) : undefined;
+  return job && needsTranslation(job) !== "no" ? job : undefined;
+}
 
 /**
  * Titles are translated unasked where that is a help: for who installed a
@@ -45,12 +53,14 @@ export const swappedText = ({ service }: Job) =>
 export function progressText(job: Job): string {
   const args = {
     source: serviceName(job.service),
-    seconds: job.seconds,
+    seconds: job.slow ? job.still : job.seconds,
     count: job.partial.length,
   };
   const words = getString(
     job.state === "receiving"
-      ? "translate-receiving"
+      ? job.slow
+        ? "translate-stalled"
+        : "translate-receiving"
       : job.slow
         ? "translate-slow"
         : job.state === "thinking"

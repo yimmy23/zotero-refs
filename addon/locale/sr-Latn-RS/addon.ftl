@@ -325,6 +325,7 @@ translate-waiting = Čeka se { $source }, { $seconds } s
 translate-thinking = { $source } priprema prevod, { $seconds } s
 translate-receiving = { $source } prevodi: znakova { $count }, { $seconds } s
 translate-slow = { $source } još ništa nije poslao, { $seconds } s
+translate-stalled = { $source } već { $seconds } s ne šalje ništa novo, znakova do sada: { $count }
 translate-swapped = Prva usluga nije dala prevod, pa je upotrebljen { $source }.
 translate-same = Tekst je već na ovom jeziku.
 translate-stopped = Prevođenje je zaustavljeno.

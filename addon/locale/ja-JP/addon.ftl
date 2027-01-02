@@ -325,6 +325,7 @@ translate-waiting = { $source } の応答待ち、{ $seconds } 秒
 translate-thinking = { $source } が訳文を準備中、{ $seconds } 秒
 translate-receiving = { $source } が翻訳中、{ $count } 文字、{ $seconds } 秒
 translate-slow = { $source } からまだ訳文が届きません、{ $seconds } 秒経過
+translate-stalled = { $source } から { $seconds } 秒間続きが届いていません、ここまで { $count } 文字
 translate-swapped = 最初の翻訳サービスで訳せなかったため、{ $source } を使いました。
 translate-same = すでにこの言語で書かれています。
 translate-stopped = 翻訳を停止しました。

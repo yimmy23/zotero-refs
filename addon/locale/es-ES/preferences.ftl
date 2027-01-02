@@ -23,7 +23,7 @@ pref-translateService = Servicio de traducción
 pref-translate-auto = Automático
 pref-translate-plugin = Solo Translate for Zotero
 pref-translate-microsoft = Solo Microsoft Translator
-pref-translate-hint = Automático: los títulos van primero a Microsoft Translator, que es rápido y no necesita clave. Los resúmenes van al servicio elegido en Translate for Zotero, o a Microsoft si falta o falla. Cuando los títulos se traducen solos, se envían el que se ve y hasta 24 de los siguientes de la lista. Los resúmenes solo se envían al hacer clic. Las traducciones se guardan en este equipo.
+pref-translate-hint = Automático: los títulos van primero a Microsoft Translator, que es rápido y no necesita clave, y a su servicio de Translate for Zotero si Microsoft falla. Los resúmenes van al servicio elegido en Translate for Zotero, o a Microsoft si falta o falla. Los títulos se traducen solos si Translate for Zotero está instalado o si Zotero está en chino, japonés o coreano. Entonces se envían el que se ve y hasta 24 de los siguientes de la lista. Los resúmenes solo se envían al hacer clic. Las traducciones se guardan en este equipo.
 
 pref-group-reader = Enlaces del lector de PDF
 pref-clickLink =

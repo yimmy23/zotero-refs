@@ -325,6 +325,7 @@ translate-waiting = { $source } 응답 대기 중, { $seconds }초
 translate-thinking = { $source }에서 번역 준비 중, { $seconds }초
 translate-receiving = { $source }에서 번역 중, { $count }자, { $seconds }초
 translate-slow = { $source }에서 아직 번역이 오지 않음, { $seconds }초 경과
+translate-stalled = { $source }에서 { $seconds }초 동안 새 내용이 오지 않음, 지금까지 { $count }자
 translate-swapped = 첫 번역 서비스가 번역하지 못해 { $source }을(를) 사용했습니다.
 translate-same = 이미 이 언어로 쓰여 있습니다.
 translate-stopped = 번역을 중지했습니다.

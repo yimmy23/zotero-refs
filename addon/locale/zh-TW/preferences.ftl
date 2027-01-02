@@ -23,7 +23,7 @@ pref-translateService = 翻譯服務
 pref-translate-auto = 自動
 pref-translate-plugin = 只用 Translate for Zotero
 pref-translate-microsoft = 只用 Microsoft 翻譯
-pref-translate-hint = 自動：題名先用 Microsoft 翻譯，快而且不用金鑰；摘要先用你在 Translate for Zotero 裡選的服務，沒安裝或沒譯成時用 Microsoft 翻譯。自動翻譯題名時，目前題名和清單裡接下來的最多 24 個題名會傳送給翻譯服務。摘要只在按下後傳送。譯文存在本機。
+pref-translate-hint = 自動：題名先用 Microsoft 翻譯，快而且不用金鑰，沒譯成時用 Translate for Zotero 裡的服務；摘要先用你在 Translate for Zotero 裡選的服務，沒安裝或沒譯成時用 Microsoft 翻譯。Zotero 介面是中文、日文或韓文，或者安裝了 Translate for Zotero 時，題名才會自動翻譯，目前題名和清單裡接下來的最多 24 個題名會傳送給翻譯服務。摘要只在按下後傳送。譯文存在本機。
 
 pref-group-reader = PDF 閱讀器連結
 pref-clickLink =

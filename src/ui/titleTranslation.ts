@@ -4,11 +4,13 @@ import { getString } from "../utils/locale";
 import { clearTimeout, setTimeout } from "../utils/window";
 import { button } from "./buttons";
 import { el } from "./dom";
+import type { Child } from "./dom";
 import { Part } from "./part";
 import {
   canSwitch,
   canTranslate,
   endingText,
+  jobFor,
   progressText,
   serviceName,
   switchButton,
@@ -46,6 +48,11 @@ export class TitleTranslation {
   /** It will begin in a moment. */
   private soon = false;
   private tried?: Job;
+  /** The user asked, so the answer "it is in your language" is one. */
+  private asked = false;
+  /** Stays while the seconds go on, and so do the buttons beside it. */
+  private readonly words: HTMLElement;
+  private readonly coming: HTMLElement;
 
   constructor(
     private readonly doc: Document,
@@ -58,16 +65,17 @@ export class TitleTranslation {
   ) {
     this.element = el(doc, "div", "refs-details-translation");
     this.part = new Part(this.element);
+    this.words = el(doc, "span", "refs-quiet");
+    this.coming = el(doc, "span", "");
   }
 
   use({ text, known, own = "" }: Titled) {
-    const job = canTranslate("title")
-      ? translator.job(text, "title")
-      : undefined;
+    const job = jobFor(text, "title");
     this.own = canTranslate("title") ? own : "";
     if (job !== this.job) {
       this.leave();
       this.job = job;
+      this.asked = false;
       if (job) this.unwatch = translator.watch(job, () => this.paint(true));
     }
     if (
@@ -87,16 +95,19 @@ export class TitleTranslation {
 
   /** Is there something to ask for, or to put away again? */
   get offers() {
-    return !!this.job;
+    return !!(this.job || this.own);
   }
 
   toggle() {
     const { job } = this;
-    if (!job) return;
     if (this.own) {
       this.ownShown = !this.ownShown;
       this.paint(true);
-    } else if (job.state === "done") translator.show(job, !job.shown);
+      return;
+    }
+    if (!job) return;
+    this.asked = true;
+    if (job.state === "done") translator.show(job, !job.shown);
     else if (!isRunning(job)) void translator.start(job);
   }
 
@@ -123,7 +134,7 @@ export class TitleTranslation {
   private paint(told = false) {
     const { doc, job, own } = this;
     const before = `${this.element.hidden}${this.element.textContent!.length}`;
-    if (own) this.part.show(["own", this.ownShown], () => this.words(own));
+    if (own) this.part.show(["own", this.ownShown], () => this.ownWords(own));
     else if (job) this.showJob(job);
     else this.part.show("", () => []);
     this.element.title =
@@ -134,50 +145,60 @@ export class TitleTranslation {
             }),
           )
         : "";
-    this.element.lang = job && doc ? job.direction.to : "";
+    this.element.lang = job ? job.direction.to : "";
     const after = `${this.element.hidden}${this.element.textContent!.length}`;
     if (told && before !== after) this.options.resized();
   }
 
-  private words(text: string) {
+  private ownWords(text: string) {
     return [this.ownShown && el(this.doc, "span", "", text)];
   }
 
   private showJob(job: Job) {
     const { doc } = this;
     const { state, text, partial } = job;
-    const quiet = (words: string) => el(doc, "span", "refs-quiet", words);
     const link = (key: string, label: string, run: () => void) =>
       button(doc, { kind: "link", key, label, run });
     if (state === "done")
       return this.part.show([text, job.shown], () => [
         job.shown && el(doc, "span", "", text),
       ]);
-    if (partial)
-      return this.part.show([partial], () => [el(doc, "span", "", partial)]);
-    if (isRunning(job) || (state === "idle" && this.soon)) {
-      const words =
-        state === "idle" || job.seconds < MOMENT
-          ? getString("card-translating-title")
-          : progressText(job);
-      const stops = words !== getString("card-translating-title");
-      const other = canSwitch(job);
-      return this.part.show([words, stops, other], () => [
-        quiet(words),
-        stops &&
-          link("stop", getString("translate-stop"), () => translator.stop(job)),
-        other && switchButton(doc, job),
+    const say = (words: string, facts: unknown[], more: () => Child[]) => {
+      this.part.show([!!words, ...facts], () => [
+        partial && this.coming,
+        words && this.words,
+        ...more(),
       ]);
+      this.coming.textContent = partial;
+      this.words.textContent = words;
+    };
+    if (isRunning(job) || (state === "idle" && this.soon)) {
+      const long = state !== "idle" && job.seconds >= MOMENT;
+      const other = canSwitch(job);
+      return say(
+        long
+          ? progressText(job)
+          : partial
+            ? ""
+            : getString("card-translating-title"),
+        [long, other, !!partial],
+        () => [
+          long &&
+            link("stop", getString("translate-stop"), () =>
+              translator.stop(job),
+            ),
+          other && switchButton(doc, job),
+        ],
+      );
     }
     const ask = (label: string) =>
       link("title", label, () => void translator.start(job));
-    if (state === "failed" || state === "busy" || state === "stopped") {
-      const words = endingText(job);
-      return this.part.show([words], () => [
-        quiet(words),
+    if (state === "failed" || state === "busy" || state === "stopped")
+      return say(endingText(job), [], () => [
         ask(getString("translate-again")),
       ]);
-    }
+    if (state === "same" && this.asked)
+      return say(endingText(job), [state], () => []);
     // Nobody is told that a title is in their language already.
     const offered = state === "idle" && needsTranslation(job) === "yes";
     this.part.show([offered], () => [

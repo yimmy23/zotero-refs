@@ -171,9 +171,9 @@ Keys and passwords are in Zotero's login manager, never in the settings file. Wh
 
 **Translations** are in the hover card and need no other plugin:
 
-- **Titles** are translated when the pointer has rested for a moment. The translation stands below the title, which stays as it is. Microsoft Translator is asked first, with the title in view and up to 24 that follow in the list. This happens by itself only if Zotero runs in Chinese, Japanese or Korean, or if Translate for Zotero is installed. Titles in your language are left alone. If the Extra field of the item has a `titleTranslation`, that one is shown. <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and a click on the title hide or show the translation.
+- **Titles** are translated when the pointer has rested for a moment. The translation stands below the title, which stays as it is. Microsoft Translator is asked first, with the title in view and up to 24 that follow in the list. If it fails, the title in view goes to the service you chose in Translate for Zotero. This happens by itself only if Zotero runs in Chinese, Japanese or Korean, or if Translate for Zotero is installed. Titles in your language are left alone. If the Extra field of the item has a `titleTranslation`, that one is shown. <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and a click on the title hide or show the translation.
 - **Abstracts** are sent only when you choose **Translate**: first to the service you chose in Translate for Zotero, or to Microsoft Translator if that is missing or fails. The card says when it had to switch.
-- **Progress**: while you wait, the card names the service and counts the seconds. Text from language models shows as they write it. You can **Stop** at any time, and after 8 seconds without a translation switch to Microsoft.
+- **Progress**: while you wait, the card names the service and counts the seconds. Text from language models shows as they write it. You can **Stop** at any time, and after 8 seconds without anything new switch to Microsoft.
 - To keep to one service, or to switch off the translation of titles, see **Settings → Refs → Hover cards**.
 
 <a id="files"></a>

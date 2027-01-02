@@ -50,6 +50,8 @@ export interface Place {
   current(): boolean;
   /** Choose rows and bring them into view. */
   point(refs: RefItem[]): void;
+  /** The papers in the order the user sees them. */
+  shown?(): readonly RefItem[];
   /** Say on the rows that they were copied. */
   copied(refs: RefItem[]): void;
   /** The number of an entry in the printed list. */

@@ -319,20 +319,25 @@ blank-unrelated = Nichts empfohlen
 card-authors = { $names } et al.
 card-mentions = { $count }× im Text
 card-within = { $count } in Bibliothek
-card-first = Erst
+card-first = Erstautor
 card-corresponding = Korr.
-card-last = Letzt
+card-last = Letztautor
 card-translate-title = Titel übersetzen
 card-translating-title = Titel wird übersetzt…
 card-translated-by = Übersetzt von { $source }
 card-translate-tip = { $key } + Klick übersetzt den Titel und blendet die Übersetzung aus oder ein
-card-unfold = Alles zeigen, noch { $count } Zeilen
+card-unfold =
+    { $count ->
+        [one] Alles zeigen, noch { $count } Zeile
+       *[other] Alles zeigen, noch { $count } Zeilen
+    }
 card-fold = Weniger zeigen
 translate-microsoft = Microsoft Translator
 translate-waiting = Warten auf { $source }, { $seconds } s
 translate-thinking = { $source } bereitet die Übersetzung vor, { $seconds } s
 translate-receiving = { $source } übersetzt: bisher { $count } Zeichen, { $seconds } s
 translate-slow = { $source } hat noch nichts geschickt, bisher { $seconds } s
+translate-stalled = { $source } schickt seit { $seconds } s nichts Neues, bisher { $count } Zeichen
 translate-swapped = Der erste Übersetzungsdienst lieferte nichts, daher wurde { $source } gefragt.
 translate-same = Der Text ist bereits in dieser Sprache.
 translate-stopped = Übersetzung angehalten.

@@ -605,6 +605,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       element: host.element,
       notices: host.notices,
       current: () => this.data === data,
+      shown: () => this.rows,
       point: (refs) => this.reveal(refs),
       copied: (refs) => {
         for (const ref of refs) {

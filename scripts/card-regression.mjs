@@ -57,6 +57,14 @@ const PAPERS = [
     cited: 12,
     retracted: true,
   },
+  {
+    doi: "10.1/english",
+    title: "Outcome of the trial with the drug",
+    authors: ["Ada Smith"],
+    year: 2020,
+    venue: "Journal",
+    abstract: "The drug and the placebo were compared with care.",
+  },
 ];
 
 const listed = (doi, fields = {}) => {
@@ -655,7 +663,7 @@ const tests = [
       const { microsoft, open, settle, part, card, click } = app;
       microsoft.answer = (text) => `译 ${text.length}`;
       card.toggle(refs[0]);
-      assert.equal(text(part("translation")), "正在翻译标题…");
+      assert.equal(text(part("translation")), "正在翻译题名…");
       await settle(40);
       assert.deepEqual(microsoft.asked, [], "someone may only pass by");
       await settle(300);
@@ -777,7 +785,7 @@ const tests = [
     async () => {
       const ref = listed("10.1/reck");
       const app = await stage([ref]);
-      const { click, button, settle, open } = app;
+      const { click, button, settle, open, part } = app;
       let task;
       app.translator(() => {});
       Object.assign(app.window.Zotero.PDFTranslate, {
@@ -802,15 +810,29 @@ const tests = [
       task.result = "背景：需要。";
       await settle(200);
       assert.deepEqual(paragraphs(app), [["背景", "背景 需要。"]]);
+      const counted = part("progress").firstChild;
       const first = app.part("prose").firstChild;
       task.result = "背景：需要。\n\n方法：";
       await settle(200);
       assert.match(said(app, "progress"), /^DeepSeek 正在翻译，已译 11 字/);
       assert.equal(app.part("prose").firstChild, first);
+      // A button that is made anew each second misses clicks.
+      assert.equal(part("progress").firstChild, counted);
       click(button("停止"));
       assert.equal(paragraphs(app)[0][0], "Background");
       assert.equal(said(app, "progress"), "已停止翻译。");
       task.end();
+    },
+  ],
+  [
+    "who reads the language of the paper is offered no translation",
+    async () => {
+      const ref = listed("10.1/english");
+      const app = await stage([ref]);
+      app.window.Zotero.locale = "en-US";
+      await app.open(ref);
+      assert.deepEqual(app.buttons("section"), ["复制"]);
+      assert.equal(app.part("title").title, "");
     },
   ],
   [

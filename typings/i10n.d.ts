@@ -362,6 +362,7 @@ export type FluentMessageId =
   | 'translate-receiving'
   | 'translate-same'
   | 'translate-slow'
+  | 'translate-stalled'
   | 'translate-stop'
   | 'translate-stopped'
   | 'translate-swapped'

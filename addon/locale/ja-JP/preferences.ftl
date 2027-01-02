@@ -23,7 +23,7 @@ pref-translateService = 翻訳サービス
 pref-translate-auto = 自動
 pref-translate-plugin = Translate for Zotero のみ
 pref-translate-microsoft = Microsoft 翻訳のみ
-pref-translate-hint = 自動：題名はまず、速くてキーも要らない Microsoft 翻訳に送ります。抄録は Translate for Zotero で選んだサービスに送り、プラグインがない場合や失敗した場合は Microsoft 翻訳を使います。題名の自動翻訳では、表示中の題名と、一覧で続く最大 24 件の題名を翻訳サービスに送ります。抄録はクリックしたときだけ送ります。訳文はこのコンピューターに保存されます。
+pref-translate-hint = 自動：題名はまず、速くてキーも要らない Microsoft 翻訳に送り、失敗した場合は Translate for Zotero のサービスに送ります。抄録は Translate for Zotero で選んだサービスに送り、プラグインがない場合や失敗した場合は Microsoft 翻訳を使います。題名が自動で翻訳されるのは、Translate for Zotero があるか、Zotero が中国語・日本語・韓国語のときです。その際は表示中の題名と、一覧で続く最大 24 件の題名を翻訳サービスに送ります。抄録はクリックしたときだけ送ります。訳文はこのコンピューターに保存されます。
 
 pref-group-reader = PDF リーダーのリンク
 pref-clickLink =

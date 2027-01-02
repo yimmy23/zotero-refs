@@ -144,6 +144,8 @@ export class Card {
       resized: this.settle,
     });
     this.element.replaceChildren(this.details.element);
+    // While it was being made, the card still had the one before in it.
+    this.top = undefined;
     this.settle();
   }
 

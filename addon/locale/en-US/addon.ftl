@@ -326,13 +326,18 @@ card-translate-title = Translate the title
 card-translating-title = Translating the title…
 card-translated-by = Translated by { $source }
 card-translate-tip = { $key } + click translates the title, and hides or shows the translation
-card-unfold = Show all, { $count } more lines
+card-unfold =
+    { $count ->
+        [one] Show all, { $count } more line
+       *[other] Show all, { $count } more lines
+    }
 card-fold = Show less
 translate-microsoft = Microsoft Translator
 translate-waiting = Waiting for { $source }, { $seconds } s
 translate-thinking = { $source } is preparing the translation, { $seconds } s
 translate-receiving = { $source } is translating: { $count } characters so far, { $seconds } s
 translate-slow = { $source } has sent nothing yet, { $seconds } s so far
+translate-stalled = { $source } sent nothing new for { $seconds } s, characters so far: { $count }
 translate-swapped = The first translation service gave no translation, so { $source } was asked.
 translate-same = The text is in this language already.
 translate-stopped = Translation stopped.
