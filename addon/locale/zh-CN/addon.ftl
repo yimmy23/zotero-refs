@@ -275,6 +275,7 @@ note-partial = 这份列表尚未读取完整
 note-unsure = 部分条目的分段可能有误，请对照 PDF 核对
 note-unreviewed = AI 核对未完成，暂时使用本机识别的结果
 note-loose = 你的 { $count } 处修正在这份列表中没有对应条目，可以在“更多”中处理
+note-unsaved = 这处修正没有保存：文件 { $file } 无法读写，或来自更新版本的 Refs
 
 # 没有可显示的
 read-now = 立即读取

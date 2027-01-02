@@ -149,6 +149,7 @@ export type FluentMessageId =
   | 'note-loose'
   | 'note-partial'
   | 'note-unreviewed'
+  | 'note-unsaved'
   | 'note-unsure'
   | 'notice-elsewhere'
   | 'only-absent'

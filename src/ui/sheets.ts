@@ -2,6 +2,7 @@ import type { Subject } from "../core/subject";
 import { collapseText } from "../core/text";
 import type { RefItem } from "../core/types";
 import type { Arrangement, Order } from "../model/arrange";
+import { CORRECTIONS } from "../model/corrections";
 import {
   askCitations,
   citationsOf,
@@ -223,9 +224,9 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
     const [note] = list.notes;
     return (
       note && {
-        kind: "info",
+        kind: note === "unsaved" ? "error" : "info",
         text: getString(`note-${note}`, {
-          args: { count: list.loose?.length ?? 0 },
+          args: { count: list.loose?.length ?? 0, file: CORRECTIONS },
         }),
         action:
           note === "partial" || note === "unreviewed"

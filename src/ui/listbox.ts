@@ -113,9 +113,14 @@ export class ListBox<T extends object> {
       this.on.menu(event);
     });
     listen<KeyboardEvent>("keydown", (event) => this.key(event));
-    listen<MouseEvent>("mouseover", (event) =>
+    // The list can move under a pointer that rests, as when it is scrolled.
+    // That is a mouseover as well, but only a hand on the mouse moves it.
+    listen<MouseEvent>("mousemove", (event) =>
       this.hover(this.rowAt(event.target)),
     );
+    listen<MouseEvent>("mouseover", (event) => {
+      if (this.rowAt(event.target) !== this.under) this.hover(undefined);
+    });
     element.addEventListener("mouseleave", () => this.hover(undefined));
     this.box.addEventListener("scroll", this.scrolled, { passive: true });
     element.addEventListener("focus", () => {

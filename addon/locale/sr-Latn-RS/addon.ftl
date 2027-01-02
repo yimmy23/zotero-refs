@@ -272,6 +272,7 @@ note-partial = Ovaj spisak još nije potpun
 note-unsure = Neke stavke su možda pogrešno razdvojene. Uporedite ih s PDF-om.
 note-unreviewed = Provera pomoću VI nije završena. Ovo su stavke pročitane na ovom računaru.
 note-loose = Ispravke koje ne odgovaraju nijednoj stavci ovog spiska: { $count }. Nalaze se pod „Još“.
+note-unsaved = Ispravka nije sačuvana: u datoteku { $file } ne može da se upiše ili je iz novije verzije Refs-a.
 
 # when there is nothing to show
 read-now = Pročitaj sada
