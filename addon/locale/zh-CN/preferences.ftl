@@ -28,7 +28,7 @@ pref-split-vertically =
     .label = 垂直
 
 pref-group-sections = 文献发现
-pref-citationsPageSize = “被引用”每页条数
+pref-citationsPageSize = “施引文献”每页条数
 
 pref-group-network = 网络
 pref-email = 联系邮箱

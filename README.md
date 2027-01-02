@@ -4,7 +4,7 @@
 
 看清一篇论文建立在哪些工作上、之后又是谁引用了它。
 
-Refs 是面向 **Zotero 10 和 11** 的插件，源码公开，非商业用途免费。它在右侧栏加一个“引文脉络”区段，把参考文献、被引用和推荐放在一起。可以单独使用，装了 [Zest](https://github.com/yimmy23/zotero-zest) 时两边会互相读取和跳转。
+Refs 是面向 **Zotero 10 和 11** 的插件，源码公开，非商业用途免费。它在右侧栏加一个“引文脉络”区段，把参考文献、施引文献和推荐文献放在一起。可以单独使用，装了 [Zest](https://github.com/yimmy23/zotero-zest) 时两边会互相读取和跳转。
 
 ## 安装
 
@@ -16,11 +16,11 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 **参考文献。** 打开条目就自动读取。PDF 里印出来的条目决定顺序和编号，Crossref、Semantic Scholar、OpenAlex 和知网补上 DOI、作者和刊名。没有 PDF 时只用网上的结果，离线时只用 PDF。PDF 不用先打开，点“读取 PDF”就行。
 
-**被引用。** 先列出文库里引用了它的论文，再分页列出网上查到的。
+**施引文献。** 先列出文库里引用了它的论文，再分页列出网上查到的。
 
-**推荐。** 先列出已在 Zotero 里关联的条目，再合并 OpenAlex 和 Semantic Scholar 的推荐，两边都推荐的排在前面。
+**推荐文献。** 先列出已在 Zotero 里关联的条目，再合并 OpenAlex 和 Semantic Scholar 的推荐，两边都推荐的排在前面。
 
-**引文脉络页。** 点区段标题旁的时间线按钮，按年份看它引用了谁、谁引用了它，拖动可以只看一段年份，选中一篇就能接着往下看。装了 Zest 时它是 Zest 工作台里的一页，没有装时是一个单独的窗口。
+**引文脉络页。** 点区段标题旁的**引文脉络**按钮，用一张图看它引用了谁、谁引用了它。**星图**按年份和被引次数排布，**弧线**画出这些文献之间的每一次引用，可以随时切换。拖动可以只看一段年份，选中一篇就能接着往下看。装了 Zest 时它是 Zest 工作台里的一页，没有装时是一个单独的窗口。
 
 **库内引用。** 每条文献会显示你的文库里有几篇引用了它，以及本文正文提到它几次。只统计 Refs 读过列表的论文。
 
@@ -30,12 +30,12 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 | ----------------------- | ---------------------------------------------------------- |
 | 单击，或空格            | 看详情：题名、作者、摘要、来源链接和翻译                   |
 | 双击，或回车            | 已在文库的打开 PDF，没有的打开网页                         |
-| 右键                    | 加入文库、关联、复制引文、改正这条引文、在 PDF 里查看等    |
+| 右键                    | 加入文库、关联、复制引文、修正这条引文、在 PDF 里查看等    |
 | `/`                     | 搜索                                                       |
 | 区段标题旁的“更多”      | 排序、筛选、复制整份列表、全部加入文库、重新读取、紧凑列表 |
 | 正文里按住 Alt 点击引文 | 在分栏里打开目标，保留阅读位置                             |
 
-改正过的引文单独保存，重新读取后仍然有效。撤稿的文献有红色标记，加入前会再次确认。
+修正过的引文单独保存，重新读取后仍然有效。撤稿的文献有红色标记，加入前会再次确认。
 
 完整说明见[使用教程](docs/guide.zh-CN.md)。
 
@@ -85,7 +85,7 @@ On Zotero 7 to 9, use [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 **Related** lists items you related in Zotero first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend comes first.
 
-**The citation trail page** opens from the timeline button beside the section title. It lays out by year whom a paper cites and who cites it. Drag to see only some years, and choose a paper to go on from there. With Zest it is a page of the Zest workbench, without it a window of its own.
+**The citation trail page** opens from the **Citation trail** button beside the section title. It shows in one picture whom a paper cites and who cites it. The **star map** places papers by year and by how often they are cited, and **arcs** draw every citation among them. Switch whenever you like, drag to see only some years, and choose a paper to go on from there. With Zest it is a page of the Zest workbench, without it a window of its own.
 
 **Citations within your library.** Each entry shows how many papers of your library cite it and how often this paper mentions it. Only papers whose list Refs has read are counted.
 

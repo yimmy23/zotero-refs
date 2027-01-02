@@ -40,6 +40,9 @@ const ROW_SELECT =
   "id,doi,title,display_name,publication_year,primary_location," +
   "cited_by_count,ids,open_access,type,is_retracted";
 
+/** Who cites whom, and nothing else. */
+const LINK_SELECT = "id,doi,ids,cited_by_count,referenced_works";
+
 /** OpenAlex takes up to 100 values in one filter and returns 100 a page. */
 const BATCH = 100;
 /** Long DOIs end a batch earlier, so that the address stays acceptable. */
@@ -254,49 +257,39 @@ export async function getWorksBatch(
 }
 
 /** The filter that finds a paper, and its value. */
-function lookupKey(ids: Identifiers): [filter: string, value: string] | null {
+function lookupKey(ids: Identifiers): string | undefined {
   const doi = identifierKey("DOI", ids.DOI || arXivDOI(ids) || "");
   // `|` and `,` separate values and filters. One of them, or something that
   // is no DOI at all, would spoil the answer for all the others.
-  if (/^10\.\d{4,9}\/[^\s|,]+$/.test(doi)) return ["doi", doi];
+  if (/^10\.\d{4,9}\/[^\s|,]+$/.test(doi)) return `doi:${doi}`;
   const pmid = identifierKey("PMID", ids.PMID || "");
-  return /^\d{1,9}$/.test(pmid) ? ["pmid", pmid] : null;
-}
-
-/** What a lookup of many papers brought. */
-export interface WorkLookup {
-  /** In the order of the question; undefined where OpenAlex knows nothing. */
-  works: Array<RefItem | undefined>;
-  /** False when a request failed, so that asking again may bring more. */
-  complete: boolean;
+  return /^\d{1,9}$/.test(pmid) ? `pmid:${pmid}` : undefined;
 }
 
 /**
- * Look many papers up at once by DOI or PubMed ID, a hundred per request.
- * Only a paper that is `nameless` needs its authors; their affiliations make
- * up most of an answer.
+ * Ask about many papers at once, a hundred per request. `keys` name them,
+ * and `take` gets each record with the places of the keys it answers. False
+ * when a request failed, so that asking again may bring more.
  */
-export async function lookUpWorks(
-  papers: Array<{ identifiers: Identifiers; nameless?: boolean }>,
-  options: SourceRequestOptions = {},
-): Promise<WorkLookup> {
-  const works: WorkLookup["works"] = papers.map(() => undefined);
+async function askMany(
+  keys: ReadonlyArray<string | undefined>,
+  select: (rows: number[]) => string,
+  take: (work: any, rows: number[]) => void,
+  options: SourceRequestOptions,
+): Promise<boolean> {
   // Several entries can name one paper.
-  const wanted = new Map<string, { rows: number[]; nameless: boolean }>();
-  papers.forEach(({ identifiers, nameless }, row) => {
-    const key = lookupKey(identifiers)?.join(":");
+  const wanted = new Map<string, number[]>();
+  keys.forEach((key, row) => {
     if (!key) return;
-    const entry = wanted.get(key);
-    if (entry) {
-      entry.rows.push(row);
-      entry.nameless ||= !!nameless;
-    } else wanted.set(key, { rows: [row], nameless: !!nameless });
+    const rows = wanted.get(key);
+    if (rows) rows.push(row);
+    else wanted.set(key, [row]);
   });
-  const batches: Array<{ filter: string; values: string[]; names: boolean }> =
+  const batches: Array<{ filter: string; values: string[]; rows: number[] }> =
     [];
-  for (const filter of ["doi", "pmid"]) {
+  for (const filter of ["openalex_id", "doi", "pmid"]) {
     let length = Infinity;
-    for (const [key, { nameless }] of wanted) {
+    for (const [key, rows] of wanted) {
       if (!key.startsWith(`${filter}:`)) continue;
       const value = encodeURIComponent(key.slice(filter.length + 1));
       let batch = batches.at(-1);
@@ -305,20 +298,20 @@ export async function lookUpWorks(
         batch.values.length >= BATCH ||
         length + value.length > MAX_VALUES_LENGTH
       ) {
-        batch = { filter, values: [], names: false };
+        batch = { filter, values: [], rows: [] };
         batches.push(batch);
         length = 0;
       }
       batch.values.push(value);
-      batch.names ||= nameless;
+      batch.rows.push(...rows);
       length += value.length + 1;
     }
   }
   const answers = await Promise.all(
-    batches.map(({ filter, values, names }) =>
+    batches.map(({ filter, values, rows }) =>
       getJSON(
         `${BASE}/works?filter=${filter}:${values.join("|")}&per-page=${BATCH}` +
-          `&select=${ROW_SELECT}${names ? ",authorships" : ""}`,
+          `&select=${select(rows)}`,
         options,
       ),
     ),
@@ -331,18 +324,92 @@ export async function lookUpWorks(
     }
     for (const work of answer.results) {
       try {
-        const ref = mapWork(work);
-        for (const [kind, value] of [
-          ["doi", identifierKey("DOI", ref.identifiers.DOI || "")],
-          ["pmid", ref.identifiers.PMID || ""],
-        ])
-          for (const row of wanted.get(`${kind}:${value}`)?.rows ?? [])
-            works[row] ??= ref;
+        const names = [
+          `openalex_id:${bareId(work.id)}`,
+          `doi:${identifierKey("DOI", stripDOI(work.doi) || "")}`,
+          `pmid:${extractPMID(work.ids?.pmid) || ""}`,
+        ];
+        const rows = names.flatMap((name) => wanted.get(name) ?? []);
+        if (rows.length) take(work, rows);
       } catch (error) {
         ztoolkit.log("[openalex] invalid record in a lookup", error);
       }
     }
   }
+  return complete;
+}
+
+/** What a lookup of many papers brought. */
+export interface WorkLookup {
+  /** In the order of the question; undefined where OpenAlex knows nothing. */
+  works: Array<RefItem | undefined>;
+  /** False when a request failed, so that asking again may bring more. */
+  complete: boolean;
+}
+
+/**
+ * Look many papers up at once by DOI or PubMed ID. Only a paper that is
+ * `nameless` needs its authors; their affiliations make up most of an answer.
+ */
+export async function lookUpWorks(
+  papers: Array<{ identifiers: Identifiers; nameless?: boolean }>,
+  options: SourceRequestOptions = {},
+): Promise<WorkLookup> {
+  const works: WorkLookup["works"] = papers.map(() => undefined);
+  const complete = await askMany(
+    papers.map(({ identifiers }) => lookupKey(identifiers)),
+    (rows) =>
+      rows.some((row) => papers[row].nameless)
+        ? `${ROW_SELECT},authorships`
+        : ROW_SELECT,
+    (work, rows) => {
+      const ref = mapWork(work);
+      for (const row of rows) works[row] ??= ref;
+    },
+    options,
+  );
+  return { works, complete };
+}
+
+/** What a paper cites, by the ids of OpenAlex. */
+export interface CitedWorks {
+  id?: string;
+  /** How often the paper itself is cited. */
+  cited?: number;
+  cites: readonly string[];
+}
+
+const citedKey = (ids: Identifiers) =>
+  /^W\d+$/.test(ids.openAlex ?? "")
+    ? `openalex_id:${ids.openAlex}`
+    : lookupKey(ids);
+
+/** Is there a name by which OpenAlex may know the paper? */
+export const canLookUp = (ids: Identifiers) => !!citedKey(ids);
+
+/** Look up what each of these papers cites. */
+export async function lookUpCited(
+  papers: Identifiers[],
+  options: SourceRequestOptions = {},
+): Promise<{ works: Array<CitedWorks | undefined>; complete: boolean }> {
+  const works: Array<CitedWorks | undefined> = papers.map(() => undefined);
+  const complete = await askMany(
+    papers.map(citedKey),
+    () => LINK_SELECT,
+    ({ id, cited_by_count: cited, referenced_works: cites }, rows) => {
+      const work: CitedWorks = {
+        id: bareId(id),
+        cited: typeof cited === "number" ? cited : undefined,
+        cites: Array.isArray(cites)
+          ? cites.flatMap((one: unknown) =>
+              typeof one === "string" ? (bareId(one) ?? []) : [],
+            )
+          : [],
+      };
+      for (const row of rows) works[row] ??= work;
+    },
+    options,
+  );
   return { works, complete };
 }
 

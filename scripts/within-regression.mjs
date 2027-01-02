@@ -52,10 +52,10 @@ const tests = [
       await until(() => app.rows()[0].startsWith("# "));
       const rows = app.rows();
       assert.deepEqual(rows.slice(0, 5), [
-        "# 文库里的（2）",
+        "# 文库中的（2）",
         "A review that cites the host",
         "Citing paper 1",
-        "# 网上查到的",
+        "# 在线查到的",
         "Citing paper 2",
       ]);
       assert.equal(rows.filter((row) => row === "Citing paper 1").length, 1);
@@ -89,10 +89,10 @@ const tests = [
       app.turn(1);
       await until(() => app.rows().length && !app.busy());
       assert.deepEqual(app.rows(), [
-        "# 文库里的（1）",
+        "# 文库中的（1）",
         "A review that cites the host",
       ]);
-      assert.deepEqual(app.foot(), ["没连上，暂时不知道谁引用了它", "重试"]);
+      assert.deepEqual(app.foot(), ["连接失败，暂时无法查询施引文献", "重试"]);
     },
   ],
   [

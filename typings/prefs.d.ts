@@ -32,6 +32,7 @@ declare namespace _ZoteroTypes {
       "CNKI.token": string;
       "rowHelpSeen": boolean;
       "compactList": boolean;
+      "trailView": string;
       "snow": boolean;
     };
   }

@@ -52,7 +52,9 @@ export function nameOf(ref: RefItem): string {
     : collapseText(titleOf(ref) ?? printedOf(ref));
 }
 
-export const citedText = ({ citationCount: count }: RefItem) =>
+export const citedText = ({
+  citationCount: count,
+}: Pick<RefItem, "citationCount">) =>
   count === undefined ? "" : getString("row-cited", { args: { count } });
 
 /** Its place in the printed list, where that is known. */

@@ -23,6 +23,14 @@ export const shortNumber = (count: number) =>
         (locale) => new Intl.NumberFormat(locale, { notation: "compact" }),
       ).format(count);
 
+/**
+ * About how wide a text is, in em. Chinese, Japanese and Korean letters are as
+ * wide as high, others about half of that.
+ */
+export const roughWidth = (text: string) =>
+  text.replace(/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7ff\uf900-\uff60]/g, "xx")
+    .length * 0.56;
+
 const DAY = 24 * 60 * 60 * 1000;
 const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 

@@ -5,33 +5,45 @@ import { keysOf, workOf } from "../core/workKeys";
 import { citingPapers, entryFor, papersRead } from "../model/citedWithin";
 import { itemRef } from "../model/citations";
 import { holdingOf, noteHolding } from "../model/holdings";
+import { askLinks, unasked } from "../model/links";
+import { mayAsk } from "../model/list";
 import { knownReferences } from "../model/references";
-import { yearOfPaper } from "../model/timeline";
-import type { Dot, Years } from "../model/timeline";
+import { dotsOf, sceneOf } from "../model/scene";
+import type { Listed, Scene } from "../model/scene";
+import { yearOfPaper } from "../model/years";
+import type { Years } from "../model/years";
 import { numberText } from "../utils/format";
 import { guard } from "../utils/guard";
 import { getString } from "../utils/locale";
-import { captureLibrarySelection } from "../utils/window";
-import { button } from "./buttons";
+import { getPref, setPref } from "../utils/prefs";
+import {
+  captureLibrarySelection,
+  clearTimeout,
+  setTimeout,
+} from "../utils/window";
+import { button, tabs } from "./buttons";
 import { Details } from "./details";
 import { el, take } from "./dom";
+import type { Child } from "./dom";
 import { hueClass } from "./hues";
 import { relationMark, statusMark } from "./marks";
 import { Pane } from "./pane";
 import { authorYear, journalOf, titleOf } from "./paperText";
-import type { Relation } from "./sheet";
-import { Timeline, timelineCSS } from "./timeline";
+import { TrailPicture, trailPictureCSS, VIEWS } from "./trailPicture";
+import type { View } from "./trailPicture";
 import { readingOf } from "./zest";
 
 /** Papers of the library that are named in the column; more are counted. */
 const CITERS = 30;
+/** Who cites whom is asked once all lists are there, or after this long. */
+const PATIENCE = 5000;
 /** How far back one can go. */
 const STEPS = 50;
 
 /**
  * 引文脉络: what a paper builds on, who took it up afterwards and what of all
  * that is missing in the library. The three lists are the ones of the side
- * pane, here as a table below a line of time, with one paper in full beside
+ * pane, here as a table below a picture of them, with one paper in full beside
  * it. From each paper the trail goes on to the next one.
  */
 export class Trail {
@@ -39,10 +51,13 @@ export class Trail {
   private readonly title: HTMLElement;
   private readonly back: HTMLButtonElement;
   private readonly show: HTMLButtonElement;
+  /** The picture and what is said below it. */
+  private readonly figure: HTMLElement;
   private readonly legend: HTMLElement;
   private readonly aside: HTMLElement;
   private readonly empty: HTMLElement;
-  private readonly line: Timeline;
+  private readonly picture: TrailPicture;
+  private readonly views;
   private readonly pane: Pane;
   private details?: Details;
   private subject?: Subject;
@@ -52,6 +67,13 @@ export class Trail {
   private years?: Years;
   private readonly steps: Subject[] = [];
   private said = "";
+  /** Leads from each row to the dot that stands for it. */
+  private drawn = new Map<RefItem, RefItem>();
+  /** OpenAlex is being asked who cites whom around this paper. */
+  private asking?: Subject;
+  /** It did not answer. Only a click asks it again. */
+  private unanswered = false;
+  private timer?: number;
 
   constructor(
     private readonly doc: Document,
@@ -84,15 +106,36 @@ export class Trail {
       el(doc, "b", "", getString("trail-empty")),
       el(doc, "p", "", getString("trail-empty-hint")),
     );
-    this.line = new Timeline(doc, {
-      pick: ({ ref, relation }) => this.pane.point(relation, ref),
+    this.picture = new TrailPicture(doc, {
+      pick: (dot) =>
+        dot ? this.pane.point(dot.relation!, dot.ref) : this.pane.unpoint(),
+      open: ({ relation, ref }) => {
+        this.pane.point(relation!, ref);
+        this.pane.openPaper(ref);
+      },
+      menu: ({ relation, ref }, event) => {
+        this.pane.point(relation!, ref);
+        this.pane.menu(event);
+      },
       limit: (years) => this.limit(years),
     });
+    this.views = tabs<View>(doc, getString("trail-view"), (view) => {
+      setPref("trailView", view);
+      this.paint();
+    });
+    this.figure = el(
+      doc,
+      "div",
+      "refs-trail-picture",
+      this.picture.element,
+      this.legend,
+    );
     this.pane = new Pane(doc, {
       main: host.main,
       follow: (ref) => this.follow(ref),
       choose: (ref) => this.choose(ref),
       changed: () => this.paint(),
+      hover: (ref) => this.picture.light(ref && (this.drawn.get(ref) ?? ref)),
       years: () => this.years,
       unlimited: () => this.limit(undefined),
       identify: () => this.reveal(),
@@ -109,14 +152,10 @@ export class Trail {
         el(doc, "h1", "", getString("trail")),
         this.title,
         this.show,
+        el(doc, "span", "refs-space"),
+        this.views.element,
       ),
-      el(
-        doc,
-        "main",
-        "refs-trail-main",
-        el(doc, "div", "refs-trail-line", this.line.element, this.legend),
-        this.pane.element,
-      ),
+      el(doc, "main", "refs-trail-main", this.figure, this.pane.element),
       this.aside,
       this.empty,
     );
@@ -144,6 +183,7 @@ export class Trail {
       this.own = subject.ref ?? itemRef(subject.item!);
       if (subject.item) noteHolding(this.own, subject.item);
       this.chosen = this.years = undefined;
+      this.unanswered = false;
       this.pane.show(subject);
       this.host.titled?.(subjectTitle(subject));
       if (subject.item) this.host.chose?.(subject.item);
@@ -195,100 +235,137 @@ export class Trail {
     this.paint();
   }
 
-  /**
-   * One dot for a paper, whichever lists have it: a recommendation is often
-   * one of the references, too. The first list that has it gives the colour.
-   * `drawn` leads from each row of a later list to the dot that stands for it.
-   */
-  private dots() {
-    const dots: Array<Dot<Relation>> = [];
-    const drawn = new Map<RefItem, RefItem>();
-    const known = new Map<string, RefItem>();
-    for (const { relation, refs } of this.pane.lists()) {
-      const fresh: Array<[name: string, ref: RefItem]> = [];
-      for (const ref of refs) {
-        const item = holdingOf(ref)?.item;
-        const names = keysOf(workOf(ref));
-        if (item) names.push(`item:${item.id}`);
-        const twin = names.map((name) => known.get(name)).find(Boolean);
-        if (twin) drawn.set(ref, twin);
-        else dots.push({ ref, relation, held: !!item });
-        for (const name of names) fresh.push([name, twin ?? ref]);
+  /** Ask who cites whom, as far as nobody knows it yet. */
+  private async lookUpLinks(subject: Subject) {
+    this.asking = subject;
+    this.unanswered = false;
+    const current = () => addon.data.alive && this.subject === subject;
+    let complete = false;
+    try {
+      // Every list would be a question of its own.
+      const end = Date.now() + PATIENCE;
+      do await Zotero.Promise.delay(300);
+      while (
+        current() &&
+        Date.now() < end &&
+        this.pane.lists().some(({ coming }) => coming)
+      );
+      if (!current()) return;
+      const { dots } = dotsOf(this.pane.lists());
+      complete = await askLinks([this.own!, ...dots.map(({ ref }) => ref)]);
+    } catch (error) {
+      ztoolkit.log("[trail] nobody says who cites whom", error);
+    } finally {
+      // By now it may be about another paper, which is asked about anew.
+      if (this.asking === subject) this.asking = undefined;
+      if (current()) {
+        this.unanswered = !complete;
+        this.paint();
       }
-      // Rows of one list are all drawn, as the table shows them all.
-      for (const [name, ref] of fresh)
-        if (!known.has(name)) known.set(name, ref);
     }
-    return { dots, drawn };
   }
 
   private paint() {
     // The lists report while they are being made.
     if (!this.pane) return;
-    const { doc, subject, own, legend, element } = this;
+    const { subject, own, element } = this;
     element.classList.toggle("is-empty", !subject);
     this.back.hidden = !this.steps.length;
     this.show.hidden = !subject?.item;
-    if (!subject || !own) return;
+    if (!subject || !own) {
+      this.views.element.hidden = true;
+      return;
+    }
     this.title.textContent = [authorYear(own), journalOf(own)]
       .filter(Boolean)
       .join(" · ");
     this.title.title = titleOf(own) ?? "";
-    const { dots, drawn } = this.dots();
-    this.line.show({
-      dots,
-      own: yearOfPaper(own),
-      years: this.years,
-      chosen: this.chosen && (drawn.get(this.chosen) ?? this.chosen),
+    // The lists report every little thing. It is drawn once they are quiet.
+    this.timer ??= setTimeout(
+      guard("trail.draw", () => {
+        this.timer = undefined;
+        this.draw();
+      }),
+      30,
+    );
+  }
+
+  private draw() {
+    const { subject, own, years, chosen } = this;
+    if (!subject || !own) return;
+    const lists = this.pane.lists();
+    const { dots, drawn } = dotsOf(lists);
+    this.drawn = drawn;
+    const open =
+      dots.length > 0 &&
+      unasked([own, ...dots.map(({ ref }) => ref)]).length > 0;
+    if (open && this.asking !== subject && !this.unanswered && mayAsk(subject))
+      void this.lookUpLinks(subject);
+    const asking = this.asking === subject;
+    const coming = lists.some((list) => list.coming);
+    const scene = sceneOf(subject, own, lists, dots, asking);
+    const view = viewNow();
+    this.views.show(
+      VIEWS.map((value) => ({ value, label: getString(`trail-${value}`) })),
+      view,
+    );
+    // Without a year there is no place for a paper.
+    this.views.element.hidden = this.figure.hidden = !dots.length && !coming;
+    this.picture.show({
+      ...scene,
+      view,
+      years,
+      chosen: chosen && (drawn.get(chosen) ?? chosen),
+      busy: coming || asking,
     });
-    const counts = this.pane.lists().map(({ relation, refs, total }) => {
+    this.explain(lists, { view, size: scene.size, asks: open && !asking });
+  }
+
+  /** The line below the picture. */
+  private explain(
+    lists: readonly Listed[],
+    { view, size, asks }: { view: View; size: Scene["size"]; asks: boolean },
+  ) {
+    const { doc, years, legend } = this;
+    const counts = lists.map(({ relation, refs, total = 0 }) => {
       const placed = refs.length;
       const dated = refs.filter((ref) => yearOfPaper(ref)).length;
       return { relation, placed, dated, total };
     });
-    const said = JSON.stringify([counts, this.years]);
+    const said = JSON.stringify([counts, years, view, size, asks]);
     if (said === this.said) return;
     this.said = said;
-    const { years } = this;
-    legend.replaceChildren(
-      ...counts
-        .filter(({ placed }) => placed)
-        .map(({ relation, placed, dated, total = 0 }) => {
-          const mark = el(
-            doc,
-            "span",
-            "",
-            relationMark(doc, relation),
-            `${getString(`tab-${relation}`)} `,
-            el(
-              doc,
-              "b",
-              "",
-              total > placed
-                ? `${numberText(placed)} / ${numberText(total)}`
-                : numberText(placed),
-            ),
-          );
-          if (dated < placed)
-            mark.title = getString("trail-undated", {
-              args: { count: placed - dated },
-            });
-          return mark;
-        }),
-      el(
-        doc,
-        "span",
-        "",
-        el(doc, "span", `refs-dot ${hueClass("gray")}`),
-        getString("trail-held"),
-      ),
-      el(
-        doc,
-        "span",
-        "",
-        el(doc, "span", `refs-dot is-hollow ${hueClass("gray")}`),
-        getString("trail-absent"),
-      ),
+    const entry = (mark: HTMLElement, ...words: Child[]) =>
+      el(doc, "span", "", mark, ...words);
+    const gray = (name: string) =>
+      el(doc, "span", `refs-dot ${name} ${hueClass("gray")}`);
+    const parts: Child[] = counts
+      .filter(({ placed }) => placed)
+      .map(({ relation, placed, dated, total }) => {
+        const number =
+          total > placed
+            ? `${numberText(placed)} / ${numberText(total)}`
+            : numberText(placed);
+        const line = entry(
+          relationMark(doc, relation),
+          `${getString(`tab-${relation}`)} `,
+          el(doc, "b", "", number),
+        );
+        if (dated < placed)
+          line.title = getString("trail-undated", {
+            args: { count: placed - dated },
+          });
+        return line;
+      });
+    const hints = [
+      view === "arcs"
+        ? getString("trail-arc")
+        : size && getString(`trail-size-${size}`),
+      getString("trail-drag"),
+    ];
+    parts.push(
+      entry(gray(""), getString("trail-held")),
+      entry(gray("is-hollow"), getString("trail-absent")),
       el(doc, "span", "refs-space"),
       years
         ? button(doc, {
@@ -303,8 +380,18 @@ export class Trail {
             }),
             run: () => this.limit(undefined),
           })
-        : el(doc, "span", "refs-trail-hint", getString("trail-drag")),
+        : el(doc, "span", "refs-trail-hint", hints.filter(Boolean).join(" · ")),
+      asks &&
+        button(doc, {
+          kind: "link",
+          label: getString("trail-ask-links"),
+          run: () => {
+            if (this.subject) void this.lookUpLinks(this.subject);
+            this.paint();
+          },
+        }),
     );
+    legend.replaceChildren(...parts.flatMap((part) => part || []));
   }
 
   // ---------- one paper in full ----------
@@ -412,20 +499,32 @@ export class Trail {
     await this.open(item, entry);
   }
 
+  /** Zotero's letters have another size. */
+  resized() {
+    this.picture.resized();
+  }
+
   focus() {
     this.pane.focus();
   }
 
   dispose() {
-    this.details?.dispose();
-    this.line.dispose();
+    // What the lists still report is about nothing now.
+    this.subject = undefined;
+    clearTimeout(this.timer);
     this.pane.dispose();
+    this.details?.dispose();
+    this.picture.dispose();
     this.element.remove();
   }
 }
 
+/** The one that was last looked at. */
+const viewNow = (): View =>
+  VIEWS.find((view) => view === getPref("trailView")) ?? VIEWS[0];
+
 export const trailCSS = `
-${timelineCSS}.refs-trail {
+${trailPictureCSS}.refs-trail {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 24.3em;
   height: 100%;
@@ -447,7 +546,7 @@ ${timelineCSS}.refs-trail {
 .refs-trail-bar > .refs-button:first-child { margin-inline-start: -7px; }
 .refs-trail-paper { min-width: 0; margin-inline-end: 4px; overflow: hidden; color: var(--refs-note); text-overflow: ellipsis; white-space: nowrap; }
 .refs-trail-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.refs-trail-line { flex: none; padding: 9px 14px 6px; border-block-end: 1px solid var(--fill-quarternary); }
+.refs-trail-picture { flex: none; padding: 9px 14px 6px; border-block-end: 1px solid var(--fill-quarternary); }
 .refs-trail-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; color: var(--refs-note); font-size: var(--refs-font-small); line-height: 1.42; }
 .refs-trail-legend > span > .refs-dot { margin-inline-end: 5px; }
 .refs-trail-legend b { color: var(--fill-primary); font-weight: 500; font-variant-numeric: tabular-nums; }

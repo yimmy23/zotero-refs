@@ -198,8 +198,8 @@ const tests = [
       assert.equal(question.title, "把 8 篇加入文库？");
       assert.equal(question.yes, "加入 8 篇");
       assert.deepEqual(question.text.split("\n"), [
-        "会放进“免疫治疗”，并和本文关联。",
-        "PDF 按 Zotero 的设置下载。中途可以停止，已经加入的会留下。",
+        "会放进“免疫治疗”，并与本文关联。",
+        "PDF 按 Zotero 的设置下载。可以中途停止，已加入的会保留。",
         "其中 1 篇已撤稿。",
       ]);
       const waiting = [];
@@ -220,11 +220,11 @@ const tests = [
       assert.deepEqual(app.said(), ["正在加入文库 1 / 8 [停止]"]);
       await until(() => app.slots().slice(0, 2).join() === "held,working");
       app.press("停止");
-      assert.deepEqual(app.said(), ["正在停止，先做完这一篇"]);
+      assert.deepEqual(app.said(), ["正在停止，完成当前这一篇后结束"]);
       waiting.shift()();
       await batch;
       assert.deepEqual(app.said(), [
-        "已停止，加入了 2 篇，还剩 6 篇 [撤销] [关闭]",
+        "已停止，已加入 2 篇，剩余 6 篇 [撤销] [关闭]",
       ]);
       assert.equal(app.created().length, 2);
       assert.equal(actions.isAdding(list), false);
@@ -258,7 +258,7 @@ const tests = [
       assert.equal(app.said().length, 1);
       assert.match(
         app.said()[0],
-        /^没能加入 Test A\. Trial.* \[重试\] \[关闭\]$/,
+        /^未能加入 Test A\. Trial.* \[重试\] \[关闭\]$/,
       );
       fail = false;
       app.press("重试");
@@ -272,7 +272,7 @@ const tests = [
       app.box.show([...refs]);
       await app.holdings.takeStock(app.list);
       await actions.addPapers(place, more);
-      assert.deepEqual(app.said(), ["3 篇都没能加入 [查看这 3 篇] [关闭]"]);
+      assert.deepEqual(app.said(), ["3 篇均未能加入 [查看这 3 篇] [关闭]"]);
       app.press("查看这 3 篇");
       assert.deepEqual(app.box.selection.all(), more);
       place.notices.clear();
@@ -280,7 +280,7 @@ const tests = [
         /[56]$/.test(ids.DOI) ? null : app.paper({ title: "x", ...ids });
       await actions.addPapers(place, more);
       assert.deepEqual(app.said(), [
-        "加入了 1 篇，2 篇没成功 [查看这 2 篇] [关闭]",
+        "已加入 1 篇，2 篇失败 [查看这 2 篇] [关闭]",
       ]);
     },
   ],
@@ -340,7 +340,7 @@ const tests = [
       await actions.unlinkPapers(place, list.refs);
       assert.equal(
         app.asked.windows[0].lines[0].text,
-        "《Host paper》：已取消和 Test 2001 的关联",
+        "《Host paper》：已取消与 Test 2001 的关联",
       );
     },
   ],
@@ -535,7 +535,7 @@ const tests = [
       const { actions, place, asked } = app;
       const looking = actions.openPage(place, refs[0]);
       await app.settle(560);
-      assert.deepEqual(app.said(), ["正在找它的网页"]);
+      assert.deepEqual(app.said(), ["正在查找它的网页"]);
       await looking;
       assert.deepEqual(app.said(), []);
       assert.deepEqual(asked.urls.splice(0), [
@@ -543,9 +543,9 @@ const tests = [
       ]);
       await actions.openPage(place, refs[1]);
       assert.deepEqual(app.said(), [
-        "没找到 Test 2006 的网页 [在谷歌学术里搜]",
+        "未找到 Test 2006 的网页 [在谷歌学术中搜索]",
       ]);
-      app.press("在谷歌学术里搜");
+      app.press("在谷歌学术中搜索");
       assert.deepEqual(asked.urls, [
         "https://scholar.google.com/scholar?q=Trial%20number%206",
       ]);
@@ -625,12 +625,12 @@ const tests = [
         "加入文库并关联",
         "加入到分类",
         "-",
-        "看它的引文",
-        "在 PDF 里看第 1 条",
+        "查看它的引文脉络",
+        "在 PDF 中定位第 1 条",
         "打开网页 ↩",
         "-",
         "复制引文 ⌘C",
-        "改正这条引文… F2",
+        "修正这条引文… F2",
       ]);
       // Collections in their own order of names, inner ones a level deeper.
       const inner = app.pick("加入到分类");
@@ -645,18 +645,18 @@ const tests = [
         "在文库中显示",
         "取消关联",
         "-",
-        "看它的引文",
+        "查看它的引文脉络",
         "打开网页",
         "-",
         "复制引文 ⌘C",
-        "改正这条引文… F2",
+        "修正这条引文… F2",
       ]);
-      app.pick("看它的引文");
-      app.pick("改正这条引文…");
+      app.pick("查看它的引文脉络");
+      app.pick("修正这条引文…");
       assert.deepEqual(followed, [2, -2]);
       assert.deepEqual(lines(refs[2]).slice(0, 3), [
         "在文库中显示",
-        "和本文关联",
+        "与本文关联",
         "-",
       ]);
       assert.deepEqual(lines(refs[1], refs[2], refs[3]), [
@@ -670,7 +670,7 @@ const tests = [
       // A library shared for reading only.
       app.window.Zotero.Libraries.get = () => ({ editable: false });
       assert.deepEqual(lines(refs[3]).slice(0, 2), [
-        "看它的引文",
+        "查看它的引文脉络",
         "打开网页 ↩",
       ]);
       assert.deepEqual(lines(refs[1]).slice(0, 3), [
@@ -686,7 +686,7 @@ const tests = [
       const app = await stage([paper(1)]);
       app.actions.run(app.place, Promise.reject(new Error("broken")));
       await app.settle();
-      assert.deepEqual(app.said(), ["没有成功，请再试一次 [关闭]"]);
+      assert.deepEqual(app.said(), ["操作未成功，请重试 [关闭]"]);
       app.addon.data.alive = false;
       app.place.notices.clear();
       app.actions.run(app.place, Promise.reject(new Error("shutting down")));

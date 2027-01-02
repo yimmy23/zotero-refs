@@ -364,6 +364,45 @@ test("one lookup describes many papers, whatever they are known by", async () =>
   assert.doesNotMatch(f.calls[0].url.search, /authorships/);
 });
 
+test("who cites whom is asked for many papers at once, by whatever name they have", async () => {
+  const f = await fixture(({ url }) => {
+    const [kind, values] = url.searchParams.get("filter").split(":", 2);
+    return ok({
+      results:
+        kind === "openalex_id"
+          ? [
+              {
+                id: "https://openalex.org/W7",
+                cited_by_count: 4,
+                referenced_works: ["https://openalex.org/W8", null, 5],
+              },
+            ]
+          : [
+              { id: null, doi: null },
+              {
+                id: "https://openalex.org/W8",
+                doi: `https://doi.org/${values.split("|")[0]}`,
+                referenced_works: null,
+              },
+            ],
+    });
+  });
+  const { works, complete } = await f.lookUpCited([
+    { openAlex: "W7", DOI: "10.1000/seven" },
+    { DOI: "10.1000/EIGHT" },
+    { DOI: "10.1000/unknown" },
+    { ISBN: "9780000000000" },
+  ]);
+  assert.equal(complete, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(works)), [
+    { id: "W7", cited: 4, cites: ["W8"] },
+    { id: "W8", cites: [] },
+    null,
+    null,
+  ]);
+  assert.equal(f.calls.length, 2);
+});
+
 test("a lookup asks for a hundred papers at a time and says when a part is missing", async () => {
   let down = true;
   const f = await fixture(({ url }) => {

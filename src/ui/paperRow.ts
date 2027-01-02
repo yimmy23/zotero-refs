@@ -428,7 +428,7 @@ button.refs-row-number:hover { color: var(--refs-accent-word); text-decoration: 
 @container (min-width: 520px) {
   /* Columns that are empty in all of the list leave their room to the titles. */
   .is-compact .refs-list { --refs-cited: 0; --refs-mentions: 0; --refs-within: 0; }
-  .is-compact .refs-list:has(.refs-row-cited) { --refs-cited: 76px; }
+  .is-compact .refs-list:has(.refs-row-cited) { --refs-cited: calc(var(--refs-cited-width, 6) * var(--refs-font-small) + 10px); }
   .is-compact .refs-list:has(.refs-row-mentions) { --refs-mentions: 34px; }
   .is-compact .refs-list:has(.refs-row-within) { --refs-within: 38px; }
   .is-compact .refs-row { min-height: 22px; padding-block: 0; }

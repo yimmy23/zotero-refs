@@ -206,7 +206,7 @@ const tests = [
         text(row(1).querySelector(".refs-row-title")),
         /^Smith J\. Some printed line\. 2009\.?$/,
       );
-      assert.deepEqual(facts(1), ["没认出题名，先照原文显示"]);
+      assert.deepEqual(facts(1), ["未能识别题名，暂按原文显示"]);
       assert.deepEqual(facts(2), ["Reck", "N Engl J Med"]);
       assert.equal(text(row(2).querySelector(".refs-row-number")), "3");
       assert.deepEqual(facts(3), ["已撤稿", "Reck 2016", "被引 0"]);
@@ -243,7 +243,7 @@ const tests = [
       const { row, take } = papers(app, [reck(), reck({ page: 8, y: 300 })]);
       assert.equal(row(0).querySelector("[data-act=number]"), null);
       const number = row(1).querySelector("[data-act=number]");
-      assert.equal(number.title, "在 PDF 里看第 11 条");
+      assert.equal(number.title, "在 PDF 中定位第 11 条");
       app.click(number);
       assert.deepEqual(take(), [["act", "number", 1]]);
     },
@@ -276,7 +276,7 @@ const tests = [
       assert.deepEqual([0, 1, 2].map(tip), [
         "加入文库并关联",
         "已在文库",
-        "和本文关联",
+        "与本文关联",
       ]);
       app.click(row(0).querySelector("[data-act=slot]"));
       assert.deepEqual(take(), [["act", "slot", 0]]);
@@ -479,7 +479,7 @@ const tests = [
       const { box, take } = papers(app, refs);
       const head = app.document.createElement("div");
       head.className = "refs-group";
-      head.textContent = "PDF 里没读到，网上查到 2 条";
+      head.textContent = "PDF 中未识别，在线来源另有 2 条";
       box.show(refs, new Map([[refs[2], head]]));
       assert.equal(head.nextElementSibling, box.viewOf(refs[2]).element);
       assert.equal(head.previousElementSibling, box.viewOf(refs[1]).element);
