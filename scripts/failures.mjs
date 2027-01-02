@@ -1,8 +1,8 @@
 // The record of failures, docs/failures.zh-CN.md, and what follows from it.
 // This file is the same in zotero-zest and zotero-refs.
-//   check         every case names a test that is there and runs (CI)
+//   (nothing)     every case names a test that is there and runs (CI)
 //   eyes          before a release: the list of what has to be looked at
-//   eyes --check  the list is done, and nothing has changed since
+//   eyes --check  the list is done, and nothing has changed since (eyes:check)
 import { execFileSync } from "node:child_process";
 import console from "node:console";
 import fs from "node:fs";
@@ -17,6 +17,7 @@ const LIST = ".scaffold/eyes.md";
 const OF_KIND = ["都查", "发布前看", "相关"];
 const OF_CASE = ["原因", "发现", "测试", "测不了"];
 const QUOTED = /`([^`]+)`/g;
+const TEST_FILE = /^(tests|scripts)\/[\w.-]+/;
 
 /** The kinds and their cases, up to the appendix, and what can't be read. */
 export function readRecord(page) {
@@ -27,7 +28,7 @@ export function readRecord(page) {
   let fields;
   for (const [at, text] of page.split("\n").entries()) {
     const line = at + 1;
-    if (text.startsWith("## 附")) break;
+    if (text.startsWith("## 附：")) break;
     if (text.startsWith("## ")) {
       kind = { title: text.slice(3).trim(), line, fields: {}, cases: [] };
       kinds.push(kind);
@@ -62,10 +63,14 @@ export function problems(page, { read, runs }) {
   const tested = ({ value, line }, title) => {
     const names = [...value.matchAll(QUOTED)]
       .map(([, code]) => code.split(" › "))
-      .filter(({ length }) => length > 1);
+      .filter(([file, name]) => name || TEST_FILE.test(file));
     if (!names.length)
       say(line, title, "no test is named. Write `file › name of the test`.");
     for (const [file, ...rest] of names) {
+      if (!rest.length) {
+        say(line, title, `write \`${file.split(" ")[0]} › name of the test\`.`);
+        continue;
+      }
       const name = rest.join(" › ");
       const source = read(file);
       if (source === undefined) say(line, title, `there is no file ${file}.`);
@@ -119,20 +124,32 @@ export function problems(page, { read, runs }) {
 }
 
 /** A test is a name in quotes, or a function. */
-function howItStands(source, name) {
+function howItStands(text, name) {
+  // one in a comment doesn't run
+  const source = text
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|#|\/?\*)/.test(line))
+    .join("\n");
   const there = ['"', "'", "`"].flatMap((mark) => [
     source.indexOf(`${mark}${name}${mark}`),
     source.indexOf(`${mark}ok - ${name}${mark}`),
   ]);
   const at = Math.max(...there);
-  if (at >= 0)
-    return /\.(skip|todo)\(\s*$/.test(source.slice(0, at)) ? "off" : "on";
+  if (at >= 0) {
+    const options = source.slice(source.indexOf(name, at) + name.length + 1);
+    return /\.(skip|todo)\(\s*$/.test(source.slice(0, at)) ||
+      /^\s*,\s*\{[^}]*\b(skip|todo): (?!false)/.test(options)
+      ? "off"
+      : "on";
+  }
   const plain = name.replace(/[^\w]/g, "");
-  return (
-    plain === name &&
-    new RegExp(`\\b(def|function) ${plain}\\b`).test(source) &&
-    "on"
-  );
+  const [found, before] =
+    (plain === name &&
+      source.match(
+        new RegExp(`((?:^ *@.*\\n)*)^.*\\b(?:def|function) ${plain}\\b`, "m"),
+      )) ||
+    [];
+  return found && (/@.*\bskip/.test(before) ? "off" : "on");
 }
 
 /** Its text; "" for a folder; undefined if it isn't there. */
@@ -179,8 +196,22 @@ function lastRelease() {
 /** Whether one of these files is in one of the places. */
 const touches = (files, places) =>
   files.some((file) =>
-    places.some((place) => file === place || file.startsWith(`${place}/`)),
+    places.some((place) =>
+      `${file}/`.startsWith(`${place}/`.replace("//", "/")),
+    ),
   );
+
+/** What differs from that commit, a renamed file under both of its names. */
+const changedSince = (commit, ...more) =>
+  lines(git("diff", "--name-only", "--no-renames", commit, ...more));
+
+const isHere = (commit) => {
+  try {
+    return !!git("cat-file", "-e", `${commit}^{commit}`) || true;
+  } catch {
+    return false;
+  }
+};
 
 /** Sentences that are new or changed: [before, after]. */
 export function sentences(diff) {
@@ -212,15 +243,19 @@ function makeList() {
   try {
     git("fetch", "--quiet", "--tags", "origin");
   } catch {
-    console.log("No connection: the releases known here are used.");
+    console.log(
+      "GitHub's tags can't be had: the releases known here are used.",
+    );
   }
+  // The list is about a commit; what comes after it makes the list an old one.
+  if (git("status", "--porcelain", "--", "src", "addon", PAGE))
+    return "Commit first: src, addon or the record has changes of its own.";
   const tag = lastRelease();
   const head = git("rev-parse", "HEAD");
-  const changed = lines(git("diff", "--name-only", tag));
+  const changed = changedSince(tag);
   const old = read(LIST) ?? "";
   const [, oldTag, at] = old.match(/<!-- (\S+) (\w+) -->/) ?? [];
-  const since =
-    oldTag === tag ? lines(git("diff", "--name-only", at)) : undefined;
+  const since = oldTag === tag && isHere(at) ? changedSince(at) : undefined;
   /** What was looked at stays done if nothing it is about has changed. */
   const line = (text, places) => {
     const done =
@@ -244,7 +279,7 @@ function makeList() {
 
   const silent = lines(git("rev-list", "--first-parent", `${tag}..HEAD`))
     .filter((commit) => {
-      const files = lines(git("diff", "--name-only", `${commit}^`, commit));
+      const files = changedSince(`${commit}^`, commit);
       return files.some(shipped) && !files.includes(PAGE);
     })
     .map((commit) => line(git("show", "-s", "--format=%h %s", commit), []));
@@ -253,8 +288,16 @@ function makeList() {
   try {
     before = git("show", `${tag}:${PAGE}`);
   } catch {
-    // The record is younger than that release: nothing in it counts as new.
-    before = page;
+    // The record is younger than that release: what it began with isn't new.
+    const first = git(
+      "log",
+      "--diff-filter=A",
+      "--format=%H",
+      "-1",
+      "--",
+      PAGE,
+    );
+    before = git("show", `${first}:${PAGE}`);
   }
   const known = readRecord(before).kinds.flatMap(({ cases }) => cases);
   const fresh = kinds
@@ -293,9 +336,9 @@ function makeList() {
 function unfinished() {
   const list = read(LIST);
   const [, tag, at] = list?.match(/<!-- (\S+) (\w+) -->/) ?? [];
-  if (!tag || tag !== lastRelease())
+  if (!tag || tag !== lastRelease() || !isHere(at))
     return "There is no list for this release. Run `npm run eyes`.";
-  if (lines(git("diff", "--name-only", at)).some(shipped))
+  if (changedSince(at).some((file) => shipped(file) || file === PAGE))
     return "Something has changed since the list was made. Run `npm run eyes` again.";
   const open = lines(list).filter((line) => line.startsWith("- [ ]"));
   return open.length
@@ -304,12 +347,23 @@ function unfinished() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [task = "check", how] = process.argv.slice(2);
-  const wrong = task === "check" ? problems(read(PAGE), { read, runs }) : [];
-  if (task === "eyes" && how === "--check") wrong.push(unfinished());
-  else if (task === "eyes") makeList();
-  const all = wrong.filter(Boolean);
-  for (const text of all) console.error(text);
-  if (all.length) process.exitCode = 1;
-  else if (task === "check") console.log(`${PAGE}: every case has its test`);
+  const task = process.argv.slice(2).join(" ");
+  const run = {
+    "": () => problems(read(PAGE), { read, runs }),
+    eyes: makeList,
+    "eyes --check": unfinished,
+  }[task];
+  let wrong;
+  try {
+    wrong = run ? [run() ?? []].flat() : [`There is no "${task}".`];
+  } catch (error) {
+    if (!error.spawnargs) throw error;
+    wrong = [
+      `${error.spawnargs.join(" ")} failed. In a shallow clone run \`git fetch --unshallow --tags\` first.`,
+    ];
+  }
+  for (const text of wrong) console.error(text);
+  if (wrong.length) process.exitCode = 1;
+  else if (!task) console.log(`${PAGE}: every case has its test`);
+  else if (run === unfinished) console.log("Everything has been looked at.");
 }

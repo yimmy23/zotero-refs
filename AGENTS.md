@@ -80,7 +80,7 @@ npm start         # dev build + hot reload in an ISOLATED Zotero profile
 
 1. bump `version` in `package.json` (semver) → `npm run build` (emits `refs.xpi` + `update.json` with the hash)
    Versions from 2.0 need Zotero 10. `zotero-plugin.config.ts` therefore keeps the entry of 1.5.1 in the feed: without it, Zotero 7 to 9 users of an older version are offered nothing.
-2. `npm run eyes` writes the short list of what has to be looked at in this version. Go through it in Zotero 10 and 11, tick it off, and don't release before `npm run eyes -- --check` passes.
+2. `npm run eyes` writes the short list of what has to be looked at in this version. Go through it in Zotero 10 and 11, tick it off, and don't release before `npm run eyes:check` passes.
 3. `gh release create vX.Y.Z .scaffold/build/refs.xpi --title "Refs X.Y.Z" --notes "…"`
 4. `gh release upload release .scaffold/build/update.json .scaffold/build/update-beta.json --clobber`
 5. verify: `curl -sL <update_url>` shows the new version; in the dev profile install the previous xpi and run `AddonManager` `findUpdates` → `updateAvailable` (see session notes for the probe).

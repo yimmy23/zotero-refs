@@ -9,7 +9,11 @@ import { problems, sentences } from "./failures.mjs";
 const FILES = {
   "tests/a.test.cjs": `test("it works", () => {});
 test.skip("it rests", () => {});
-def test_plain(self):`,
+test("it waits", { skip: true }, () => {});
+// test("it was", () => {});
+def test_plain(self):
+@unittest.skip("later")
+def test_later(self):`,
   "scripts/alone-probe.js": `"it works"`,
   src: "",
 };
@@ -24,6 +28,8 @@ const page = (kind = KIND, entry = CASE) =>
 
 test("a record with a fault is told what is wrong and what to do", () => {
   assert.deepEqual(problems(page(), world), []);
+  const about = page().replace("## 附：old", "## 附件");
+  assert.ok(problems(about, world).length, "a kind like any other");
   const named = (name) => `- 原因：x\n- 发现：y\n- 测试：\`${name}\``;
   for (const [broken, says] of [
     ["# Title", /no kind of failure/],
@@ -33,10 +39,14 @@ test("a record with a fault is told what is wrong and what to do", () => {
     [page(KIND, "- 原因：x\n- 发现：y"), /no test\. Add 测试/],
     [page(KIND, `${CASE}\nmore`), /can't be read/],
     [page(KIND, `${CASE}\n- 原因：again`), /can't be read/],
-    [page(KIND, named("tests/a.test.cjs")), /no test is named/],
+    [page(KIND, named("tests/a.test.cjs")), /› name of the test/],
     [page(KIND, named("tests/b.test.cjs › it works")), /there is no file/],
     [page(KIND, named("tests/a.test.cjs › it worked")), /Renamed: write/],
     [page(KIND, named("tests/a.test.cjs › it rests")), /switched off/],
+    [page(KIND, named("tests/a.test.cjs › it waits")), /switched off/],
+    [page(KIND, named("tests/a.test.cjs › test_later")), /switched off/],
+    [page(KIND, named("tests/a.test.cjs › it was")), /has no test/],
+    [page(KIND, `${CASE}、\`tests/a.test.cjs > it works\``), /› name of the/],
     [page(KIND, named("scripts/alone-probe.js › it works")), /nothing runs/],
     ["## Kind\n\n- 发布前看：z", /no case of this kind/],
   ]) {
@@ -73,14 +83,10 @@ test("changed sentences stand beside what they were", () => {
   ]);
 });
 
-test("every regression file is run", () => {
+test("every regression file is run, and the record is checked with them", () => {
   const { scripts } = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   );
-  const all = { refs: "scripts/*-regression.mjs", zest: "tests/*.test.cjs" };
-  assert.ok(
-    Object.values(scripts).some((script) =>
-      Object.values(all).some((files) => script === `node --test ${files}`),
-    ),
-  );
+  assert.equal(scripts["test:offline"], "node --test scripts/*-regression.mjs");
+  assert.match(scripts.check, /npm run failures && .*npm run test:offline/);
 });

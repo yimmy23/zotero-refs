@@ -1124,7 +1124,11 @@ test("requests leave only from the files that keep the limits", async () => {
     .filter((file) => file.endsWith(".ts"))
     .filter((file) =>
       /HTTP\.request\(|\bfetch\(|new XMLHttpRequest|sendBeacon/.test(
-        readFileSync(path.join(src, file), "utf8"),
+        // what a comment says isn't done
+        readFileSync(path.join(src, file), "utf8").replace(
+          /\/\*[^]*?\*\/|^\s*\/\/.*$/gm,
+          "",
+        ),
       ),
     )
     .map((file) => file.replaceAll(path.sep, "/"));

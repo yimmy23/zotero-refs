@@ -238,7 +238,6 @@ const tests = [
 
       const { api } = app.addon;
       assert.deepEqual(here(await api.citedWithin([mine.id])), [1]);
-      loaded = true; // the group is opened
       assert.deepEqual(here(await api.citedWithin([ours.id])), [2]);
 
       // The next start: nobody looks at the group, and it stays in the file.

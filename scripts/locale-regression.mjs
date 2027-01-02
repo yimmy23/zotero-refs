@@ -53,7 +53,7 @@ for (const locale of locales) {
 }
 
 /** What readers turned down, and what it has to be. */
-const TURNED_DOWN = [[/还没有收(?!录)|還沒有收(?!錄)/, "未在文库"]];
+const TURNED_DOWN = [[/还没有收(?![录到])|還沒有收(?![錄到])/, "未在文库"]];
 const guides = [
   new URL("../../README.md", root),
   new URL("../../docs/guide.zh-CN.md", root),

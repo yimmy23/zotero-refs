@@ -1,10 +1,11 @@
 # Refs 出过的错误
 
 1. 每个错误在这里有一条：看到什么、原因、怎样发现、哪个测试守住它。
-2. 错误按种类放。每一类有一个测试，把同类的东西全部查一遍；机器判断不了的，写一行发布前要用眼睛看什么。
+2. 错误按种类放。能写成测试的，每一类有一个测试把同类的东西全部查一遍（都查）；机器判断不了的，写一行发布前要用眼睛看什么。
 3. 提交时自动核对（`npm run failures`）：没有测试，或者写着的测试改了名、删掉了，检查就不通过，并说明怎么补。
 4. 发布前运行 `npm run eyes`，它按这一版改过的地方列出要看的几项，看完才能发布。
 5. 修新的错误：先让测试在旧代码上失败，再修，再添一条；如果这一类原有的检查发现不了它，把检查也补上。
+6. 这里是公开的，不写真实文库的内容、密钥、人名和电脑上的路径。推测的原因要写明是推测。
 
 ## 侧栏的区块和列表
 
@@ -14,9 +15,9 @@
 
 ### 刚打开就点下方的区块，标题随后被推走几百像素
 
-- 原因：上方的列表晚到，而 Zotero 关掉了浏览器的滚动锚定。区块变高时补上同样的距离。
+- 原因：上方的列表晚到，把下面的内容推走；浏览器本来会保持位置，Zotero 关掉了它。区块变高时补上同样的距离。
 - 发现：2.0.0，Zotero 10 和 11。必须在列表加载完之前点，加载完再点看不出来。
-- 测试：`scripts/pane-regression.mjs › a list that comes late moves nothing below its section, in any of them`，拿掉 `src/ui/itemSection.ts` 里的连接时断言失败
+- 测试：`scripts/pane-regression.mjs › a list that comes late moves nothing below its section, in any of them`
 
 ### 收起区块时，整个侧栏自己往上滚
 
@@ -129,7 +130,7 @@
 
 - 原因：MDPI 和 ACS 的写法里，逗号在名字内部。先按分号分开作者，再找题名。
 - 发现：2.0.0。打开一篇 MDPI 的论文。修的途中曾把作者显示成缩写名，所以作者也要核对。
-- 测试：`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`，在修复前的代码上断言失败
+- 测试：`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`
 
 ### 参考文献页上的表格被当成条目
 
@@ -189,7 +190,7 @@
 
 - 原因：逐字写出来的说法，不符合使用习惯。文库里没有的文献一律叫“未在文库”。
 - 发现：2.0.1，用户指出。
-- 测试：`scripts/locale-regression.mjs › words that readers turned down don't come back`，在 `cb8216d` 上断言失败
+- 测试：`scripts/locale-regression.mjs › words that readers turned down don't come back`
 
 ### 设置页底部露出 `__buildTime__`
 
@@ -216,4 +217,4 @@
 
 - 原因：`package.json` 里逐个列出测试文件，漏写一个也不会有人知道。现在运行整个文件夹。
 - 发现：2.1.0 之后，整理检查时看出来的，当时还没有漏掉的文件。
-- 测试：`scripts/failures-regression.mjs › every regression file is run`
+- 测试：`scripts/failures-regression.mjs › every regression file is run, and the record is checked with them`
