@@ -56,8 +56,8 @@ async function startup({ rootURI }) {
 }
 
 async function shutdown(_plugin, reason) {
-  // Everything registered goes away with the application itself.
-  if (reason === APP_SHUTDOWN) return;
+  // What is registered goes away with the application. Files have to be saved.
+  if (reason === APP_SHUTDOWN) return refs?.hooks.onQuit();
   await refs?.hooks.onShutdown();
   chromeURLs?.destruct();
   chromeURLs = null;

@@ -45,12 +45,10 @@ parser-done = Listo
 
 panel-partial = Resultados parciales
 popup-detail-label = Detalles de la referencia
-popup-translate-failed = Error al traducir
 popup-abstract-label = Resumen
 popup-citation-label = Cita original
 popup-copy = Copiar
 popup-translate = Traducir
-popup-translating = Traduciendo…
 popup-original = Original
 popup-corresponding-authors-label = Autor de correspondencia
 popup-link-pdf = Texto completo
@@ -319,23 +317,35 @@ blank-unrelated = No hay nada recomendado
 
 # details of a paper
 card-authors = { $names } et al.
-card-translate-tip = { $key } + clic para traducir el título
-card-cited =
+card-mentions = { $count }× en el texto
+card-within = { $count } en la biblioteca
+card-first = 1.º
+card-corresponding = Corr.
+card-last = Último
+card-translate-title = Traducir el título
+card-translating-title = Traduciendo el título…
+card-translated-by = Traducido por { $source }
+card-translate-tip = { $key } + clic traduce el título y oculta o muestra la traducción
+card-unfold =
     { $count ->
-        [one] cita
-       *[other] citas
+        [one] Mostrar todo, { $count } línea más
+       *[other] Mostrar todo, { $count } líneas más
     }
-card-references =
-    { $count ->
-        [one] referencia
-       *[other] referencias
-    }
-card-mentions =
-    { $count ->
-        [one] mención aquí
-       *[other] menciones aquí
-    }
-card-within = de tu biblioteca lo citan
+card-fold = Mostrar menos
+translate-microsoft = Microsoft Translator
+translate-waiting = Esperando a { $source }, { $seconds } s
+translate-thinking = { $source } prepara la traducción, { $seconds } s
+translate-receiving = { $source } está traduciendo: { $count } caracteres, { $seconds } s
+translate-slow = { $source } aún no ha enviado nada, { $seconds } s
+translate-stalled = { $source } lleva { $seconds } s sin enviar nada nuevo, caracteres hasta ahora: { $count }
+translate-swapped = El primer servicio no dio ninguna traducción, así que se usó { $source }.
+translate-same = El texto ya está en este idioma.
+translate-stopped = Traducción detenida.
+translate-busy = El servicio de traducción está ocupado. Inténtalo más tarde.
+translate-failed = Sin traducir. Comprueba la conexión o elige otro servicio.
+translate-stop = Detener
+translate-switch = Usar Microsoft Translator
+translate-again = Volver a traducir
 card-notes =
     { $count ->
         [one] 1 anotación
@@ -344,7 +354,6 @@ card-notes =
 card-asking = Buscando el resumen…
 card-from = De { $source }
 card-link = Relacionar
-card-page = Página { $page }
 trail-back = Volver al artículo anterior
 trail-empty = Aún no hay ningún artículo
 trail-empty-hint = Selecciona un artículo de tu biblioteca para ver en qué se apoya y quién lo cita.

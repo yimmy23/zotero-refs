@@ -1019,6 +1019,7 @@ function addonLifecycleFixture() {
     },
     "./ui/icons": { iconFile: (file) => file },
     "./ui/menu": { openMenu: noop },
+    "./ui/translation": { translator: { close: noop } },
     "./ui/start": {
       startUI: () => {
         events.push("interface");

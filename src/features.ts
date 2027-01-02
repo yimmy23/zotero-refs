@@ -20,6 +20,7 @@ import {
 import { iconFile } from "./ui/icons";
 import { openMenu } from "./ui/menu";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
+import { translator } from "./ui/translation";
 import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
 import { unregisterItemPaneSections } from "./utils/itemPaneLifecycle";
 import { getString } from "./utils/locale";
@@ -52,6 +53,11 @@ export const features: Feature[] = [
   // Each file is closed for itself, so that one that can't be written
   // doesn't keep the others from it.
   { id: "answers", start: () => closeAnswers },
+  {
+    id: "translations",
+    start: () => () => translator.close(),
+    quit: () => translator.close(),
+  },
   { id: "corrections", start: () => closeCorrections },
   { id: "citations within the library", start: () => closeCitedWithin },
   { id: "saved lists", start: () => () => refStorage.flush() },

@@ -312,8 +312,10 @@ export class Pane implements SheetHost {
   }
 
   changed(sheet: Sheet) {
-    if (sheet === this.sheet) this.paint();
-    else this.count();
+    if (sheet !== this.sheet) return this.count();
+    this.paint();
+    // What was added or linked isn't offered again.
+    this.card.update();
   }
 
   row(ref: RefItem, { list: { subject }, number, mentions, within }: Place) {
