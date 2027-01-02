@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = 顯示延遲（毫秒）
 pref-popupRemoveDelay = 隱藏延遲（毫秒）
 pref-ctrlClickTranslate =
-    .label = Ctrl / Cmd+按一下標題/摘要進行翻譯（需安裝 Translate for Zotero 外掛）
+    .label = 在卡片裡提供題名和摘要翻譯
+pref-translateTitles =
+    .label = 停留時自動翻譯題名
+pref-translateService = 翻譯服務
+pref-translate-auto = 自動
+pref-translate-plugin = 只用 Translate for Zotero
+pref-translate-microsoft = 只用 Microsoft 翻譯
+pref-translate-hint = 自動：題名先用 Microsoft 翻譯，快而且不用金鑰；摘要先用你在 Translate for Zotero 裡選的服務，沒安裝或沒譯成時用 Microsoft 翻譯。自動翻譯題名時，目前題名和清單裡接下來的最多 24 個題名會傳送給翻譯服務。摘要只在按下後傳送。譯文存在本機。
 
 pref-group-reader = PDF 閱讀器連結
 pref-clickLink =

@@ -25,6 +25,7 @@ import {
   run,
 } from "./actions";
 import type { Place } from "./actions";
+import { abstractCSS, AbstractView } from "./abstractView";
 import { button } from "./buttons";
 import type { ButtonOptions } from "./buttons";
 import { el, isCommand, selectedIn, take } from "./dom";
@@ -34,8 +35,14 @@ import { label, statusMark } from "./marks";
 import { openMenu, shortcut } from "./menu";
 import { slotOf } from "./paperRow";
 import { Part } from "./part";
-import { printedOf, sourceName, titleOf } from "./paperText";
-import { canTranslate, Translation } from "./translation";
+import {
+  citedText,
+  journalOf,
+  printedOf,
+  sourceName,
+  titleOf,
+} from "./paperText";
+import { TitleTranslation, titleTranslationCSS } from "./titleTranslation";
 import {
   annotationsOf,
   journalLabels,
@@ -57,22 +64,28 @@ export interface DetailsOptions {
   resized?(): void;
 }
 
-/** Authors named in the first line. The rest are only said to exist. */
-const NAMED = 3;
 /** The user's tags shown; more would push the abstract out of sight. */
 const TAGS = 6;
+/** First and corresponding authors that are named, and letters for them. */
+const NAMED = 2;
+const ROOM = 42;
+/** Letters of the name of a journal that fit beside the year. */
+const JOURNAL = 46;
+/** Titles that are translated together with the one in view. */
+const NEXT = 24;
 
 export class Details {
   readonly element: HTMLElement;
   private readonly title: Part;
   private readonly byline: Part;
+  private readonly venue: Part;
   private readonly facts: Part;
   private readonly reason: Part;
-  private readonly text: Part;
+  private readonly mine: Part;
   private readonly links: Part;
   private readonly actions: Part;
-  private readonly heading = new Translation(() => this.update());
-  private readonly abstract = new Translation(() => this.update());
+  private readonly translation: TitleTranslation;
+  private readonly abstract: AbstractView;
   private readonly copy: HTMLButtonElement;
   private readonly stop: () => void;
   private copied?: number;
@@ -87,9 +100,15 @@ export class Details {
       new Part(el(doc, tag, `refs-details-${name}`));
     this.title = part("h3", "title");
     this.byline = part("div", "byline");
+    this.venue = part("div", "venue");
     this.facts = part("div", "facts");
     this.reason = part("div", "reason");
-    this.text = part("div", "text");
+    this.mine = part("div", "mine");
+    this.translation = new TitleTranslation(doc, {
+      next: () => this.nextTitles(),
+      resized: () => options.resized?.(),
+    });
+    this.abstract = new AbstractView(doc, () => options.resized?.());
     this.links = part("div", "links");
     this.actions = part("div", "actions");
     this.copy = button(doc, {
@@ -112,18 +131,26 @@ export class Details {
         doc,
         "div",
         "refs-details-body",
+        this.translation.element,
         this.byline.element,
+        this.venue.element,
         this.facts.element,
+        this.mine.element,
         this.reason.element,
-        this.text.element,
+        this.abstract.element,
       ),
-      this.links.element,
-      this.actions.element,
+      el(
+        doc,
+        "div",
+        "refs-details-foot",
+        this.actions.element,
+        this.links.element,
+      ),
     );
     this.title.element.addEventListener("click", (event: MouseEvent) => {
       if (!isCommand(event)) return;
       take(event);
-      void this.heading.toggle();
+      this.translation.toggle();
     });
     this.element.addEventListener("contextmenu", (event: MouseEvent) => {
       take(event);
@@ -148,6 +175,8 @@ export class Details {
 
   dispose() {
     this.stop();
+    this.translation.dispose();
+    this.abstract.dispose();
     clearTimeout(this.copied);
   }
 
@@ -156,11 +185,17 @@ export class Details {
     const known = infoOf(this.ref);
     this.showTitle(known);
     this.showAuthors(known);
+    this.showVenue(known);
     this.showFacts(known);
     this.showText(known);
     this.showLinks(known);
     this.showActions();
     this.options.resized?.();
+  }
+
+  /** The card may be so high, and no higher. */
+  fold(most: number) {
+    this.abstract.fold(most);
   }
 
   /** The citation goes to the clipboard, and the button says so. */
@@ -177,27 +212,91 @@ export class Details {
 
   // ---------- the parts ----------
 
-  private showTitle({ info }: PaperInfo) {
-    const { heading, title } = this;
+  private showTitle({ info, titleTranslation }: PaperInfo) {
+    const { title, translation } = this;
     const known = titleOf(info);
-    heading.use(known ?? printedOf(this.ref), scopeOf(this.ref, "title"));
+    const text = known ?? printedOf(this.ref);
+    translation.use({ text, known: !!known, own: titleTranslation });
     title.element.classList.toggle("is-printed", !known);
-    title.element.title = canTranslate()
+    title.element.title = translation.offers
       ? getString("card-translate-tip", {
           args: { key: Zotero.isMac ? "⌘" : "Ctrl" },
         })
       : "";
-    title.show(heading.text, () => [heading.text]);
+    title.show(text, () => [text]);
   }
 
+  /** The list is mostly read from top to bottom. */
+  private nextTitles(): string[] {
+    const { refs } = this.options.place.list;
+    const at = refs.indexOf(this.ref);
+    return at < 0
+      ? []
+      : refs.slice(at + 1, at + 1 + NEXT).flatMap((ref) => titleOf(ref) ?? []);
+  }
+
+  /**
+   * "1st Martin Reck   Corr. Julie Brahmer": who did the work and who answers
+   * for it. Everyone else is in the tip.
+   */
   private showAuthors(known: PaperInfo) {
-    const { authors } = known.info;
-    const lines = [bylineOf(known.info), rolesOf(known)].filter(Boolean);
-    this.byline.element.title =
-      authors.length > NAMED ? authors.join(", ") : "";
-    this.byline.show(lines, () =>
-      lines.map((line) => el(this.doc, "div", "", line)),
+    const { doc } = this;
+    const { info, firstAuthors, correspondingAuthors, lastAuthors } = known;
+    const { authors, authorsTruncated } = info;
+    const alone = authors.length === 1 && !authorsTruncated;
+    const first = firstAuthors.length ? firstAuthors : authors.slice(0, 1);
+    const roles: [label: string, names: string[]][] = [
+      [alone ? "" : getString("card-first"), first],
+    ];
+    if (!alone)
+      roles.push(
+        correspondingAuthors.length
+          ? [getString("card-corresponding"), correspondingAuthors]
+          : [getString("card-last"), lastAuthors],
+      );
+    const named = roles.filter(([, names]) => names.length);
+    // Whole names as long as there is room for them in one line.
+    const whole = named.flatMap(([, names]) => names.slice(0, NAMED)).join();
+    const short = whole.length > ROOM ? familyOf : cleanText;
+    const shown = named.map(([label, names]) => {
+      const some = listOf(names.slice(0, NAMED).map(short));
+      return [
+        label,
+        names.length > NAMED
+          ? getString("card-authors", { args: { names: some } })
+          : some,
+      ];
+    });
+    this.byline.element.title = [listOf(authors), rolesOf(known)]
+      .filter(Boolean)
+      .join("\n");
+    this.byline.show(shown, () =>
+      shown.map(([label, names]) =>
+        el(
+          doc,
+          "span",
+          "refs-role",
+          label && el(doc, "span", "", label),
+          el(doc, "b", "", names),
+        ),
+      ),
     );
+  }
+
+  /** The name of a journal can be too long; the year is always there. */
+  private showVenue({ info }: PaperInfo) {
+    const { doc } = this;
+    const { year, primaryVenue = "" } = info;
+    // Its usual short form is better than a name that is cut off.
+    const journal =
+      primaryVenue && primaryVenue.length <= JOURNAL
+        ? primaryVenue
+        : journalOf(this.ref, info);
+    this.venue.element.title = primaryVenue;
+    this.venue.show([journal, year], () => [
+      journal && el(doc, "span", "", journal),
+      year && el(doc, "span", "", year),
+    ]);
   }
 
   private showFacts(known: PaperInfo) {
@@ -211,81 +310,88 @@ export class Details {
     const { place } = this.options;
     const mentions = place.mentions?.(this.ref) ?? 0;
     const within = place.within?.(this.ref) ?? 0;
-    this.facts.show(
-      {
-        retracted,
-        ranks,
-        cited: [citationCount, citationSource],
-        references: [referenceCount, referenceSource],
-        tags,
-        reading,
-        opens: zestShows(),
-        notes,
-        mentions,
-        within,
+    const tip = (
+      id: "tag-cited-tip" | "tag-refcount-tip",
+      source: string | undefined,
+    ) => getString(id, { args: { source: sourceName(source ?? "") } });
+    const figures = [
+      citationCount !== undefined && {
+        text: citedText({ citationCount }),
+        tip: [
+          tip("tag-cited-tip", citationSource),
+          referenceCount !== undefined &&
+            `${tip("tag-refcount-tip", referenceSource)}: ${numberText(referenceCount)}`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       },
-      () => [
-        retracted &&
-          label(doc, {
-            text: getString("retracted-badge"),
-            tip: getString("retracted-tip"),
-            hue: "red",
+      mentions > 0 && {
+        text: getString("card-mentions", { args: { count: mentions } }),
+        tip: getString("row-mentions", { args: { count: mentions } }),
+      },
+      within > 0 && {
+        text: getString("card-within", { args: { count: within } }),
+        tip: getString("row-within", { args: { count: within } }),
+      },
+    ].filter((one) => !!one);
+    this.facts.show([retracted, ranks, figures], () => [
+      retracted &&
+        label(doc, {
+          text: getString("retracted-badge"),
+          tip: getString("retracted-tip"),
+          hue: "red",
+        }),
+      ...ranks.map((rank) => label(doc, rank)),
+      figures.length > 0 &&
+        el(
+          doc,
+          "span",
+          "refs-figures",
+          ...figures.map(({ text, tip }) => {
+            // The number is what the eye looks for.
+            const [before, number = "", after] =
+              text.split(/(\d[\d.,\s]*\d|\d)/);
+            const figure = el(
+              doc,
+              "span",
+              "",
+              before,
+              el(doc, "b", "", number),
+              after,
+            );
+            figure.title = tip;
+            return figure;
           }),
-        ...ranks.map((rank) => label(doc, rank)),
-        this.figure("cited", citationCount, citationSource),
-        this.figure("references", referenceCount, referenceSource),
-        this.figure("mentions", mentions || undefined),
-        this.figure("within", within || undefined),
-        reading &&
-          this.zest(
-            "reading",
-            item!,
-            statusMark(doc, reading),
-            getString(`reading-${reading.state}`),
-          ),
-        notes > 0 &&
-          this.zest(
-            "annotations",
-            item!,
-            getString("card-notes", { args: { count: notes } }),
-          ),
-        ...tags.slice(0, TAGS).map((tag) => this.tag(tag)),
-        tags.length > TAGS &&
-          label(doc, {
-            text: `+${tags.length - TAGS}`,
-            tip: tags
-              .slice(TAGS)
-              .map(({ text }) => text)
-              .join(", "),
-            hue: "gray",
-          }),
-      ],
-    );
+        ),
+    ]);
+    // What the user did with the paper has a line of its own.
+    this.mine.show([tags, reading, zestShows(), notes], () => [
+      reading &&
+        this.zest(
+          "reading",
+          item!,
+          statusMark(doc, reading),
+          getString(`reading-${reading.state}`),
+        ),
+      notes > 0 &&
+        this.zest(
+          "annotations",
+          item!,
+          getString("card-notes", { args: { count: notes } }),
+        ),
+      ...tags.slice(0, TAGS).map((tag) => this.tag(tag)),
+      tags.length > TAGS &&
+        label(doc, {
+          text: `+${tags.length - TAGS}`,
+          tip: tags
+            .slice(TAGS)
+            .map(({ text }) => text)
+            .join(", "),
+          hue: "gray",
+        }),
+    ]);
     const why = this.options.place.reason?.(this.ref);
     this.reason.show(why, () => [why]);
-  }
-
-  private figure(
-    unit: "cited" | "references" | "mentions" | "within",
-    count: number | undefined,
-    source = "",
-  ) {
-    if (count === undefined) return undefined;
-    const { doc } = this;
-    const figure = el(
-      doc,
-      "span",
-      "refs-figure",
-      el(doc, "b", "", numberText(count)),
-      el(doc, "span", "", getString(`card-${unit}`, { args: { count } })),
-    );
-    figure.title =
-      unit === "mentions" || unit === "within"
-        ? getString(`row-${unit}`, { args: { count } })
-        : getString(unit === "cited" ? "tag-cited-tip" : "tag-refcount-tip", {
-            args: { source: sourceName(source) },
-          });
-    return figure;
   }
 
   /** What Zest knows about the paper, and the way to it. */
@@ -326,101 +432,20 @@ export class Details {
 
   /** The abstract, or what the paper prints as long as there is none. */
   private showText({ info, abstractSource, asking }: PaperInfo) {
-    const { doc, abstract } = this;
-    abstract.use(
-      abstractParagraphs(info.abstract ?? "", { plainText: true })
-        .map(asLines)
-        .join("\n\n"),
-      scopeOf(this.ref, "abstract"),
-    );
-    const { text, on, busy, failed } = abstract;
-    const printed =
-      !text && !asking && this.ref.text && titleOf(info)
-        ? printedOf(this.ref)
-        : "";
-    const translates = !!text && canTranslate();
-    this.text.show(
-      {
-        text,
-        printed,
-        asking: asking && !text,
-        abstractSource,
-        translates,
-        on,
-        busy,
-        failed,
-      },
-      () => {
-        const copy = this.link("copy", getString("popup-copy"), () =>
-          copyWords(text || printed),
-        );
-        if (printed)
-          return [
-            this.section("popup-citation-label", copy),
-            el(doc, "p", "", printed),
-          ];
-        if (!text)
-          return [
-            asking &&
-              this.section("popup-abstract-label", getString("card-asking")),
-          ];
-        const translate =
-          translates &&
-          this.link(
-            "translate",
-            getString(
-              busy
-                ? "popup-translating"
-                : on
-                  ? "popup-original"
-                  : "popup-translate",
-            ),
-            () => void abstract.toggle(),
-          );
-        if (translate) translate.disabled = busy;
-        return [
-          this.section(
-            "popup-abstract-label",
-            failed
-              ? getString("popup-translate-failed")
-              : abstractSource &&
-                  getString("card-from", {
-                    args: { source: sourceName(abstractSource) },
-                  }),
-            copy,
-            translate,
-          ),
-          ...abstractParagraphs(text, { plainText: true }).map(
-            ({ heading, text }) =>
-              el(
-                doc,
-                "p",
-                "",
-                heading && el(doc, "strong", "", heading),
-                heading && " ",
-                text,
-              ),
-          ),
-        ];
-      },
-    );
-  }
-
-  private section(
-    title: "popup-abstract-label" | "popup-citation-label",
-    ...end: Child[]
-  ) {
-    const { doc } = this;
-    return el(
-      doc,
-      "div",
-      "refs-details-section",
-      el(doc, "b", "", getString(title)),
-      el(doc, "span", "refs-space"),
-      ...end.map((child) =>
-        typeof child === "string" && child ? el(doc, "span", "", child) : child,
-      ),
-    );
+    const abstract = abstractParagraphs(info.abstract ?? "", {
+      plainText: true,
+    })
+      .map(asLines)
+      .join("\n\n");
+    this.abstract.use({
+      abstract,
+      source: abstractSource,
+      printed:
+        !abstract && !asking && this.ref.text && titleOf(info)
+          ? printedOf(this.ref)
+          : "",
+      asking: asking && !abstract,
+    });
   }
 
   private link(key: string, label: string, run: () => void) {
@@ -505,12 +530,10 @@ export class Details {
             label: getString("do-follow"),
             run: () => follow(ref),
           }),
-        el(doc, "span", "refs-space"),
         page > 0 &&
           step("page", {
             icon: "page",
-            label: getString("card-page", { args: { page } }),
-            tip: getString("do-find-entry", {
+            name: getString("do-find-entry", {
               args: { number: place.number?.(ref) ?? "" },
             }),
             run: go(() => findEntry(place, ref)),
@@ -522,13 +545,6 @@ export class Details {
 
 // ---------- words ----------
 
-/** Names a text of a paper for good, whatever is learned about the paper. */
-function scopeOf(ref: RefItem, kind: "title" | "abstract"): string {
-  const { DOI, PMID, arXiv } = ref.identifiers;
-  const id = DOI?.toLowerCase() || PMID || arXiv || ref.title || ref.text;
-  return JSON.stringify([id, ref.year, kind]);
-}
-
 const asLines = ({ heading, text }: { heading?: string; text: string }) =>
   heading ? `${heading}: ${text}` : text;
 
@@ -537,27 +553,12 @@ const isHan = (name: string) => /^[\p{Script=Han}·\s]+$/u.test(name);
 const listOf = (names: string[]) =>
   names.join(names.every(isHan) ? "、" : ", ");
 
-/** "Reck, Rodríguez-Abreu, Robinson et al. · 2016 · NEJM" */
-function bylineOf(info: RefItem): string {
-  const { authors, authorsTruncated, year, primaryVenue } = info;
-  const names = listOf(
-    authors
-      .slice(0, NAMED)
-      .map((author) => authorFamilyName(author) || cleanText(author)),
-  );
-  const more = authors.length > NAMED || authorsTruncated;
-  return [
-    names && more ? getString("card-authors", { args: { names } }) : names,
-    year,
-    primaryVenue,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+const familyOf = (author: string) =>
+  authorFamilyName(author) || cleanText(author);
 
 /** Who answers for the work, as far as a source or the byline tells. */
 function rolesOf(known: PaperInfo): string {
-  const { info, firstAuthors, correspondingAuthors, lastAuthors } = known;
+  const { firstAuthors, correspondingAuthors, lastAuthors } = known;
   const role = (
     label:
       | "popup-cofirst-authors-label"
@@ -569,15 +570,13 @@ function rolesOf(known: PaperInfo): string {
     !known.firstAuthorsByOrder &&
       firstAuthors.length > 1 &&
       role("popup-cofirst-authors-label", firstAuthors),
-    correspondingAuthors.length
-      ? role("popup-corresponding-authors-label", correspondingAuthors)
-      : // Up to three authors are all named in the line above.
-        lastAuthors.length > 0 &&
-        info.authors.length > NAMED &&
-        role("popup-last-listed-author-label", lastAuthors),
+    correspondingAuthors.length > 0 &&
+      role("popup-corresponding-authors-label", correspondingAuthors),
+    lastAuthors.length > 0 &&
+      role("popup-last-listed-author-label", lastAuthors),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join("\n");
 }
 
 export const detailsCSS = `
@@ -614,37 +613,36 @@ export const detailsCSS = `
   overflow: hidden auto;
   mask-image: linear-gradient(to top, transparent, #000 10px);
 }
-.refs-details :is(.refs-details-title, .refs-details-byline, p) { user-select: text; cursor: text; }
-.refs-details-byline { margin-block-start: 3px; color: var(--refs-note); font-size: var(--refs-font-small); }
-.refs-details-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 8px 0 9px; }
-.refs-details-facts .refs-dot { margin-inline-end: 5px; }
-.refs-figure { display: inline-flex; align-items: baseline; gap: 4px; margin-inline-end: 7px; }
-.refs-figure:not(:first-child) { margin-inline-start: 5px; }
-.refs-figure > b { font-size: calc(var(--zotero-font-size, 13px) * 1.154); line-height: 18px; font-variant-numeric: tabular-nums; }
-.refs-figure > span { color: var(--refs-note); font-size: var(--refs-font-small); }
+.refs-details :is(.refs-details-title, .refs-details-translation > span, .refs-details-byline, .refs-details-venue, p) { user-select: text; cursor: text; }
+/* One line for the people. Names that are too long for it end in dots. */
+.refs-details-byline { display: flex; gap: 14px; margin-block-start: 7px; line-height: 1.5; white-space: nowrap; }
+.refs-role { display: inline-flex; flex: 0 1 auto; align-items: baseline; gap: 5px; min-width: 0; }
+.refs-role > span { flex: none; color: var(--refs-note); font-size: var(--refs-font-small); }
+.refs-role > b { min-width: 0; overflow: hidden; font-size: var(--refs-font-control); font-weight: 500; text-overflow: ellipsis; }
+.refs-details-venue { display: flex; gap: 8px; font-size: var(--refs-font-control); line-height: 1.5; white-space: nowrap; }
+.refs-details-venue > :first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.refs-details-venue > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+:is(.refs-details-facts, .refs-details-mine) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; margin-block-start: 6px; }
+.refs-details-mine .refs-dot { margin-inline-end: 5px; }
+/* The figures stay together, so that none of them is left alone in a line. */
+.refs-figures { display: inline-flex; flex-wrap: wrap; gap: 0 10px; color: var(--refs-note); font-size: var(--refs-font-small); line-height: 18px; white-space: nowrap; }
+.refs-label:has(+ .refs-figures) { margin-inline-end: 4px; }
+.refs-figures b { color: var(--fill-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .refs-zest { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: 7px; font-size: var(--refs-font-small); }
-.refs-details-reason { margin-block-end: 7px; color: var(--refs-note); font-size: var(--refs-font-small); }
-.refs-details-section {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 22px;
-  margin-block-start: 7px;
-  color: var(--refs-note);
-  font-size: var(--refs-font-small);
-}
+.refs-details-reason { margin-block-start: 6px; color: var(--refs-note); font-size: var(--refs-font-small); }
 .refs-details p { margin: 0; line-height: 1.6; }
 .refs-details p + p { margin-block-start: 5px; }
-.refs-details-links { display: flex; flex: none; flex-wrap: wrap; gap: 2px 12px; font-size: var(--refs-font-control); }
-.refs-details-actions {
+.refs-details-foot {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 12px;
   min-height: 24px;
-  margin-block-start: 10px;
+  margin-block-start: 1px;
   padding-block-start: 10px;
   border-block-start: 1px solid var(--fill-quinary);
 }
-`;
+.refs-details-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.refs-details-links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-inline-start: auto; font-size: var(--refs-font-control); }
+${titleTranslationCSS}${abstractCSS}`;

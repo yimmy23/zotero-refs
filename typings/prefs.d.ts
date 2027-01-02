@@ -20,6 +20,9 @@ declare namespace _ZoteroTypes {
       "popupDelay": number;
       "popupRemoveDelay": number;
       "ctrlClickTranslate": boolean;
+      "translateTitles": boolean;
+      "translateService": string;
+      "abstractOpen": boolean;
       "clickLink": boolean;
       "clickLinkCmd": string;
       "citationsPageSize": number;

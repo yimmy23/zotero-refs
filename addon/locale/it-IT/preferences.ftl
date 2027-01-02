@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = Ritardo di visualizzazione (ms)
 pref-popupRemoveDelay = Ritardo di chiusura (ms)
 pref-ctrlClickTranslate =
-    .label = Ctrl / Cmd + clic su titolo/abstract per tradurre (richiede il plugin Translate for Zotero)
+    .label = Offrire nella scheda la traduzione di titoli e abstract
+pref-translateTitles =
+    .label = Tradurre il titolo quando il puntatore si ferma
+pref-translateService = Servizio di traduzione
+pref-translate-auto = Automatico
+pref-translate-plugin = Solo Translate for Zotero
+pref-translate-microsoft = Solo Microsoft Translator
+pref-translate-hint = Automatico: i titoli vanno prima a Microsoft Translator, che è veloce e non richiede una chiave. Gli abstract vanno al servizio scelto in Translate for Zotero, o a Microsoft se manca o non riesce. Quando i titoli sono tradotti da soli, vengono inviati quello visibile e fino a 24 dei successivi nella lista. Gli abstract sono inviati solo con un clic. Le traduzioni restano su questo computer.
 
 pref-group-reader = Collegamenti nel lettore PDF
 pref-clickLink =

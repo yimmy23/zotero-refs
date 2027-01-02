@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = 표시 지연(ms)
 pref-popupRemoveDelay = 숨김 지연(ms)
 pref-ctrlClickTranslate =
-    .label = 제목/요약을 Ctrl / Cmd + 클릭하여 번역(Translate for Zotero 플러그인 필요)
+    .label = 카드에서 제목과 초록 번역 제공
+pref-translateTitles =
+    .label = 포인터를 멈추면 제목 자동 번역
+pref-translateService = 번역 서비스
+pref-translate-auto = 자동
+pref-translate-plugin = Translate for Zotero만 사용
+pref-translate-microsoft = Microsoft 번역기만 사용
+pref-translate-hint = 자동: 제목은 빠르고 키가 필요 없는 Microsoft 번역기로 먼저 보냅니다. 초록은 Translate for Zotero에서 선택한 서비스로 보내며, 플러그인이 없거나 실패하면 Microsoft 번역기를 사용합니다. 제목을 자동으로 번역할 때는 보고 있는 제목과 목록에서 이어지는 제목을 최대 24개까지 번역 서비스로 보냅니다. 초록은 클릭할 때만 보냅니다. 번역문은 이 컴퓨터에 저장됩니다.
 
 pref-group-reader = PDF 리더 링크
 pref-clickLink =

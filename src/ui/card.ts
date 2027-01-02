@@ -198,6 +198,7 @@ export class Card {
       style.width = `${Math.round(Math.min(width, WIDTH))}px`;
       style.maxHeight = `${Math.round(Math.min(height, HIGHEST))}px`;
       element.classList.toggle("is-low", height < LOW);
+      this.details?.fold(Math.min(height, HIGHEST));
     };
     if (Math.max(before, after) >= NARROWEST) {
       if (before >= NARROWEST)
@@ -227,7 +228,7 @@ export class Card {
   private stops(): HTMLElement[] {
     return [
       ...(this.element?.querySelectorAll<HTMLElement>(
-        "button:not(:disabled)",
+        "button:not(:disabled, [hidden], [hidden] *)",
       ) ?? []),
     ];
   }

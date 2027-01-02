@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = Odlaganje prikaza (ms)
 pref-popupRemoveDelay = Odlaganje skrivanja (ms)
 pref-ctrlClickTranslate =
-    .label = Ctrl / Cmd+klik na naslov ili sažetak prevodi tekst (potreban je dodatak Translate for Zotero)
+    .label = Ponudi u kartici prevod naslova i sažetaka
+pref-translateTitles =
+    .label = Prevedi naslov kada se pokazivač zaustavi
+pref-translateService = Usluga za prevođenje
+pref-translate-auto = Automatski
+pref-translate-plugin = Samo Translate for Zotero
+pref-translate-microsoft = Samo Microsoft Translator
+pref-translate-hint = Automatski: naslovi prvo idu usluzi Microsoft Translator, koja je brza i ne traži ključ. Sažeci idu usluzi izabranoj u dodatku Translate for Zotero, ili Microsoftu ako ona nedostaje ili ne uspe. Kada se naslovi prevode sami, šalju se prikazani naslov i do 24 naredna sa spiska. Sažeci se šalju samo na klik. Prevodi se čuvaju na ovom računaru.
 
 pref-group-reader = Veze u PDF čitaču
 pref-clickLink =

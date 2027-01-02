@@ -45,12 +45,10 @@ parser-done = Gotovo
 
 panel-partial = Nepotpun rezultat
 popup-detail-label = Detalji reference
-popup-translate-failed = Prevođenje nije uspelo
 popup-abstract-label = Sažetak
 popup-citation-label = Navod u izvornom obliku
 popup-copy = Kopiraj
 popup-translate = Prevedi
-popup-translating = Prevođenje…
 popup-original = Original
 popup-corresponding-authors-label = Autor za korespondenciju
 popup-link-pdf = Ceo tekst
@@ -311,26 +309,30 @@ blank-unrelated = Nema preporučenih radova
 
 # details of a paper
 card-authors = { $names } i dr.
-card-translate-tip = { $key } + klik za prevod naslova
-card-cited =
-    { $count ->
-        [one] citat
-        [few] citata
-       *[other] citata
-    }
-card-references =
-    { $count ->
-        [one] referenca
-        [few] reference
-       *[other] referenci
-    }
-card-mentions =
-    { $count ->
-        [one] pominjanje ovde
-        [few] pominjanja ovde
-       *[other] pominjanja ovde
-    }
-card-within = u vašoj biblioteci ga citira
+card-mentions = U tekstu: { $count }
+card-within = U biblioteci: { $count }
+card-first = 1.
+card-corresponding = Koresp.
+card-last = Posl.
+card-translate-title = Prevedi naslov
+card-translating-title = Prevođenje naslova…
+card-translated-by = Prevod: { $source }
+card-translate-tip = { $key } + klik prevodi naslov i sakriva ili prikazuje prevod
+card-unfold = Prikaži sve, još redova: { $count }
+card-fold = Prikaži manje
+translate-microsoft = Microsoft Translator
+translate-waiting = Čeka se { $source }, { $seconds } s
+translate-thinking = { $source } priprema prevod, { $seconds } s
+translate-receiving = { $source } prevodi: znakova { $count }, { $seconds } s
+translate-slow = { $source } još ništa nije poslao, { $seconds } s
+translate-swapped = Prva usluga nije dala prevod, pa je upotrebljen { $source }.
+translate-same = Tekst je već na ovom jeziku.
+translate-stopped = Prevođenje je zaustavljeno.
+translate-busy = Usluga za prevođenje je zauzeta. Pokušajte kasnije.
+translate-failed = Nije prevedeno. Proverite vezu ili izaberite drugu uslugu.
+translate-stop = Zaustavi
+translate-switch = Koristi Microsoft Translator
+translate-again = Prevedi ponovo
 card-notes =
     { $count ->
         [one] { $count } beleška
@@ -340,7 +342,6 @@ card-notes =
 card-asking = Traženje sažetka…
 card-from = Izvor: { $source }
 card-link = Poveži
-card-page = Strana { $page }
 trail-back = Nazad na prethodni rad
 trail-empty = Još nema izabranog rada
 trail-empty-hint = Izaberite rad u biblioteci da biste videli na čemu se zasniva i ko ga citira.

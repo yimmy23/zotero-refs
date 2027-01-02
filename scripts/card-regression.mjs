@@ -10,7 +10,7 @@ const MODULES = {
   library: "core/libmatch",
   notices: "ui/notices",
   subject: "core/subject",
-  translations: "core/popupTranslation",
+  translations: "ui/translation",
 };
 
 /** Resting on a row, leaving it, crossing others, passing with a key. */
@@ -72,6 +72,32 @@ const listed = (doi, fields = {}) => {
   };
 };
 
+/** Microsoft's translator: what it was sent, and what it answers. */
+function microsoft(window) {
+  const service = {
+    asked: [],
+    /** undefined: it can't be reached */
+    answer: undefined,
+  };
+  window.XMLHttpRequest = class {
+    open() {}
+    setRequestHeader() {}
+    abort() {}
+    async send(body) {
+      const texts = JSON.parse(body);
+      service.asked.push(texts);
+      await service.wait;
+      if (!service.answer) return this.onerror();
+      this.status = 200;
+      this.response = texts.map((text) => ({
+        translations: [{ text: service.answer(text) }],
+      }));
+      this.onload();
+    }
+  };
+  return service;
+}
+
 /** A list of plain rows with a card beside it. */
 async function stage(refs, { prefs, place: more, ...options } = {}) {
   const app = await screen(MODULES, {
@@ -80,10 +106,13 @@ async function stage(refs, { prefs, place: more, ...options } = {}) {
     prefs: {
       "extensions.zotero.refs.popupDelay": REST,
       "extensions.zotero.refs.popupRemoveDelay": AWAY,
+      // Its own tests switch it on.
+      "extensions.zotero.refs.translateTitles": false,
       ...prefs,
     },
   });
   const { document, window } = app;
+  app.microsoft = microsoft(window);
   app.library.libraryIndex.register();
   const host = app.paper({ title: "Host paper", DOI: "10.1/host" });
   const make = (name) => {
@@ -166,6 +195,8 @@ const paragraphs = (app) =>
     paragraph.querySelector("strong")?.textContent,
     text(paragraph),
   ]);
+
+const said = (app, name) => text(app.part(name));
 
 const tests = [
   [
@@ -255,7 +286,9 @@ const tests = [
       const app = await stage(refs);
       const { card, press, element, shown, document } = app;
       await app.open(refs[0]);
-      const stops = [...shown().querySelectorAll("button")];
+      const stops = [...shown().querySelectorAll("button")].filter(
+        (one) => !one.hidden,
+      );
       card.enter();
       assert.equal(document.activeElement, stops[0]);
       for (const stop of stops.slice(1)) {
@@ -420,30 +453,34 @@ const tests = [
       };
       card.toggle(ref);
       assert.equal(text(part("title")), PAPERS[0].title);
-      assert.deepEqual(said("byline"), ["Reck · 2016"]);
+      assert.deepEqual(said("byline"), ["Martin Reck"]);
+      assert.deepEqual(said("venue"), ["2016"]);
       assert.equal(part("facts").hidden, true, "nothing is made up");
-      assert.deepEqual(said("text"), ["摘要正在查询摘要…"]);
+      assert.equal(text(part("text")), "摘要正在查询摘要…");
       await settle(60);
       assert.deepEqual(said("byline"), [
-        "Reck, Rodríguez-Abreu, Robinson 等 · 2016 · New England Journal of Medicine",
+        "一作Martin Reck",
+        "通讯Julie Brahmer",
+      ]);
+      assert.deepEqual(said("venue"), [
+        "New England Journal of Medicine",
+        "2016",
+      ]);
+      assert.deepEqual(part("byline").title.split("\n"), [
+        PAPERS[0].authors.join(", "),
         "通讯作者 Julie Brahmer",
       ]);
-      assert.deepEqual(said("facts"), [
-        "医学1区",
-        "IF 78.5",
-        "8,917被引",
-        "1参考文献",
-      ]);
+      assert.deepEqual(said("facts"), ["医学1区", "IF 78.5", "被引 8,917"]);
       assert.equal(
-        part("facts").querySelector(".refs-figure").title,
-        "被引次数，来自 OpenAlex",
+        part("facts").querySelector(".refs-figures > span").title,
+        "被引次数，来自 OpenAlex\n参考文献数，来自 OpenAlex: 1",
       );
       assert.equal(text(part("reason")), "OpenAlex 推荐第 2 位");
       assert.deepEqual(buttons("links"), ["论文页面", "谷歌学术"]);
       assert.deepEqual(buttons("actions"), [
         "加入文库",
         "查看它的引文脉络",
-        "第 11 页",
+        "在 PDF 中定位第 1 条",
       ]);
       assert.equal(ref.citationCount, 8917, "the row can show it, too");
     },
@@ -465,7 +502,10 @@ const tests = [
       assert.deepEqual(app.asked.copied, [
         "Background: Need.\n\nMethods: Trial.\n\nResults: P<0.001; literal <script> stays text.\n\nConclusions: Follow-up.",
       ]);
-      assert.match(text(app.part("text")), /^摘要来自 OpenAlex/);
+      assert.equal(
+        app.part("section").querySelector("b").title,
+        "来自 OpenAlex",
+      );
     },
   ],
   [
@@ -559,23 +599,24 @@ const tests = [
     },
   ],
   [
-    "title and abstract can be translated and turned back, and the choice stays",
+    "an abstract can be translated and turned back, and the choice stays",
     async () => {
       const ref = listed("10.1/reck");
       const app = await stage([ref]);
-      const { click, button, card, settle, open, part } = app;
+      const { click, button, card, settle, open } = app;
       const asked = [];
       app.translator(async (source, options) => {
         asked.push(source);
         assert.equal(options.pluginID, "refs@zotero-refs.app");
-        return source.startsWith("Background")
-          ? "背景：需要。方法：试验。结果：P<0.001。结论：随访。"
-          : "帕博利珠单抗对比化疗";
+        return {
+          status: "success",
+          result: "**背景**：需要。方法：试验。结果：P<0.001。结论：随访。",
+        };
       });
       await open(ref);
-      assert.deepEqual(asked, [], "opening a card translates nothing");
+      assert.deepEqual(asked, [], "opening a card translates no abstract");
       click(button("翻译"));
-      assert.equal(button("翻译中…").disabled, true);
+      assert.ok(button("停止"));
       await settle();
       assert.deepEqual(asked, [
         "Background: Need.\n\nMethods: Trial.\n\nResults: P<0.001; literal <script> stays text.\n\nConclusions: Follow-up.",
@@ -584,33 +625,123 @@ const tests = [
         paragraphs(app).map(([heading]) => heading),
         ["背景", "方法", "结果", "结论"],
       );
+      assert.match(said(app, "section"), /Translate for Zotero/);
       click(button("复制"));
-      assert.match(app.asked.copied.at(-1), /^背景/, "what is read is copied");
+      assert.match(app.asked.copied.at(-1), /背景/, "what is read is copied");
       click(button("原文"));
       assert.equal(paragraphs(app)[0][0], "Background");
       click(button("翻译"));
       assert.equal(paragraphs(app)[0][0], "背景");
-
-      // A command click on the title translates it, a plain one selects.
-      click(part("title"));
+      card.close();
+      await open(ref);
+      assert.equal(paragraphs(app)[0][0], "背景");
       assert.equal(asked.length, 1);
+      click(button("重译"));
+      await settle();
+      assert.equal(asked.length, 2);
+    },
+  ],
+  [
+    "a title is translated below the original when the card rests, with the next ones",
+    async () => {
+      const refs = [
+        listed("10.1/reck"),
+        listed("10.1/gandhi"),
+        listed(undefined, { title: "中文标题不用翻译" }),
+      ];
+      const app = await stage(refs, {
+        prefs: { "extensions.zotero.refs.translateTitles": true },
+      });
+      const { microsoft, open, settle, part, card, click } = app;
+      microsoft.answer = (text) => `译 ${text.length}`;
+      card.toggle(refs[0]);
+      assert.equal(text(part("translation")), "正在翻译标题…");
+      await settle(40);
+      assert.deepEqual(microsoft.asked, [], "someone may only pass by");
+      await settle(300);
+      assert.equal(text(part("title")), PAPERS[0].title, "never replaced");
+      assert.equal(text(part("translation")), `译 ${PAPERS[0].title.length}`);
+      assert.equal(part("translation").title, "译文来自微软翻译");
+      assert.deepEqual(microsoft.asked.flat().sort(), [
+        PAPERS[1].title,
+        PAPERS[0].title,
+      ]);
+      const { length } = microsoft.asked;
+      // The next one is there already.
+      card.close();
+      card.toggle(refs[1]);
+      assert.equal(text(part("translation")), `译 ${PAPERS[1].title.length}`);
+      // A command click puts it away and back, a plain one selects.
+      click(part("title"));
+      assert.equal(part("translation").hidden, false);
+      click(part("title"), { metaKey: true });
+      assert.equal(part("translation").hidden, true);
+      card.close();
+      card.toggle(refs[1]);
+      assert.equal(part("translation").hidden, true, "it stays so");
+      click(part("title"), { metaKey: true });
+      assert.equal(part("translation").hidden, false);
+      card.close();
+      await open(refs[2]);
+      await settle(300);
+      assert.equal(part("translation").hidden, true);
+      assert.equal(microsoft.asked.length, length, "nobody was asked again");
+    },
+  ],
+  [
+    "a title that nobody translated can be asked for, and no title is asked for by passing",
+    async () => {
+      const refs = [listed("10.1/reck"), listed("10.1/gandhi")];
+      const app = await stage(refs, {
+        prefs: { "extensions.zotero.refs.translateTitles": true },
+      });
+      const { microsoft, card, settle, part, click, button } = app;
+      card.toggle(refs[0]);
+      await settle(100);
+      card.close();
+      await settle(300);
+      assert.deepEqual(microsoft.asked, []);
+      card.toggle(refs[0]);
+      await settle(300);
+      assert.match(text(part("translation")), /^没有译成/);
+      microsoft.answer = () => "译文";
+      click(button("重译"));
+      await settle();
+      assert.equal(text(part("translation")), "译文");
+    },
+  ],
+  [
+    "a printed citation is translated only for who asks, and a title kept in Extra is used",
+    async () => {
+      const nameless = listed(undefined, {
+        text: "[3] Smith A. An unknown trial of the drug. 2015.",
+        title: undefined,
+      });
+      const ref = listed("10.1/reck");
+      const app = await stage([nameless, ref], {
+        prefs: { "extensions.zotero.refs.translateTitles": true },
+      });
+      const { microsoft, open, settle, part, card, click, holdings } = app;
+      microsoft.answer = () => "译文";
+      await open(nameless);
+      await settle(1000);
+      assert.deepEqual(microsoft.asked, []);
       click(part("title"), { metaKey: true });
       await settle();
-      assert.equal(text(part("title")), "帕博利珠单抗对比化疗");
-      assert.equal(asked.length, 2);
-
-      // Another card for the same paper shows what was chosen, unasked.
+      assert.equal(text(part("translation")), "译文");
       card.close();
-      await open({ ...ref, identifiers: { ...ref.identifiers } });
-      assert.equal(app.shown(), null, "a paper of another list has no row");
+      const { length } = microsoft.asked;
+      const own = app.paper({
+        title: ref.title,
+        DOI: "10.1/reck",
+        extra: "Rating: 4\ntitleTranslation: 库里的译名\nRemark: x",
+      });
+      app.Notifier.trigger("add", "item", [own.id]);
+      await holdings.takeStock(app.list);
       await open(ref);
-      assert.equal(text(part("title")), "帕博利珠单抗对比化疗");
-      assert.equal(paragraphs(app)[0][0], "背景");
-      click(part("title"), { metaKey: true });
-      card.close();
-      await open(ref);
-      assert.equal(text(part("title")), PAPERS[0].title);
-      assert.equal(asked.length, 2);
+      await settle(300);
+      assert.equal(text(part("translation")), "库里的译名");
+      assert.equal(microsoft.asked.length, length);
     },
   ],
   [
@@ -630,11 +761,56 @@ const tests = [
       await settle();
       card.close();
       await open(ref);
-      assert.equal(button("翻译中…").disabled, true);
-      finish("背景：需要。方法：试验。结果：完整。结论：随访。");
+      assert.ok(button("停止"));
+      assert.match(said(app, "progress"), /^等待 Translate for Zotero 回应/);
+      finish({
+        status: "success",
+        result: "背景：需要。方法：试验。结果：完整。结论：随访。",
+      });
       await settle();
       assert.equal(paragraphs(app)[0][0], "背景");
       assert.equal(calls, 1);
+    },
+  ],
+  [
+    "what a service writes is seen as it comes, in the same card",
+    async () => {
+      const ref = listed("10.1/reck");
+      const app = await stage([ref]);
+      const { click, button, settle, open } = app;
+      let task;
+      app.translator(() => {});
+      Object.assign(app.window.Zotero.PDFTranslate, {
+        data: {
+          translate: {
+            services: {
+              getAllServices: () => [{ id: "gpt" }],
+              getServiceNameByID: () => "DeepSeek",
+              runTranslationTask: (given) => {
+                task = given;
+                return new Promise((resolve) => (task.end = resolve));
+              },
+            },
+          },
+        },
+      });
+      await open(ref);
+      click(button("翻译"));
+      assert.match(said(app, "progress"), /^等待 DeepSeek 回应，0 秒/);
+      await settle();
+      assert.equal(paragraphs(app)[0][0], "Background", "still to be read");
+      task.result = "背景：需要。";
+      await settle(200);
+      assert.deepEqual(paragraphs(app), [["背景", "背景 需要。"]]);
+      const first = app.part("prose").firstChild;
+      task.result = "背景：需要。\n\n方法：";
+      await settle(200);
+      assert.match(said(app, "progress"), /^DeepSeek 正在翻译，已译 11 字/);
+      assert.equal(app.part("prose").firstChild, first);
+      click(button("停止"));
+      assert.equal(paragraphs(app)[0][0], "Background");
+      assert.equal(said(app, "progress"), "已停止翻译。");
+      task.end();
     },
   ],
   [
@@ -659,53 +835,97 @@ const tests = [
       assert.deepEqual(paragraphs(app), [
         [undefined, "Different source abstract."],
       ]);
-      finish("Old translation must not replace a different abstract.");
+      finish({ status: "success", result: "译文不该出现在别的摘要里。" });
       await settle();
       assert.deepEqual(paragraphs(app), [
         [undefined, "Different source abstract."],
       ]);
-      assert.equal(button("翻译").disabled, false);
+      assert.ok(button("翻译"));
     },
   ],
   [
-    "translating is only offered where it works, and failing is said once",
+    "when the chosen service fails Microsoft stands in, and when it fails too that is said",
     async () => {
       const ref = listed("10.1/reck");
       const app = await stage([ref]);
-      const { click, button, buttons, settle, open, card, part } = app;
-      await open(ref);
-      assert.deepEqual(buttons("text"), ["复制"]);
-      assert.equal(part("title").title, "");
-      card.close();
+      const { click, button, settle, open, microsoft, card } = app;
       app.translator(async () => {
-        throw new Error("no quota");
+        throw new Error("a key that nobody may see");
       });
       await open(ref);
-      assert.equal(part("title").title, "⌘ + 单击翻译标题");
       click(button("翻译"));
       await settle();
-      assert.match(text(part("text")), /翻译失败/);
+      assert.match(said(app, "progress"), /^没有译成/);
       assert.equal(paragraphs(app)[0][0], "Background");
-      assert.equal(button("翻译").disabled, false, "it can be tried again");
-      // The plugin goes away while it works.
-      let finish;
-      app.translator(() => new Promise((resolve) => (finish = resolve)));
+      assert.ok(button("翻译"), "it can be tried again");
+      microsoft.answer = () => "背景：微软的译文。";
+      click(button("翻译"));
+      await settle();
+      assert.equal(paragraphs(app)[0][0], "背景");
+      assert.match(said(app, "progress"), /已改用微软翻译/);
       card.close();
-      await open(ref);
-      click(button("翻译"));
-      await settle();
-      app.translator(undefined);
-      finish("Stale provider text.");
-      await settle();
-      assert.equal(paragraphs(app)[0][0], "Background");
-      assert.deepEqual(buttons("text"), ["复制"]);
       // The user doesn't want it here.
       const off = await stage([ref], {
-        prefs: { "extensions.zotero.refs.ctrlClickTranslate": false },
+        prefs: {
+          "extensions.zotero.refs.ctrlClickTranslate": false,
+          "extensions.zotero.refs.translateTitles": true,
+        },
       });
-      off.translator(async () => "Never");
+      off.microsoft.answer = () => "Never";
       await off.open(ref);
-      assert.deepEqual(off.buttons("text"), ["复制"]);
+      await off.settle(300);
+      assert.deepEqual(off.buttons("section"), ["复制"]);
+      assert.equal(off.part("title").title, "");
+      assert.equal(off.part("translation").hidden, true);
+      assert.deepEqual(off.microsoft.asked, []);
+    },
+  ],
+  [
+    "a long abstract shows whole lines, as many as there is room for, and the rest on a click",
+    async () => {
+      const ref = listed("10.1/reck");
+      const app = await stage([ref]);
+      const { window, button, click, part, card, open } = app;
+      // 20 lines of 20 pixels, and 300 pixels of everything else.
+      window.Range.prototype.getClientRects = function () {
+        const [first] = app.part("prose").querySelectorAll("strong");
+        if (!first.contains(this.startContainer)) return [];
+        return Array.from({ length: 20 }, (_, at) => ({
+          bottom: at * 20 + 17,
+          height: 14,
+        }));
+      };
+      Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get: () => 300,
+      });
+      window.innerHeight = 516;
+      await open(ref);
+      const high = () => parseFloat(part("prose").style.maxHeight);
+      // (500 - 300) / 20
+      assert.ok(Math.abs(high() - 199.1) < 0.01, `${high()}`);
+      click(button("展开，还有 10 行"));
+      assert.equal(part("prose").style.maxHeight, "");
+      assert.ok(button("收起"));
+      card.close();
+      await open(ref);
+      assert.ok(button("收起"), "as it was chosen last");
+      click(button("收起"));
+      click(part("prose").firstChild);
+      assert.ok(button("收起"), "the text itself opens it, too");
+      click(button("收起"));
+      window.innerHeight = 300;
+      window.dispatchEvent(new window.Event("resize"));
+      assert.ok(button("展开，还有 13 行"), "seven at the least");
+      window.innerHeight = 900;
+      window.dispatchEvent(new window.Event("resize"));
+      assert.equal(part("more").hidden, false);
+      Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", {
+        configurable: true,
+        get: () => 200,
+      });
+      window.dispatchEvent(new window.Event("resize"));
+      assert.equal(part("more").hidden, true, "all of it is there");
     },
   ],
   [

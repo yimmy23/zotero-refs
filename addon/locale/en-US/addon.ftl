@@ -45,12 +45,10 @@ parser-done = Read
 
 panel-partial = Partial results
 popup-detail-label = Reference details
-popup-translate-failed = Translation failed
 popup-abstract-label = Abstract
 popup-citation-label = Original citation
 popup-copy = Copy
 popup-translate = Translate
-popup-translating = Translating…
 popup-original = Original
 popup-corresponding-authors-label = Corresponding author
 popup-link-pdf = Full text
@@ -319,23 +317,30 @@ blank-unrelated = Nothing recommended
 
 # details of a paper
 card-authors = { $names } et al.
-card-translate-tip = { $key } + click to translate the title
-card-cited =
-    { $count ->
-        [one] citation
-       *[other] citations
-    }
-card-references =
-    { $count ->
-        [one] reference
-       *[other] references
-    }
-card-mentions =
-    { $count ->
-        [one] mention here
-       *[other] mentions here
-    }
-card-within = in your library cite it
+card-mentions = { $count }× here
+card-within = { $count } in library
+card-first = First
+card-corresponding = Corr.
+card-last = Last
+card-translate-title = Translate the title
+card-translating-title = Translating the title…
+card-translated-by = Translated by { $source }
+card-translate-tip = { $key } + click translates the title, and hides or shows the translation
+card-unfold = Show all, { $count } more lines
+card-fold = Show less
+translate-microsoft = Microsoft Translator
+translate-waiting = Waiting for { $source }, { $seconds } s
+translate-thinking = { $source } is preparing the translation, { $seconds } s
+translate-receiving = { $source } is translating: { $count } characters so far, { $seconds } s
+translate-slow = { $source } has sent nothing yet, { $seconds } s so far
+translate-swapped = The first translation service gave no translation, so { $source } was asked.
+translate-same = The text is in this language already.
+translate-stopped = Translation stopped.
+translate-busy = The translation service is busy. Try again later.
+translate-failed = Not translated. Check the connection, or choose another service.
+translate-stop = Stop
+translate-switch = Use Microsoft Translator
+translate-again = Translate again
 card-notes =
     { $count ->
         [one] 1 annotation
@@ -344,7 +349,6 @@ card-notes =
 card-asking = Looking for the abstract…
 card-from = From { $source }
 card-link = Relate
-card-page = Page { $page }
 trail-back = Back to the paper before
 trail-empty = No paper yet
 trail-empty-hint = Select a paper in your library to see what it builds on and who cites it.

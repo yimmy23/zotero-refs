@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = Задержка показа (мс)
 pref-popupRemoveDelay = Задержка скрытия (мс)
 pref-ctrlClickTranslate =
-    .label = Ctrl / Cmd + щелчок по названию/аннотации — перевод (нужен плагин Translate for Zotero)
+    .label = Предлагать в карточке перевод названий и аннотаций
+pref-translateTitles =
+    .label = Переводить название, когда указатель остановился
+pref-translateService = Служба перевода
+pref-translate-auto = Автоматически
+pref-translate-plugin = Только Translate for Zotero
+pref-translate-microsoft = Только Microsoft Translator
+pref-translate-hint = Автоматически: названия сначала отправляются в Microsoft Translator, он быстрый и не требует ключа. Аннотации отправляются в службу, выбранную в Translate for Zotero, или в Microsoft, если её нет или она не справилась. При автоматическом переводе отправляются текущее название и до 24 следующих в списке. Аннотации отправляются только по щелчку. Переводы хранятся на этом компьютере.
 
 pref-group-reader = Ссылки в программе чтения PDF
 pref-clickLink =
