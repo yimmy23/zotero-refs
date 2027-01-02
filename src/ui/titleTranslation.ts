@@ -150,6 +150,20 @@ export class TitleTranslation {
     if (told && before !== after) this.options.resized();
   }
 
+  /** The user's own service can cost money, so only a click asks it. */
+  private spare(job: Job) {
+    const source = translator.spare("title");
+    return (
+      source &&
+      button(this.doc, {
+        kind: "link",
+        key: "spare",
+        label: tidy(getString("translate-with", { args: { source } })),
+        run: () => void translator.start(job, { via: "plugin" }),
+      })
+    );
+  }
+
   private ownWords(text: string) {
     return [this.ownShown && el(this.doc, "span", "", text)];
   }
@@ -173,7 +187,7 @@ export class TitleTranslation {
       this.words.textContent = words;
     };
     if (isRunning(job) || (state === "idle" && this.soon)) {
-      const long = state !== "idle" && job.seconds >= MOMENT;
+      const long = state !== "idle" && (job.swapped || job.seconds >= MOMENT);
       const other = canSwitch(job);
       return say(
         long
@@ -194,8 +208,9 @@ export class TitleTranslation {
     const ask = (label: string) =>
       link("title", label, () => void translator.start(job));
     if (state === "failed" || state === "busy" || state === "stopped")
-      return say(endingText(job), [], () => [
+      return say(endingText(job), [translator.spare("title")], () => [
         ask(getString("translate-again")),
+        this.spare(job),
       ]);
     if (state === "same" && this.asked)
       return say(endingText(job), [state], () => []);

@@ -335,6 +335,7 @@ translate-failed = Не переведено. Проверьте соедине�
 translate-stop = Остановить
 translate-switch = Использовать Microsoft Translator
 translate-again = Перевести заново
+translate-with = Перевести через { $source }
 card-notes =
     { $count ->
         [one] { $count } аннотация

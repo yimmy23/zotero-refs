@@ -335,6 +335,7 @@ translate-failed = 沒有譯成。請檢查網路，或換一個翻譯服務。
 translate-stop = 停止
 translate-switch = 改用 Microsoft 翻譯
 translate-again = 重新翻譯
+translate-with = 用 { $source } 翻譯
 card-notes = { $count } 條註解
 card-asking = 正在查詢摘要…
 card-from = 來自 { $source }

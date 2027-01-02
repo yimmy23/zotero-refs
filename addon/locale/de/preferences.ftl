@@ -19,7 +19,7 @@ pref-translateService = Übersetzungsdienst
 pref-translate-auto = Automatisch
 pref-translate-plugin = Nur Translate for Zotero
 pref-translate-microsoft = Nur Microsoft Translator
-pref-translate-hint = Automatisch: Titel gehen zuerst an Microsoft Translator, der schnell ist und keinen Schlüssel braucht, und an Ihren Dienst in Translate for Zotero, wenn Microsoft nichts liefert. Zusammenfassungen gehen an den Dienst, den Sie in Translate for Zotero gewählt haben, oder an Microsoft, wenn dieser fehlt oder nichts liefert. Titel werden von selbst übersetzt, wenn Translate for Zotero installiert ist oder Zotero auf Chinesisch, Japanisch oder Koreanisch läuft. Dann werden der angezeigte und bis zu 24 folgende der Liste gesendet. Zusammenfassungen werden nur nach einem Klick gesendet. Übersetzungen bleiben auf diesem Computer gespeichert.
+pref-translate-hint = Automatisch: Titel gehen an Microsoft Translator und, wenn das nicht klappt, an Google in Translate for Zotero. Beide sind kostenlos; ein Dienst, der Geld kosten kann, wird nur nach einem Klick benutzt. Zusammenfassungen gehen an den Dienst, den Sie in Translate for Zotero gewählt haben; fehlt er oder liefert er nichts, an Microsoft und dann an Google. Titel werden von selbst übersetzt, wenn Translate for Zotero installiert ist oder Zotero auf Chinesisch, Japanisch oder Koreanisch läuft. Dann werden der angezeigte und bis zu 24 folgende der Liste an Microsoft gesendet und der angezeigte an Google, wenn das nicht klappt. Zusammenfassungen werden nur nach einem Klick gesendet. Übersetzungen bleiben auf diesem Computer gespeichert.
 
 pref-group-reader = Links im PDF-Reader
 pref-clickLink =

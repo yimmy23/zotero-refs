@@ -19,7 +19,7 @@ pref-translateService = 번역 서비스
 pref-translate-auto = 자동
 pref-translate-plugin = Translate for Zotero만 사용
 pref-translate-microsoft = Microsoft 번역기만 사용
-pref-translate-hint = 자동: 제목은 빠르고 키가 필요 없는 Microsoft 번역기로 먼저 보내고, 실패하면 Translate for Zotero의 서비스로 보냅니다. 초록은 Translate for Zotero에서 선택한 서비스로 보내며, 플러그인이 없거나 실패하면 Microsoft 번역기를 사용합니다. 제목은 Translate for Zotero가 설치되어 있거나 Zotero가 중국어, 일본어, 한국어일 때만 자동으로 번역됩니다. 이때 보고 있는 제목과 목록에서 이어지는 제목을 최대 24개까지 번역 서비스로 보냅니다. 초록은 클릭할 때만 보냅니다. 번역문은 이 컴퓨터에 저장됩니다.
+pref-translate-hint = 자동: 제목은 Microsoft 번역기로 보내고, 실패하면 Translate for Zotero의 Google 번역으로 보냅니다. 둘 다 무료이며, 비용이 들 수 있는 서비스는 클릭할 때만 사용합니다. 초록은 Translate for Zotero에서 선택한 서비스로 보내며, 플러그인이 없거나 실패하면 Microsoft 번역기, 그다음 Google 번역을 사용합니다. 제목은 Translate for Zotero가 설치되어 있거나 Zotero가 중국어, 일본어, 한국어일 때만 자동으로 번역됩니다. 이때 보고 있는 제목과 목록에서 이어지는 제목을 최대 24개까지 Microsoft로 보내며, 실패하면 보고 있는 제목을 Google로 보냅니다. 초록은 클릭할 때만 보냅니다. 번역문은 이 컴퓨터에 저장됩니다.
 
 pref-group-reader = PDF 리더 링크
 pref-clickLink =

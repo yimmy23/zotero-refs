@@ -355,4 +355,5 @@ export type FluentMessageId =
   | 'translate-switch'
   | 'translate-thinking'
   | 'translate-waiting'
+  | 'translate-with'
   | 'undo';
