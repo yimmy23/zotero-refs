@@ -2241,6 +2241,24 @@ test("corrections stay when the saved lists are gone, each one finds its place a
   assert.deepEqual(list.notes, []);
 });
 
+test("corrections from a newer version are not written over, and the user hears of it", async () => {
+  const path = `${DATA}/refs-corrections.json`;
+  const newer = JSON.stringify({ v: 2, lists: { "1/A": "more" } });
+  const env = fixture({
+    files: disk({
+      [path]: newer,
+      [`${path}.bak`]: JSON.stringify({ v: 1, papers: {} }),
+    }),
+  });
+  const model = env.references();
+  const list = model.listOf(host());
+  list.refs = [reference("One printed citation")];
+  model.keepEdit(list, 0, reference("Corrected"), list.refs[0]);
+  await tick();
+  assert.equal(env.files.held.get(path).text, newer);
+  assert.deepEqual(list.notes, ["unsaved"]);
+});
+
 test("References are not asked for once the paper was left, and only once however often it is shown", async () => {
   const env = fixture(),
     item = host();

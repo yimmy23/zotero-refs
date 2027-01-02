@@ -1,287 +1,252 @@
+/* The same lines on the same cards as in the settings of Zest. */
 #refs-preferences {
-  --refs-accent: #40c463;
-  --refs-accent-strong: color-mix(
+  --refs-note: color-mix(
     in srgb,
-    var(--refs-accent) 72%,
-    var(--fill-primary, #000)
+    var(--fill-primary, CanvasText) 70%,
+    transparent
   );
-  --refs-accent-wash: color-mix(in srgb, var(--refs-accent) 26%, transparent);
+  display: block;
+  min-width: 0;
+  padding: 0 0 20px;
   color: var(--fill-primary);
   font-size: var(--zotero-font-size, 13px);
-  line-height: 1.5;
-  padding: 4px 4px 16px;
-  min-width: 0;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
 #refs-preferences * {
   box-sizing: border-box;
 }
-#refs-preferences .refs-pref-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0 20px;
+#refs-preferences [hidden] {
+  display: none !important;
 }
-#refs-preferences .refs-pref-header img {
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-#refs-preferences .refs-pref-title {
-  margin: 0;
-  font-size: 1.65em;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-#refs-preferences .refs-pref-hint {
-  color: var(--fill-secondary);
-  font-size: 0.94em;
-  line-height: 1.5;
-  margin: 5px 0 0;
-  overflow-wrap: anywhere;
-}
+
+/* Tabs */
 #refs-preferences .refs-pref-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 0;
-  margin-bottom: 14px;
+  max-width: 100%;
+  margin: 2px 0 10px;
+  padding: 2px;
+  border-radius: 7px;
+  background-color: var(--fill-quinary);
 }
 #refs-preferences [role="tab"] {
   appearance: none;
-  font: inherit;
-  font-weight: 500;
-  font-size: 0.9em;
-  color: var(--fill-secondary);
-  padding: 5px 9px;
-  min-height: 28px;
-  border: 1px solid var(--fill-quinary);
-  border-radius: 6px;
-  background-color: var(--material-background);
-  cursor: pointer;
   min-width: 0;
+  min-height: 20px;
+  margin: 0;
+  padding: 2px 11px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--refs-note);
+  font: inherit;
+  font-size: 0.923em;
+  line-height: 1.4;
 }
 #refs-preferences [role="tab"]:hover {
   color: var(--fill-primary);
-  background-color: var(--fill-quinary);
 }
 #refs-preferences [role="tab"][aria-selected="true"] {
+  background-color: var(--material-background);
+  box-shadow: 0 0 0 0.5px var(--fill-quarternary);
   color: var(--fill-primary);
-  background-color: var(--fill-quinary);
-  border-color: var(--fill-tertiary);
 }
+
+@media (prefers-color-scheme: dark) {
+  #refs-preferences [role="tab"][aria-selected="true"] {
+    background-color: var(--fill-quarternary);
+  }
+}
+
+/* Cards */
 #refs-preferences .refs-pref-panel {
+  container-type: inline-size;
   display: block;
+  min-width: 0;
+}
+#refs-preferences .refs-pref-card {
+  overflow: hidden;
   border: 1px solid var(--fill-quinary);
   border-radius: 10px;
-  padding: 12px 14px;
-  min-width: 0;
   background-color: var(--material-background);
 }
-#refs-preferences .refs-pref-panel[hidden],
-#refs-preferences .refs-pref-row[hidden] {
-  display: none;
+#refs-preferences .refs-pref-apart {
+  margin-top: 12px;
 }
-#refs-preferences .refs-pref-section-title {
-  font-size: 1.05em;
+#refs-preferences .refs-pref-caption {
   margin: 0;
-  font-weight: 600;
+  padding: 16px 13px 5px;
+  color: var(--refs-note);
+  font-size: 0.923em;
+  font-weight: 400;
 }
-#refs-preferences .refs-pref-panel > .refs-pref-hint {
-  margin-bottom: 18px;
+#refs-preferences .refs-pref-panel > .refs-pref-caption:first-child {
+  padding-top: 4px;
 }
-#refs-preferences checkbox {
+#refs-preferences .refs-pref-hint {
   margin: 0;
-  padding: 10px 0;
+  color: var(--refs-note);
+  font-size: 0.885em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#refs-preferences .refs-pref-foot {
+  padding: 6px 13px 0;
+}
+#refs-preferences footer.refs-pref-foot {
+  padding-top: 14px;
+}
+
+/* Lines */
+#refs-preferences .refs-pref-card > :is(checkbox, .refs-pref-row) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 6px 12px;
   min-height: 36px;
+}
+#refs-preferences
+  .refs-pref-card
+  > :not([hidden])
+  ~ :is(checkbox, .refs-pref-row) {
+  background: linear-gradient(var(--fill-quinary), var(--fill-quinary)) 12px 0 /
+    100% 1px no-repeat;
 }
 #refs-preferences .refs-pref-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 9px 0;
-  border-top: 1px solid var(--fill-quinary);
+  gap: 16px;
 }
 #refs-preferences .refs-pref-copy {
-  flex: 1 1 58%;
+  flex: 1 1 55%;
   min-width: 0;
 }
-#refs-preferences .refs-pref-copy > label {
-  font-weight: 550;
-}
-#refs-preferences .refs-pref-row :is(input, select) {
-  font: inherit;
-  color: inherit;
-  background-color: var(--material-background);
-  border: 1px solid var(--fill-quarternary);
-  border-radius: 6px;
-  padding: 7px 9px;
-  min-height: 28px;
-  min-width: 0;
-  width: 42%;
+#refs-preferences .refs-pref-row radiogroup {
   margin: 0;
 }
-/* Grow with the selected text, which is longer in some languages, and keep
-   it clear of the arrow. */
+#refs-preferences .refs-pref-row :is(input, select) {
+  flex: 0 1 auto;
+  width: 42%;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 5px;
+  background-color: var(--fill-quinary);
+  color: inherit;
+  font: inherit;
+}
+/* Grow with the selected text, which is longer in some languages. */
 #refs-preferences .refs-pref-row select {
   flex: none;
   width: auto;
-  min-width: 42%;
   max-width: 62%;
-  padding-inline-end: 24px;
+  padding-inline-end: 22px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--fill-secondary) 50%),
+    linear-gradient(135deg, var(--fill-secondary) 50%, transparent 50%);
+  background-position:
+    right 11px center,
+    right 7px center;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
   text-overflow: ellipsis;
 }
 #refs-preferences .refs-pref-row input[type="number"] {
-  flex: 0 0 100px;
-  width: 100px;
+  flex: none;
+  width: 72px;
   text-align: end;
-  font-variant-numeric: tabular-nums;
 }
-#refs-preferences .refs-pref-row input:user-invalid,
-#refs-preferences .refs-pref-row input[aria-invalid="true"] {
-  border-color: var(--accent-red);
+#refs-preferences
+  .refs-pref-row
+  input:is(:user-invalid, [aria-invalid="true"]) {
+  outline: 1px solid var(--accent-red);
 }
 #refs-preferences
   :is(button, input, select, summary, [role="tabpanel"]):focus-visible {
-  outline: 2px solid var(--fill-secondary);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-focus-border, AccentColor);
+  outline-offset: 1px;
 }
-#refs-preferences .refs-pref-subtitle {
-  font-size: 1em;
-  margin: 22px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--fill-quinary);
+#refs-preferences [role="tabpanel"]:focus-visible {
+  border-radius: 10px;
 }
-#refs-settings-review .refs-review-guide {
-  padding: 12px 14px;
-  margin: 4px 0 14px;
-  border-inline-start: 3px solid var(--refs-accent-strong);
-  background-color: color-mix(in srgb, var(--refs-accent) 7%, transparent);
-  border-radius: 4px;
-  overflow-wrap: anywhere;
-}
-#refs-settings-review h3,
-#refs-review-help summary,
-#refs-review-help dt {
-  font-size: 1em;
-  font-weight: 600;
-  margin: 0;
-}
-#refs-settings-review ol {
-  margin: 6px 0 0;
-  padding-inline-start: 1.6em;
-}
-#refs-settings-review li {
-  padding: 2px 0;
-}
-#refs-settings-review li::marker {
-  font-weight: 600;
-  color: var(--refs-accent-strong);
-}
-#refs-settings-review [hidden] {
-  display: none;
-}
-#refs-settings-review [role="alert"] {
+#refs-preferences [role="alert"] {
   color: var(--accent-red);
 }
+
+/* A key can be tried out, in the line below it. */
+#refs-preferences .refs-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  min-width: 0;
+  padding: 0 12px 8px;
+}
+#refs-preferences .refs-check .refs-pref-hint {
+  flex: 1 1 200px;
+}
+#refs-preferences .refs-check [role="status"] {
+  min-width: 0;
+  color: var(--refs-note);
+  font-size: 0.923em;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+#refs-preferences .refs-check button {
+  appearance: none;
+  flex: none;
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 5px;
+  background-color: var(--fill-quinary);
+  color: inherit;
+  font: inherit;
+}
+#refs-preferences .refs-check button:enabled:hover {
+  background-color: var(--fill-quarternary);
+}
+#refs-preferences .refs-check button:disabled {
+  opacity: 0.5;
+}
+
 #refs-review-help {
-  border-top: 1px solid var(--fill-quinary);
-  padding-top: 10px;
+  padding: 8px 13px 0;
   overflow-wrap: anywhere;
 }
 #refs-review-help summary {
-  cursor: pointer;
+  color: var(--refs-note);
+  font-size: 0.923em;
 }
 #refs-review-help dl {
   margin: 0;
 }
 #refs-review-help dt {
-  margin-top: 12px;
+  margin: 10px 0 0;
+  font-weight: 600;
 }
 #refs-review-help dd {
-  color: var(--fill-secondary);
-  margin: 3px 0 0;
-}
-#refs-preferences .refs-pref-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 14px;
-  font-size: 0.85em;
-  color: var(--fill-secondary);
-}
-@media (max-width: 620px) {
-  #refs-preferences .refs-pref-panel {
-    padding: 14px;
-  }
-  #refs-preferences .refs-pref-row {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  #refs-preferences .refs-pref-row :is(input:not([type="number"]), select) {
-    width: 100%;
-  }
-  #refs-preferences .refs-pref-row select {
-    max-width: none;
-  }
-}
-#refs-preferences .refs-check {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 2px 0 15px;
-  min-width: 0;
-}
-#refs-preferences .refs-check[hidden] {
-  display: none;
-}
-#refs-preferences .refs-check .refs-pref-hint {
-  flex-basis: 100%;
-  margin: 0;
-}
-#refs-preferences .refs-check [role="status"] {
-  font-size: 0.92em;
-  color: var(--fill-secondary);
-  overflow-wrap: anywhere;
-  text-align: end;
-  min-width: 0;
-}
-#refs-preferences .refs-check button {
-  appearance: none;
-  flex: none;
-  font: inherit;
-  font-size: 0.92em;
-  color: var(--fill-primary);
-  background: var(--fill-quinary);
-  border: 1px solid var(--fill-quarternary);
-  border-radius: 6px;
-  min-height: 28px;
-  padding: 4px 11px;
-  margin: 0;
-  cursor: pointer;
-}
-#refs-preferences .refs-check button:enabled:hover {
-  background: var(--fill-quarternary);
-}
-#refs-preferences .refs-check button:disabled {
-  opacity: 0.55;
-  cursor: default;
+  margin: 2px 0 0;
+  color: var(--refs-note);
 }
 
 /* The settings pane can be narrow even when the outer window is wide. */
-#refs-settings-accounts,
-#refs-settings-review {
-  container-type: inline-size;
-}
-@container (max-width: 520px) {
-  #refs-preferences .refs-pref-row:has(+ .refs-check) {
+@container (max-width: 460px) {
+  #refs-preferences
+    .refs-pref-row:has(> :is(input:not([type="number"]), select)) {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 4px;
   }
-  #refs-preferences .refs-pref-row:has(+ .refs-check) input {
+  #refs-preferences .refs-pref-row > :is(input:not([type="number"]), select) {
     width: 100%;
+    max-width: none;
   }
 }

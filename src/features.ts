@@ -52,15 +52,23 @@ export const features: Feature[] = [
   },
   // Each file is closed for itself, so that one that can't be written
   // doesn't keep the others from it.
-  { id: "answers", start: () => closeAnswers },
+  { id: "answers", start: () => closeAnswers, quit: closeAnswers },
   {
     id: "translations",
     start: () => () => translator.close(),
     quit: () => translator.close(),
   },
-  { id: "corrections", start: () => closeCorrections },
-  { id: "citations within the library", start: () => closeCitedWithin },
-  { id: "saved lists", start: () => () => refStorage.flush() },
+  { id: "corrections", start: () => closeCorrections, quit: closeCorrections },
+  {
+    id: "citations within the library",
+    start: () => closeCitedWithin,
+    quit: closeCitedWithin,
+  },
+  {
+    id: "saved lists",
+    start: () => () => refStorage.flush(),
+    quit: () => refStorage.flush(),
+  },
   { id: "timers", start: () => cancelAllTimers },
   {
     id: "library index",

@@ -613,18 +613,26 @@ const tests = [
       const app = await screen(MODULES);
       const refs = many(3);
       const { row, box, take } = papers(app, refs);
-      const over = (element) => app.click(element, { type: "mouseover" });
+      const moved = (element) => app.click(element, { type: "mouseover" });
+      const over = (element) => app.click(element, { type: "mousemove" });
       over(row(0));
       over(row(0).querySelector(".refs-row-title"));
       over(row(2));
       app.click(box.element, { type: "mouseleave", bubbles: false });
       over(row(1));
       box.show([refs[0]]);
+      // The list moves, the hand doesn't.
+      moved(row(0));
+      over(row(0));
+      moved(row(0).querySelector(".refs-row-title"));
+      moved(box.element);
       assert.deepEqual(take(), [
         ["hover", 0],
         ["hover", 2],
         ["hover", undefined],
         ["hover", 1],
+        ["hover", undefined],
+        ["hover", 0],
         ["hover", undefined],
       ]);
     },

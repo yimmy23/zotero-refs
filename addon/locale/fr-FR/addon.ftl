@@ -280,6 +280,7 @@ note-loose =
         [1] Une de vos corrections ne correspond à aucune entrée de cette liste. Elle se trouve sous « Plus ».
        *[other] { $count } de vos corrections ne correspondent à aucune entrée de cette liste. Elles se trouvent sous « Plus ».
     }
+note-unsaved = Votre correction n’a pas été enregistrée. Le fichier { $file } est inaccessible ou provient d’une version plus récente de Refs.
 
 # when there is nothing to show
 read-now = Lire maintenant

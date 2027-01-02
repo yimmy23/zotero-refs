@@ -9,17 +9,6 @@
   id="refs-preferences"
   onload="Zotero.__addonInstance__.hooks.onSettingsLoad(window)"
 >
-  <html:header class="refs-pref-header"
-    ><html:img
-      src="chrome://__addonRef__/content/icons/refs-brand.svg?__buildVersion__"
-      alt="" />
-    <html:div
-      ><html:h1 class="refs-pref-title" data-l10n-id="pref-title"></html:h1
-      ><html:p
-        class="refs-pref-hint"
-        data-l10n-id="pref-intro"
-      ></html:p></html:div
-  ></html:header>
   <html:div
     class="refs-pref-tabs"
     role="tablist"
@@ -32,18 +21,7 @@
       aria-controls="refs-settings-list"
       aria-selected="true"
       tabindex="0"
-      data-settings-tab="list"
       data-l10n-id="pref-nav-list"
-    ></html:button>
-    <html:button
-      type="button"
-      role="tab"
-      id="refs-tab-review"
-      aria-controls="refs-settings-review"
-      aria-selected="false"
-      tabindex="-1"
-      data-settings-tab="review"
-      data-l10n-id="pref-nav-review"
     ></html:button>
     <html:button
       type="button"
@@ -52,38 +30,16 @@
       aria-controls="refs-settings-popup"
       aria-selected="false"
       tabindex="-1"
-      data-settings-tab="popup"
       data-l10n-id="pref-nav-popup"
     ></html:button>
     <html:button
       type="button"
       role="tab"
-      id="refs-tab-reader"
-      aria-controls="refs-settings-reader"
+      id="refs-tab-review"
+      aria-controls="refs-settings-review"
       aria-selected="false"
       tabindex="-1"
-      data-settings-tab="reader"
-      data-l10n-id="pref-nav-reader"
-    ></html:button>
-    <html:button
-      type="button"
-      role="tab"
-      id="refs-tab-discovery"
-      aria-controls="refs-settings-discovery"
-      aria-selected="false"
-      tabindex="-1"
-      data-settings-tab="discovery"
-      data-l10n-id="pref-nav-discovery"
-    ></html:button>
-    <html:button
-      type="button"
-      role="tab"
-      id="refs-tab-cache"
-      aria-controls="refs-settings-cache"
-      aria-selected="false"
-      tabindex="-1"
-      data-settings-tab="cache"
-      data-l10n-id="pref-nav-cache"
+      data-l10n-id="pref-nav-review"
     ></html:button>
     <html:button
       type="button"
@@ -92,7 +48,6 @@
       aria-controls="refs-settings-accounts"
       aria-selected="false"
       tabindex="-1"
-      data-settings-tab="accounts"
       data-l10n-id="pref-nav-accounts"
     ></html:button>
   </html:div>
@@ -103,50 +58,245 @@
     aria-labelledby="refs-tab-list"
     tabindex="0"
   >
+    <html:div class="refs-pref-card">
+      <checkbox
+        id="refs-pref-autoRefresh"
+        preference="autoRefresh"
+        data-l10n-id="pref-autoRefresh"
+        native="true"
+      />
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-notAutoRefreshItemTypes"
+            data-l10n-id="pref-notAutoRefreshItemTypes"
+          ></html:label>
+          <html:p
+            id="refs-pref-notAutoRefreshItemTypes-hint"
+            class="refs-pref-hint"
+            data-l10n-id="pref-types-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-notAutoRefreshItemTypes"
+          type="text"
+          preference="notAutoRefreshItemTypes"
+          aria-describedby="refs-pref-notAutoRefreshItemTypes-hint"
+        />
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-preLoadingPageNum"
+            data-l10n-id="pref-preLoadingPageNum"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-preLoadingPageNum"
+          type="number"
+          preference="preLoadingPageNum"
+          min="1"
+          max="50"
+          step="1"
+        />
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-citationsPageSize"
+            data-l10n-id="pref-citationsPageSize"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-citationsPageSize"
+          type="number"
+          preference="citationsPageSize"
+          min="5"
+          max="100"
+          step="1"
+        />
+      </html:div>
+    </html:div>
     <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-refresh"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-list-intro"></html:p
-    ><checkbox
-      id="refs-pref-autoRefresh"
-      preference="autoRefresh"
-      data-l10n-id="pref-autoRefresh"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-notAutoRefreshItemTypes"
-          data-l10n-id="pref-notAutoRefreshItemTypes"
-        ></html:label
-        ><html:p
-          id="refs-pref-notAutoRefreshItemTypes-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-types-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-notAutoRefreshItemTypes"
-        type="text"
-        preference="notAutoRefreshItemTypes"
-        aria-describedby="refs-pref-notAutoRefreshItemTypes-hint" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-preLoadingPageNum"
-          data-l10n-id="pref-preLoadingPageNum"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-preLoadingPageNum"
-        type="number"
-        preference="preLoadingPageNum"
-        min="1"
-        max="50"
-        step="1" /></html:div
-    ><checkbox
-      id="refs-pref-snow"
-      preference="snow"
-      data-l10n-id="pref-snow"
-      native="true"
-  /></html:section>
+      class="refs-pref-caption"
+      data-l10n-id="pref-group-reader"
+    ></html:h2>
+    <html:div class="refs-pref-card">
+      <checkbox
+        id="refs-pref-clickLink"
+        preference="clickLink"
+        data-l10n-id="pref-clickLink"
+        native="true"
+      />
+      <html:div class="refs-pref-row">
+        <html:label
+          id="refs-pref-split-label"
+          data-l10n-id="pref-clickLinkCmd"
+        ></html:label>
+        <radiogroup
+          orient="horizontal"
+          preference="clickLinkCmd"
+          aria-labelledby="refs-pref-split-label"
+        >
+          <radio
+            value="splitHorizontally"
+            data-l10n-id="pref-split-horizontally"
+            native="true"
+          />
+          <radio
+            value="splitVertically"
+            data-l10n-id="pref-split-vertically"
+            native="true"
+          />
+        </radiogroup>
+      </html:div>
+    </html:div>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      data-l10n-id="pref-reader-intro"
+    ></html:p>
+    <html:h2
+      class="refs-pref-caption"
+      data-l10n-id="pref-group-cache"
+    ></html:h2>
+    <html:div class="refs-pref-card">
+      <checkbox
+        id="refs-pref-savePDFReferences"
+        preference="savePDFReferences"
+        data-l10n-id="pref-savePDFReferences"
+        native="true"
+      />
+      <checkbox
+        id="refs-pref-saveAPIReferences"
+        preference="saveAPIReferences"
+        data-l10n-id="pref-saveAPIReferences"
+        native="true"
+      />
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-cacheTTLHours"
+            data-l10n-id="pref-cacheTTLHours"
+          ></html:label>
+          <html:p
+            id="refs-pref-cacheTTLHours-hint"
+            class="refs-pref-hint"
+            data-l10n-id="pref-cache-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-cacheTTLHours"
+          type="number"
+          preference="cacheTTLHours"
+          min="0"
+          max="8760"
+          step="1"
+          aria-describedby="refs-pref-cacheTTLHours-hint"
+        />
+      </html:div>
+    </html:div>
+    <html:div class="refs-pref-card refs-pref-apart">
+      <checkbox
+        id="refs-pref-snow"
+        preference="snow"
+        data-l10n-id="pref-snow"
+        native="true"
+      />
+    </html:div>
+  </html:section>
+  <html:section
+    id="refs-settings-popup"
+    class="refs-pref-panel"
+    role="tabpanel"
+    aria-labelledby="refs-tab-popup"
+    tabindex="0"
+    hidden="hidden"
+  >
+    <html:div class="refs-pref-card">
+      <checkbox
+        id="refs-pref-showPopup"
+        preference="showPopup"
+        data-l10n-id="pref-showPopup"
+        native="true"
+      />
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-popupDelay"
+            data-l10n-id="pref-popupDelay"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-popupDelay"
+          type="number"
+          preference="popupDelay"
+          min="0"
+          max="10000"
+          step="1"
+        />
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-popupRemoveDelay"
+            data-l10n-id="pref-popupRemoveDelay"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-popupRemoveDelay"
+          type="number"
+          preference="popupRemoveDelay"
+          min="0"
+          max="10000"
+          step="1"
+        />
+      </html:div>
+    </html:div>
+    <html:div class="refs-pref-card refs-pref-apart">
+      <checkbox
+        id="refs-pref-ctrlClickTranslate"
+        preference="ctrlClickTranslate"
+        data-l10n-id="pref-ctrlClickTranslate"
+        native="true"
+      />
+      <checkbox
+        id="refs-pref-translateTitles"
+        preference="translateTitles"
+        data-l10n-id="pref-translateTitles"
+        native="true"
+      />
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-translateService"
+            data-l10n-id="pref-translateService"
+          ></html:label>
+        </html:div>
+        <html:select
+          id="refs-pref-translateService"
+          preference="translateService"
+          aria-describedby="refs-translate-hint"
+          ><html:option
+            value="auto"
+            data-l10n-id="pref-translate-auto"
+          ></html:option
+          ><html:option
+            value="plugin"
+            data-l10n-id="pref-translate-plugin"
+          ></html:option
+          ><html:option
+            value="microsoft"
+            data-l10n-id="pref-translate-microsoft"
+          ></html:option
+        ></html:select>
+      </html:div>
+    </html:div>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-translate-hint"
+      data-l10n-id="pref-translate-hint"
+    ></html:p>
+  </html:section>
   <html:section
     id="refs-settings-review"
     class="refs-pref-panel"
@@ -156,203 +306,206 @@
     hidden="hidden"
   >
     <html:h2
-      class="refs-pref-section-title"
+      class="refs-pref-caption"
       data-l10n-id="pref-review-title"
     ></html:h2>
+    <html:div class="refs-pref-card">
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-reviewProvider"
+            data-l10n-id="pref-review-provider"
+          ></html:label>
+        </html:div>
+        <html:select
+          id="refs-pref-reviewProvider"
+          preference="reviewProvider"
+          aria-describedby="refs-review-intro refs-review-setup-off"
+          ><html:option value="off" data-l10n-id="pref-review-off"></html:option
+          ><html:option
+            value="codex"
+            data-l10n-id="pref-review-codex"
+          ></html:option
+          ><html:option
+            value="claude"
+            data-l10n-id="pref-review-claude"
+          ></html:option
+          ><html:option
+            value="openai"
+            data-l10n-id="pref-review-openai"
+          ></html:option
+          ><html:option
+            value="anthropic"
+            data-l10n-id="pref-review-anthropic"
+          ></html:option
+          ><html:option
+            value="compatible"
+            data-l10n-id="pref-review-compatible"
+          ></html:option
+        ></html:select>
+      </html:div>
+      <html:div class="refs-pref-row" hidden="hidden">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-reviewModel"
+            data-l10n-id="pref-review-model"
+          ></html:label>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-model-cli"
+            data-l10n-id="pref-review-model-cli"
+          ></html:p>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-model-api"
+            data-l10n-id="pref-review-model-api"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-reviewModel"
+          type="text"
+          preference="reviewModel"
+          autocomplete="off"
+          aria-describedby="refs-review-model-cli refs-review-model-api"
+        />
+      </html:div>
+      <html:div class="refs-pref-row" hidden="hidden">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-reviewCLIPath"
+            data-l10n-id="pref-review-path"
+          ></html:label>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-path-hint"
+            data-l10n-id="pref-review-path-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-reviewCLIPath"
+          type="text"
+          preference="reviewCLIPath"
+          autocomplete="off"
+          aria-describedby="refs-review-path-hint"
+        />
+      </html:div>
+      <html:div class="refs-pref-row" hidden="hidden">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-reviewEndpoint"
+            data-l10n-id="pref-review-endpoint"
+          ></html:label>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-endpoint-hint"
+            data-l10n-id="pref-review-endpoint-hint"
+          ></html:p>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-endpoint-error"
+            data-l10n-id="pref-review-endpoint-error"
+            role="alert"
+            hidden="hidden"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-reviewEndpoint"
+          type="url"
+          autocomplete="off"
+          maxlength="2048"
+          aria-describedby="refs-review-endpoint-hint refs-review-endpoint-error"
+        />
+      </html:div>
+      <html:div class="refs-pref-row" hidden="hidden">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-reviewKey"
+            data-l10n-id="pref-review-key"
+          ></html:label>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-key-hint"
+            data-l10n-id="pref-review-key-hint"
+          ></html:p>
+          <html:p
+            class="refs-pref-hint"
+            id="refs-review-key-error"
+            data-l10n-id="pref-review-key-error"
+            role="alert"
+            hidden="hidden"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-reviewKey"
+          type="password"
+          autocomplete="off"
+          aria-describedby="refs-review-key-hint refs-review-key-error"
+        />
+      </html:div>
+      <html:div class="refs-check" id="refs-pref-reviewKey-check">
+        <html:span
+          class="refs-pref-hint"
+          data-l10n-id="pref-test-cost"
+        ></html:span>
+        <html:span id="refs-pref-reviewKey-result" role="status"></html:span>
+        <html:button
+          type="button"
+          id="refs-pref-reviewKey-test"
+          data-l10n-id="pref-test-model"
+        ></html:button>
+      </html:div>
+    </html:div>
     <html:p
-      class="refs-pref-hint"
+      class="refs-pref-foot refs-pref-hint"
       id="refs-review-intro"
       data-l10n-id="pref-review-intro"
     ></html:p>
-    <html:div class="refs-pref-row">
-      <html:div class="refs-pref-copy">
-        <html:label
-          for="refs-pref-reviewProvider"
-          data-l10n-id="pref-review-provider"
-        ></html:label>
-      </html:div>
-      <html:select
-        id="refs-pref-reviewProvider"
-        preference="reviewProvider"
-        aria-describedby="refs-review-intro refs-review-setup-off"
-      >
-        <html:option value="off" data-l10n-id="pref-review-off"></html:option>
-        <html:option
-          value="codex"
-          data-l10n-id="pref-review-codex"
-        ></html:option>
-        <html:option
-          value="claude"
-          data-l10n-id="pref-review-claude"
-        ></html:option>
-        <html:option
-          value="openai"
-          data-l10n-id="pref-review-openai"
-        ></html:option>
-        <html:option
-          value="anthropic"
-          data-l10n-id="pref-review-anthropic"
-        ></html:option>
-        <html:option
-          value="compatible"
-          data-l10n-id="pref-review-compatible"
-        ></html:option>
-      </html:select>
-    </html:div>
-    <html:div class="refs-review-guide">
-      <html:h3 data-l10n-id="pref-review-guide"></html:h3>
-      <html:ol>
-        <html:li
-          id="refs-review-setup-off"
-          data-l10n-id="pref-review-setup-off"
-        ></html:li>
-        <html:li
-          id="refs-review-setup-codex"
-          data-l10n-id="pref-review-setup-codex"
-          hidden="hidden"
-        ></html:li>
-        <html:li
-          id="refs-review-setup-claude"
-          data-l10n-id="pref-review-setup-claude"
-          hidden="hidden"
-        ></html:li>
-        <html:li
-          id="refs-review-setup-openai"
-          data-l10n-id="pref-review-setup-openai"
-          hidden="hidden"
-        ></html:li>
-        <html:li
-          id="refs-review-setup-anthropic"
-          data-l10n-id="pref-review-setup-anthropic"
-          hidden="hidden"
-        ></html:li>
-        <html:li
-          id="refs-review-setup-compatible"
-          data-l10n-id="pref-review-setup-compatible"
-          hidden="hidden"
-        ></html:li>
-        <html:li data-l10n-id="pref-review-trigger"></html:li>
-        <html:li data-l10n-id="pref-review-outcome"></html:li>
-      </html:ol>
-    </html:div>
-    <html:div class="refs-pref-row" hidden="hidden">
-      <html:div class="refs-pref-copy">
-        <html:label
-          for="refs-pref-reviewModel"
-          data-l10n-id="pref-review-model"
-        ></html:label>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-model-cli"
-          data-l10n-id="pref-review-model-cli"
-        ></html:p>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-model-api"
-          data-l10n-id="pref-review-model-api"
-        ></html:p>
-      </html:div>
-      <html:input
-        id="refs-pref-reviewModel"
-        type="text"
-        preference="reviewModel"
-        autocomplete="off"
-        aria-describedby="refs-review-model-cli refs-review-model-api"
-      />
-    </html:div>
-    <html:div class="refs-pref-row" hidden="hidden">
-      <html:div class="refs-pref-copy">
-        <html:label
-          for="refs-pref-reviewCLIPath"
-          data-l10n-id="pref-review-path"
-        ></html:label>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-path-hint"
-          data-l10n-id="pref-review-path-hint"
-        ></html:p>
-      </html:div>
-      <html:input
-        id="refs-pref-reviewCLIPath"
-        type="text"
-        preference="reviewCLIPath"
-        autocomplete="off"
-        aria-describedby="refs-review-path-hint"
-      />
-    </html:div>
-    <html:div class="refs-pref-row" hidden="hidden">
-      <html:div class="refs-pref-copy">
-        <html:label
-          for="refs-pref-reviewEndpoint"
-          data-l10n-id="pref-review-endpoint"
-        ></html:label>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-endpoint-hint"
-          data-l10n-id="pref-review-endpoint-hint"
-        ></html:p>
-        <html:p
-          id="refs-review-endpoint-error"
-          class="refs-pref-hint"
-          role="alert"
-          hidden="hidden"
-          data-l10n-id="pref-review-endpoint-error"
-        ></html:p>
-      </html:div>
-      <html:input
-        id="refs-pref-reviewEndpoint"
-        type="url"
-        autocomplete="off"
-        maxlength="2048"
-        aria-describedby="refs-review-endpoint-hint refs-review-endpoint-error"
-      />
-    </html:div>
-    <html:div class="refs-pref-row" hidden="hidden">
-      <html:div class="refs-pref-copy">
-        <html:label
-          for="refs-pref-reviewKey"
-          data-l10n-id="pref-review-key"
-        ></html:label>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-key-hint"
-          data-l10n-id="pref-review-key-hint"
-        ></html:p>
-        <html:p
-          class="refs-pref-hint"
-          id="refs-review-key-error"
-          data-l10n-id="pref-review-key-error"
-          role="alert"
-          hidden="hidden"
-        ></html:p>
-      </html:div>
-      <html:input
-        id="refs-pref-reviewKey"
-        type="password"
-        autocomplete="off"
-        aria-describedby="refs-review-key-hint refs-review-key-error"
-      />
-    </html:div>
-    <html:div class="refs-check" id="refs-pref-reviewKey-check">
-      <html:span
-        class="refs-pref-hint"
-        data-l10n-id="pref-test-cost"
-      ></html:span>
-      <html:span id="refs-pref-reviewKey-result" role="status"></html:span>
-      <html:button
-        type="button"
-        id="refs-pref-reviewKey-test"
-        data-l10n-id="pref-test-model"
-      ></html:button>
-    </html:div>
     <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-off"
+      data-l10n-id="pref-review-setup-off"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-codex"
+      data-l10n-id="pref-review-setup-codex"
+      hidden="hidden"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-claude"
+      data-l10n-id="pref-review-setup-claude"
+      hidden="hidden"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-openai"
+      data-l10n-id="pref-review-setup-openai"
+      hidden="hidden"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-anthropic"
+      data-l10n-id="pref-review-setup-anthropic"
+      hidden="hidden"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      id="refs-review-setup-compatible"
+      data-l10n-id="pref-review-setup-compatible"
+      hidden="hidden"
+    ></html:p>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
       id="refs-review-hint"
-      class="refs-pref-hint"
       data-l10n-id="pref-review-hint"
     ></html:p>
     <html:details id="refs-review-help">
       <html:summary data-l10n-id="pref-review-help"></html:summary>
       <html:dl>
+        <html:dt data-l10n-id="pref-review-how-question"></html:dt>
+        <html:dd data-l10n-id="pref-review-trigger"></html:dd>
+        <html:dd data-l10n-id="pref-review-outcome"></html:dd>
         <html:dt data-l10n-id="pref-review-start-question"></html:dt>
         <html:dd data-l10n-id="pref-review-start-answer"></html:dd>
         <html:dt data-l10n-id="pref-review-cli-question"></html:dt>
@@ -365,187 +518,6 @@
     </html:details>
   </html:section>
   <html:section
-    id="refs-settings-popup"
-    class="refs-pref-panel"
-    role="tabpanel"
-    aria-labelledby="refs-tab-popup"
-    tabindex="0"
-    hidden="hidden"
-  >
-    <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-popup"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-popup-intro"></html:p
-    ><checkbox
-      id="refs-pref-showPopup"
-      preference="showPopup"
-      data-l10n-id="pref-showPopup"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-popupDelay"
-          data-l10n-id="pref-popupDelay"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-popupDelay"
-        type="number"
-        preference="popupDelay"
-        min="0"
-        max="10000"
-        step="1" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-popupRemoveDelay"
-          data-l10n-id="pref-popupRemoveDelay"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-popupRemoveDelay"
-        type="number"
-        preference="popupRemoveDelay"
-        min="0"
-        max="10000"
-        step="1" /></html:div
-    ><checkbox
-      id="refs-pref-ctrlClickTranslate"
-      preference="ctrlClickTranslate"
-      data-l10n-id="pref-ctrlClickTranslate"
-      native="true" /><checkbox
-      id="refs-pref-translateTitles"
-      preference="translateTitles"
-      data-l10n-id="pref-translateTitles"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-translateService"
-          data-l10n-id="pref-translateService"
-        ></html:label></html:div
-      ><html:select
-        id="refs-pref-translateService"
-        preference="translateService"
-        aria-describedby="refs-translate-hint"
-        ><html:option
-          value="auto"
-          data-l10n-id="pref-translate-auto"
-        ></html:option
-        ><html:option
-          value="plugin"
-          data-l10n-id="pref-translate-plugin"
-        ></html:option
-        ><html:option
-          value="microsoft"
-          data-l10n-id="pref-translate-microsoft"
-        ></html:option></html:select></html:div
-    ><html:p
-      id="refs-translate-hint"
-      class="refs-pref-hint"
-      data-l10n-id="pref-translate-hint"
-    ></html:p
-  ></html:section>
-  <html:section
-    id="refs-settings-reader"
-    class="refs-pref-panel"
-    role="tabpanel"
-    aria-labelledby="refs-tab-reader"
-    tabindex="0"
-    hidden="hidden"
-  >
-    <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-reader"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-reader-intro"></html:p
-    ><checkbox
-      id="refs-pref-clickLink"
-      preference="clickLink"
-      data-l10n-id="pref-clickLink"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:label
-        id="refs-pref-split-label"
-        data-l10n-id="pref-clickLinkCmd"
-      ></html:label
-      ><radiogroup
-        orient="horizontal"
-        preference="clickLinkCmd"
-        aria-labelledby="refs-pref-split-label"
-        ><radio
-          value="splitHorizontally"
-          data-l10n-id="pref-split-horizontally"
-          native="true" /><radio
-          value="splitVertically"
-          data-l10n-id="pref-split-vertically"
-          native="true" /></radiogroup></html:div
-  ></html:section>
-  <html:section
-    id="refs-settings-discovery"
-    class="refs-pref-panel"
-    role="tabpanel"
-    aria-labelledby="refs-tab-discovery"
-    tabindex="0"
-    hidden="hidden"
-  >
-    <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-sections"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-discovery-intro"></html:p
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-citationsPageSize"
-          data-l10n-id="pref-citationsPageSize"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-citationsPageSize"
-        type="number"
-        preference="citationsPageSize"
-        min="5"
-        max="100"
-        step="1" /></html:div
-  ></html:section>
-  <html:section
-    id="refs-settings-cache"
-    class="refs-pref-panel"
-    role="tabpanel"
-    aria-labelledby="refs-tab-cache"
-    tabindex="0"
-    hidden="hidden"
-  >
-    <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-cache"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-cache-intro"></html:p
-    ><checkbox
-      id="refs-pref-savePDFReferences"
-      preference="savePDFReferences"
-      data-l10n-id="pref-savePDFReferences"
-      native="true" /><checkbox
-      id="refs-pref-saveAPIReferences"
-      preference="saveAPIReferences"
-      data-l10n-id="pref-saveAPIReferences"
-      native="true" /><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-cacheTTLHours"
-          data-l10n-id="pref-cacheTTLHours"
-        ></html:label
-        ><html:p
-          id="refs-pref-cacheTTLHours-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-cache-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-cacheTTLHours"
-        type="number"
-        preference="cacheTTLHours"
-        min="0"
-        max="8760"
-        step="1"
-        aria-describedby="refs-pref-cacheTTLHours-hint" /></html:div
-  ></html:section>
-  <html:section
     id="refs-settings-accounts"
     class="refs-pref-panel"
     role="tabpanel"
@@ -553,106 +525,122 @@
     tabindex="0"
     hidden="hidden"
   >
-    <html:h2
-      class="refs-pref-section-title"
-      data-l10n-id="pref-group-network"
-    ></html:h2
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-network-intro"></html:p
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-email"
-          data-l10n-id="pref-email"
-        ></html:label
-        ><html:p
-          id="refs-pref-email-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-email-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-email"
-        type="email"
-        preference="email"
-        aria-describedby="refs-pref-email-hint" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-s2ApiKey"
-          data-l10n-id="pref-s2ApiKey"
-        ></html:label
-        ><html:p
-          id="refs-pref-s2ApiKey-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-key-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-s2ApiKey"
-        type="password"
-        autocomplete="off"
-        aria-describedby="refs-pref-s2ApiKey-hint"
-    /></html:div>
-    <html:div class="refs-check" id="refs-pref-s2ApiKey-check">
-      <html:span id="refs-pref-s2ApiKey-result" role="status"></html:span>
-      <html:button
-        type="button"
-        id="refs-pref-s2ApiKey-test"
-        data-l10n-id="pref-test-key"
-      ></html:button> </html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-openAlexApiKey"
-          data-l10n-id="pref-openAlexApiKey"
-        ></html:label
-        ><html:p
-          id="refs-pref-openAlexApiKey-hint"
-          class="refs-pref-hint"
-          data-l10n-id="pref-openalex-hint"
-        ></html:p></html:div
-      ><html:input
-        id="refs-pref-openAlexApiKey"
-        type="password"
-        autocomplete="off"
-        aria-describedby="refs-pref-openAlexApiKey-hint"
-    /></html:div>
-    <html:div class="refs-check" id="refs-pref-openAlexApiKey-check">
-      <html:span id="refs-pref-openAlexApiKey-result" role="status"></html:span>
-      <html:button
-        type="button"
-        id="refs-pref-openAlexApiKey-test"
-        data-l10n-id="pref-test-key"
-      ></html:button> </html:div
-    ><html:h3
-      class="refs-pref-subtitle"
-      data-l10n-id="pref-group-cnki"
-    ></html:h3
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-cnki-hint"></html:p
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-CNKI-username"
-          data-l10n-id="pref-cnki-username"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-CNKI-username"
-        type="text"
-        preference="CNKI.username"
-        autocomplete="off" /></html:div
-    ><html:div class="refs-pref-row"
-      ><html:div class="refs-pref-copy"
-        ><html:label
-          for="refs-pref-CNKI-password"
-          data-l10n-id="pref-cnki-password"
-        ></html:label></html:div
-      ><html:input
-        id="refs-pref-CNKI-password"
-        type="password"
-        autocomplete="off" /></html:div
-  ></html:section>
-  <html:footer class="refs-pref-footer"
-    ><html:p class="refs-pref-hint" data-l10n-id="pref-autosave"></html:p
-    ><html:span
-      data-l10n-id="pref-help"
-      data-l10n-args='{"time":"__buildTime__","name":"__addonName__","version":"__buildVersion__"}'
-    ></html:span></html:footer
-></vbox>
+    <html:div class="refs-pref-card">
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-email"
+            data-l10n-id="pref-email"
+          ></html:label>
+          <html:p
+            id="refs-pref-email-hint"
+            class="refs-pref-hint"
+            data-l10n-id="pref-email-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-email"
+          type="email"
+          preference="email"
+          aria-describedby="refs-pref-email-hint"
+        />
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-s2ApiKey"
+            data-l10n-id="pref-s2ApiKey"
+          ></html:label>
+          <html:p
+            id="refs-pref-s2ApiKey-hint"
+            class="refs-pref-hint"
+            data-l10n-id="pref-key-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-s2ApiKey"
+          type="password"
+          autocomplete="off"
+          aria-describedby="refs-pref-s2ApiKey-hint"
+        />
+      </html:div>
+      <html:div class="refs-check" id="refs-pref-s2ApiKey-check">
+        <html:span id="refs-pref-s2ApiKey-result" role="status"></html:span>
+        <html:button
+          type="button"
+          id="refs-pref-s2ApiKey-test"
+          data-l10n-id="pref-test-key"
+        ></html:button>
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-openAlexApiKey"
+            data-l10n-id="pref-openAlexApiKey"
+          ></html:label>
+          <html:p
+            id="refs-pref-openAlexApiKey-hint"
+            class="refs-pref-hint"
+            data-l10n-id="pref-openalex-hint"
+          ></html:p>
+        </html:div>
+        <html:input
+          id="refs-pref-openAlexApiKey"
+          type="password"
+          autocomplete="off"
+          aria-describedby="refs-pref-openAlexApiKey-hint"
+        />
+      </html:div>
+      <html:div class="refs-check" id="refs-pref-openAlexApiKey-check">
+        <html:span
+          id="refs-pref-openAlexApiKey-result"
+          role="status"
+        ></html:span>
+        <html:button
+          type="button"
+          id="refs-pref-openAlexApiKey-test"
+          data-l10n-id="pref-test-key"
+        ></html:button>
+      </html:div>
+    </html:div>
+    <html:h2 class="refs-pref-caption" data-l10n-id="pref-group-cnki"></html:h2>
+    <html:div class="refs-pref-card">
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-CNKI-username"
+            data-l10n-id="pref-cnki-username"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-CNKI-username"
+          type="text"
+          preference="CNKI.username"
+          autocomplete="off"
+        />
+      </html:div>
+      <html:div class="refs-pref-row">
+        <html:div class="refs-pref-copy">
+          <html:label
+            for="refs-pref-CNKI-password"
+            data-l10n-id="pref-cnki-password"
+          ></html:label>
+        </html:div>
+        <html:input
+          id="refs-pref-CNKI-password"
+          type="password"
+          autocomplete="off"
+        />
+      </html:div>
+    </html:div>
+    <html:p
+      class="refs-pref-foot refs-pref-hint"
+      data-l10n-id="pref-cnki-hint"
+    ></html:p>
+  </html:section>
+  <html:footer
+    class="refs-pref-foot refs-pref-hint"
+    data-l10n-id="pref-help"
+    data-l10n-args='{"time":"__buildTime__","name":"__addonName__","version":"__buildVersion__"}'
+  ></html:footer>
+</vbox>

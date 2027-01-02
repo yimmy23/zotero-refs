@@ -1,6 +1,3 @@
-pref-title = Refs 설정
-
-pref-group-refresh = 참고문헌 목록
 pref-autoRefresh =
     .label = 항목을 볼 때 참고문헌 자동으로 가져오기
 pref-notAutoRefreshItemTypes = 제외할 항목 유형
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Web API에서 가져온 참고문헌을 캐시에 저장
 
-pref-group-popup = 호버 카드
 pref-showPopup =
     .label = 참고문헌에 마우스를 올리면 카드 표시
 pref-popupDelay = 표시 지연(ms)
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = 세로
 
-pref-group-sections = 문헌 탐색
 pref-citationsPageSize = 페이지당 인용 수
 
-pref-group-network = 네트워크
 pref-email = 연락용 이메일
 pref-s2ApiKey = Semantic Scholar API 키(선택)
 pref-cacheTTLHours = 네트워크 캐시 유지 시간(시간)
@@ -46,31 +40,22 @@ pref-group-cnki = CNKI 知网研学(CNKI 참고문헌 목록에만 사용)
 pref-cnki-username = 사용자 이름
 pref-cnki-password = 비밀번호
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = 논문을 찾고, 미리 보고, 수집하는 방식을 설정합니다.
 pref-navigation =
     .aria-label = 설정 분류
 pref-nav-list = 참고문헌
 pref-nav-review = AI 확인
 pref-nav-popup = 호버 카드
-pref-nav-reader = PDF 리더
-pref-nav-discovery = 탐색
-pref-nav-cache = 캐시
 pref-nav-accounts = 계정
-pref-list-intro = 자동 불러오기와 참고문헌 목록의 가독성을 조정합니다.
 pref-types-hint = Zotero 유형 이름을 사용하세요. 예: book, letter, note, thesis.
-pref-popup-intro = 참고문헌 행에서 메타데이터를 미리 봅니다. 시간은 밀리초 단위입니다.
 pref-reader-intro = 일반 클릭은 PDF 안에서 이동합니다. Alt / Option을 누른 채 클릭하면 읽던 위치를 유지하면서 대상을 분할 화면에서 엽니다. 인용 호버 미리보기는 Zotero 기본 동작을 유지합니다.
-pref-discovery-intro = 인용한 논문을 한 번에 몇 편씩 불러올지 선택합니다.
 pref-group-cache = 로컬 캐시
-pref-cache-intro = 저장된 결과를 다시 사용해 불러오기를 빠르게 하고 반복 요청을 줄입니다.
 pref-cache-hint = 이 세션의 네트워크 응답에 적용됩니다. 0이면 비활성화됩니다. 저장된 참고문헌 목록은 따로 관리됩니다.
-pref-network-intro = 메타데이터 출처에 사용할 연락처와 선택적 인증 정보를 설정합니다.
 pref-email-hint = Crossref에만 전송되며, 주소가 있으면 더 빨리 응답합니다. 비워 두면 전송하지 않습니다.
 pref-key-hint = 선택 사항입니다. Semantic Scholar 키를 사용하면 요청 한도가 늘어납니다.
 pref-cnki-hint = CNKI 참고문헌 목록에만 사용합니다. 비밀번호는 설정 파일이 아니라 Zotero의 로그인 저장소에 보관됩니다. 어느 한 칸이라도 바꾸면 저장된 세션에서 로그아웃됩니다.
-pref-autosave = 변경 사항은 자동으로 저장됩니다.
 
 pref-openAlexApiKey = OpenAlex API 키(선택)
 pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다.
@@ -84,7 +69,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = OpenAI 호환 API
-pref-review-guide = AI 확인 사용 방법
 pref-review-setup-off = 항목이 올바르면 꺼진 상태로 두세요. 사용해 보려면 로그인된 CLI를 선택하거나 본인의 API 키를 사용하세요.
 pref-review-setup-codex = 터미널에서 codex login을 실행하세요. 처음에는 모델과 경로를 비워 두세요. 여기에 API 키를 입력할 필요가 없습니다.
 pref-review-setup-claude = 터미널에서 claude auth login을 실행하세요. 처음에는 모델과 경로를 비워 두세요. 여기에 API 키를 입력할 필요가 없습니다.
@@ -106,6 +90,7 @@ pref-review-key-hint = 서비스 또는 엔드포인트별로 Zotero의 로그�
 pref-review-key-error = Zotero가 이 변경 사항을 저장하지 못했습니다. 키를 확인하고 다시 시도하세요.
 pref-review-hint = 위치, 단어 모양, 문장 부호를 나타내는 코드만 전송됩니다. PDF와 인용문은 기기에 남습니다. 새로 고침마다 최대 두 번 요청하며, 할당량을 사용하거나 요금이 발생할 수 있습니다. 실패하면 로컬 결과를 유지합니다.
 pref-review-help = 문제 해결 및 FAQ
+pref-review-how-question = 어떻게 사용하나요?
 pref-review-start-question = 확인 메시지가 표시되지 않는 이유는 무엇인가요?
 pref-review-start-answer = 자동으로 불러온 목록은 AI 확인을 사용하지 않습니다. “다시 읽기”를 눌렀을 때만 시작됩니다. 그때도 번호가 명확한 목록은 확인이 필요 없을 수 있습니다.
 pref-review-cli-question = 실행 파일은 어떻게 찾나요?

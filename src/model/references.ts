@@ -73,8 +73,10 @@ export type Absence = "offline" | "nowhere" | "unlisted" | "unknown";
  * "partial": some of it could not be read. "unsure": where its entries begin
  * was partly inferred. "unreviewed": the online check of the boundaries did
  * not finish. "loose": some corrections of the user fit no entry of it.
+ * "unsaved": what the user corrected last is not on disk.
  */
-export type ReadNote = "partial" | "unsure" | "unreviewed" | "loose";
+export type ReadNote =
+  "partial" | "unsure" | "unreviewed" | "loose" | "unsaved";
 
 export interface ReferenceList extends PaperList {
   notes: ReadNote[];
@@ -277,7 +279,13 @@ export function keepEdit(
   ref.editBase = original.editBase ?? editKeys(original);
   list.refs[index] = ref;
   const { item } = list.subject;
-  if (item) void keepCorrection(item, ref);
+  if (item)
+    void keepCorrection(item, ref).then((kept) => {
+      const others = list.notes.filter((one) => one !== "unsaved");
+      if (kept && others.length === list.notes.length) return;
+      list.notes = kept ? others : ["unsaved", ...others];
+      tell(list, "status");
+    });
   // the shown (fused) list is what the user edited — persist it there
   if (cachingEnabled() && isEditable(list)) save(list, "FUSED", list.refs);
   announce(list);

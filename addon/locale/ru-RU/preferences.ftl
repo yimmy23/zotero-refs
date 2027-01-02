@@ -1,6 +1,3 @@
-pref-title = Настройки Refs
-
-pref-group-refresh = Список литературы
 pref-autoRefresh =
     .label = Загружать ссылки автоматически при просмотре элемента
 pref-notAutoRefreshItemTypes = Исключённые типы элементов
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Кэшировать ссылки, полученные из веб-API
 
-pref-group-popup = Всплывающие карточки
 pref-showPopup =
     .label = Показывать карточку при наведении на ссылку
 pref-popupDelay = Задержка показа (мс)
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = Вертикально
 
-pref-group-sections = Поиск литературы
 pref-citationsPageSize = Цитирований на странице
 
-pref-group-network = Сеть
 pref-email = Контактный адрес эл. почты
 pref-s2ApiKey = Ключ API Semantic Scholar (необязательно)
 pref-cacheTTLHours = Срок хранения сетевого кэша (часы)
@@ -46,31 +40,22 @@ pref-group-cnki = CNKI 知网研学 (только для списков лите
 pref-cnki-username = Имя пользователя
 pref-cnki-password = Пароль
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = Настройте поиск, предпросмотр и сбор статей.
 pref-navigation =
     .aria-label = Разделы настроек
 pref-nav-list = Список литературы
 pref-nav-review = Проверка с ИИ
 pref-nav-popup = Всплывающие карточки
-pref-nav-reader = Чтение PDF
-pref-nav-discovery = Поиск литературы
-pref-nav-cache = Кэш
 pref-nav-accounts = Учётные записи
-pref-list-intro = Настройте автоматическую загрузку и вид списка литературы.
 pref-types-hint = Используйте названия типов Zotero, например book, letter, note, thesis.
-pref-popup-intro = Предпросмотр метаданных из строки списка. Время указано в миллисекундах.
 pref-reader-intro = Обычный щелчок выполняет переход внутри PDF. Щёлкните, удерживая Alt / Option, чтобы сохранить место чтения и открыть цель в разделённом окне. Предпросмотр цитат при наведении остаётся за Zotero.
-pref-discovery-intro = Выберите, сколько цитирующих работ загружать за раз.
 pref-group-cache = Локальный кэш
-pref-cache-intro = Повторно использует сохранённые результаты, ускоряя загрузку и сокращая число запросов.
 pref-cache-hint = Действует для сетевых ответов этого сеанса; 0 отключает кэш. Сохранённые списки литературы управляются отдельно.
-pref-network-intro = Настройте контактные данные и необязательные учётные данные для источников метаданных.
 pref-email-hint = Отправляется только в Crossref: с адресом он отвечает быстрее. Оставьте пустым, чтобы ничего не отправлять.
 pref-key-hint = Необязательно. С ключом Semantic Scholar предел запросов выше.
 pref-cnki-hint = Используется только для списков литературы CNKI. Пароль хранится в хранилище паролей Zotero, а не в файле настроек. Изменение любого поля завершает сохранённый сеанс.
-pref-autosave = Изменения сохраняются автоматически.
 
 pref-openAlexApiKey = Ключ API OpenAlex (необязательно)
 pref-openalex-hint = Без ключа дневная квота невелика. Бесплатный ключ её увеличивает.
@@ -84,7 +69,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = API, совместимый с OpenAI
-pref-review-guide = Как пользоваться проверкой с ИИ
 pref-review-setup-off = Если записи верны, оставьте проверку выключенной. Чтобы попробовать, выберите CLI, в котором вы уже вошли в систему, или укажите собственный ключ API.
 pref-review-setup-codex = Выполните codex login в терминале. Сначала оставьте модель и путь пустыми. Ключ API здесь не нужен.
 pref-review-setup-claude = Выполните claude auth login в терминале. Сначала оставьте модель и путь пустыми. Ключ API здесь не нужен.
@@ -106,6 +90,7 @@ pref-review-key-hint = Хранится в менеджере паролей Zot
 pref-review-key-error = Zotero не удалось сохранить это изменение. Проверьте ключ и повторите попытку.
 pref-review-hint = Для проверки отправляются только закодированные позиции, формы слов и знаки препинания. PDF и текст ссылок остаются на вашем устройстве. Каждое обновление может выполнить до двух запросов, которые расходуют квоту или оплачиваются. Если проверка не удалась, Refs сохраняет локальные результаты.
 pref-review-help = Решение проблем и частые вопросы
+pref-review-how-question = Как этим пользоваться?
 pref-review-start-question = Почему не появляется сообщение о проверке?
 pref-review-start-answer = Списки, загруженные автоматически, не проверяются с ИИ; проверку запускает только «Прочитать заново». Но и тогда списку с чёткой нумерацией она может не понадобиться.
 pref-review-cli-question = Как найти исполняемый файл?

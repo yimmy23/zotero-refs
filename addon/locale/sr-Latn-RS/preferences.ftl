@@ -1,6 +1,3 @@
-pref-title = Podešavanja za Refs
-
-pref-group-refresh = Spisak referenci
 pref-autoRefresh =
     .label = Preuzmi reference čim se stavka prikaže
 pref-notAutoRefreshItemTypes = Izuzete vrste stavki
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Čuvaj u kešu reference preuzete s mreže
 
-pref-group-popup = Lebdeća kartica
 pref-showPopup =
     .label = Prikaži karticu kad je pokazivač iznad reference
 pref-popupDelay = Odlaganje prikaza (ms)
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = Uspravno
 
-pref-group-sections = Otkrivanje literature
 pref-citationsPageSize = Citata po strani
 
-pref-group-network = Mreža
 pref-email = E-adresa za kontakt
 pref-s2ApiKey = API ključ za Semantic Scholar (neobavezno)
 pref-cacheTTLHours = Trajanje mrežnog keša (u satima)
@@ -46,31 +40,22 @@ pref-group-cnki = CNKI 知网研学 (samo za spiskove referenci s CNKI-ja)
 pref-cnki-username = Korisničko ime
 pref-cnki-password = Lozinka
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = Podesite kako pronalazite, pregledate i prikupljate radove.
 pref-navigation =
     .aria-label = Grupe podešavanja
 pref-nav-list = Reference
 pref-nav-review = AI provera
 pref-nav-popup = Lebdeće kartice
-pref-nav-reader = PDF čitač
-pref-nav-discovery = Otkrivanje
-pref-nav-cache = Keš
 pref-nav-accounts = Nalozi
-pref-list-intro = Odredite šta se učitava samo i koliko je spisak referenci čitljiv.
 pref-types-hint = Upišite Zoterove nazive vrsta, na primer: book, letter, note, thesis.
-pref-popup-intro = Pregled podataka o radu iz spiska referenci. Sva odlaganja su u milisekundama.
 pref-reader-intro = Običan klik vodi na drugo mesto u PDF-u. Ako pri kliku držite Alt / Option, odredište se otvara u podeljenom prikazu, a vi ostajete na mestu gde čitate. Pregled citata pod pokazivačem i dalje prikazuje sam Zotero.
-pref-discovery-intro = Izaberite koliko se radova koji citiraju učitava odjednom.
 pref-group-cache = Lokalni keš
-pref-cache-intro = Sačuvani rezultati ubrzavaju učitavanje i smanjuju broj ponovljenih zahteva.
 pref-cache-hint = Važi za mrežne odgovore u ovoj sesiji. Vrednost 0 isključuje taj keš; sačuvani spiskovi referenci su odvojeni.
-pref-network-intro = Podaci za kontakt i neobavezni ključevi za izvore podataka.
 pref-email-hint = Šalje se samo servisu Crossref, koji brže odgovara kada zna adresu. Ostavite prazno da se ne šalje ništa.
 pref-key-hint = Neobavezno. Uz ključ za Semantic Scholar može biti dozvoljeno više zahteva.
 pref-cnki-hint = Koristi se samo za spiskove referenci s CNKI-ja. Lozinka se čuva među prijavama u Zoteru, a ne u datoteci s podešavanjima. Izmena bilo kog od ova dva polja odjavljuje sačuvanu sesiju.
-pref-autosave = Izmene se čuvaju same.
 
 pref-openAlexApiKey = API ključ za OpenAlex (neobavezno)
 pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava.
@@ -84,7 +69,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = API usklađen s OpenAI-jem
-pref-review-guide = Kako se koristi AI provera
 pref-review-setup-off = Ako reference izgledaju ispravno, provera vam ne treba. Da je isprobate, izaberite CLI u koji ste prijavljeni ili upišite svoj API ključ.
 pref-review-setup-codex = U terminalu pokrenite codex login. Model i putanju za početak ostavite prazne. API ključ ovde nije potreban.
 pref-review-setup-claude = U terminalu pokrenite claude auth login. Model i putanju za početak ostavite prazne. API ključ ovde nije potreban.
@@ -106,6 +90,7 @@ pref-review-key-hint = Za svaki servis ili adresu čuva se zaseban ključ među 
 pref-review-key-error = Zotero nije uspeo da sačuva izmenu. Proverite ključ i pokušajte ponovo.
 pref-review-hint = Za proveru se šalju samo kodirani položaji, oblici reči i interpunkcija. PDF i tekst navoda ostaju na vašem uređaju. Jedno osvežavanje može da pošalje najviše dva zahteva, koji troše kvotu ili se naplaćuju. Ako provera ne uspe, Refs zadržava lokalni rezultat.
 pref-review-help = Rešavanje problema i česta pitanja
+pref-review-how-question = Kako se koristi?
 pref-review-start-question = Zašto se poruka o proveri nije pojavila?
 pref-review-start-answer = Spiskovi koji se sami učitaju preskaču AI proveru; pokreće je samo „Pročitaj ponovo“. Jasno numerisanom spisku provera ni tada možda nije potrebna.
 pref-review-cli-question = Kako da pronađem izvršnu datoteku?

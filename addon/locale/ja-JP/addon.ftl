@@ -272,6 +272,7 @@ note-partial = このリストはまだ完全ではありません
 note-unsure = 区切りが正しくない項目があるかもしれません。PDF と見比べてください。
 note-unreviewed = AI による確認が終わりませんでした。このコンピューターで読み取った結果を表示しています。
 note-loose = 修正のうち { $count } 件は、このリストに該当する項目がありません。「その他」から確認できます。
+note-unsaved = 修正を保存できませんでした。ファイル { $file } に書き込めないか、より新しい Refs で作成されています。
 
 # when there is nothing to show
 read-now = 今すぐ読み取る

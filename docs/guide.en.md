@@ -150,15 +150,12 @@ Use version 2.0 or later of both. If you switch one of them off, the other works
 
 In Zotero, open **Settings → Refs**:
 
-| Group       | What it holds                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| References  | Whether lists load by themselves, which types are skipped, how many pages are read from the end |
-| AI review   | Whether a model checks where entries begin: see the [guide](ai-review.md#ai-review)             |
-| Hover cards | Whether they are shown, their delays, translation                                               |
-| PDF reader  | <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) and a click open a citation in a split view         |
-| Discovery   | How many citing papers are loaded at a time                                                     |
-| Cache       | How long online answers are kept                                                                |
-| Accounts    | Keys, an email address and a CNKI account                                                       |
+| Group       | What it holds                                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| References  | Whether lists load by themselves, which types are skipped, how many pages are read from the end, how many citing papers load at a time; <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) and a click open a citation in a split view; how long answers are kept |
+| Hover cards | Whether they are shown, their delays, translation                                                                                                                                                                                                          |
+| AI review   | Whether a model checks where entries begin: see the [guide](ai-review.md#ai-review)                                                                                                                                                                        |
+| Accounts    | Keys, an email address and a CNKI account                                                                                                                                                                                                                  |
 
 No key is required:
 

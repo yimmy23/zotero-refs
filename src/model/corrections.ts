@@ -17,15 +17,13 @@ const VERSION = 1;
 type Papers = Record<string, RefItem[]>;
 
 let reading: Promise<Papers> | undefined;
-let writing = Promise.resolve();
-/** The file is there but can't be read: it must not be replaced. */
+let writing = Promise.resolve(true);
+/** The file is there but this version can't read it: it must stay as it is. */
 let locked = false;
 
-const pathOf = () =>
-  PathUtils.join(
-    Zotero.DataDirectory.dir,
-    `${config.addonRef}-corrections.json`,
-  );
+export const CORRECTIONS = `${config.addonRef}-corrections.json`;
+
+const pathOf = () => PathUtils.join(Zotero.DataDirectory.dir, CORRECTIONS);
 
 async function read(): Promise<Papers> {
   const path = pathOf();
@@ -33,6 +31,10 @@ async function read(): Promise<Papers> {
     try {
       if (!(await IOUtils.exists(one))) continue;
       const file = JSON.parse(await IOUtils.readUTF8(one));
+      if (file?.v > VERSION) {
+        locked = true;
+        ztoolkit.log(`[corrections] ${one} is from a newer version`);
+      }
       if (file?.v !== VERSION || !file.papers) continue;
       return Object.fromEntries(
         Object.entries(file.papers as Papers).map(([key, refs]) => [
@@ -50,17 +52,20 @@ async function read(): Promise<Papers> {
 
 const all = () => (reading ??= read());
 
-function write(papers: Papers): Promise<void> {
+/** False when it is not on disk. */
+function write(papers: Papers): Promise<boolean> {
   writing = writing.then(async () => {
-    if (locked) return;
+    if (locked) return false;
     const path = pathOf();
     try {
       await IOUtils.writeUTF8(path, JSON.stringify({ v: VERSION, papers }), {
         tmpPath: `${path}.tmp`,
         backupFile: `${path}.bak`,
       });
+      return true;
     } catch (error) {
       ztoolkit.log("[corrections] they can't be saved", error);
+      return false;
     }
   });
   return writing;
@@ -75,10 +80,10 @@ async function change(item: Zotero.Item, next: (refs: RefItem[]) => RefItem[]) {
   const refs = next(papers[key] ?? []);
   if (refs.length) papers[key] = refs;
   else delete papers[key];
-  await write(papers);
+  return write(papers);
 }
 
-/** The last correction of an entry counts. */
+/** The last correction of an entry counts. False when it can't be kept. */
 export const keepCorrection = (item: Zotero.Item, ref: RefItem) =>
   change(item, (refs) => [
     ...refs.filter((one) => !sameEntry(one, ref)),
@@ -174,4 +179,5 @@ export function applyCorrections(
 export async function closeCorrections() {
   await writing;
   reading = undefined;
+  locked = false;
 }

@@ -249,12 +249,15 @@ export class Details {
     const roles: [label: string, names: string[]][] = [
       [alone ? "" : getString("card-first"), first],
     ];
-    if (!alone)
-      roles.push(
-        correspondingAuthors.length
-          ? [getString("card-corresponding"), correspondingAuthors]
-          : [getString("card-last"), lastAuthors],
-      );
+    const both = first.map(cleanText).join("\n");
+    if (alone) {
+      // One name says it all.
+    } else if (!correspondingAuthors.length)
+      roles.push([getString("card-last"), lastAuthors]);
+    else if (correspondingAuthors.map(cleanText).join("\n") === both)
+      // Who did it also answers for it, and is named once.
+      roles[0][0] = `${roles[0][0]} · ${getString("card-corresponding")}`;
+    else roles.push([getString("card-corresponding"), correspondingAuthors]);
     const named = roles.filter(([, names]) => names.length);
     // Whole names as long as there is room for them in one line.
     const whole = named.flatMap(([, names]) => names.slice(0, NAMED)).join();

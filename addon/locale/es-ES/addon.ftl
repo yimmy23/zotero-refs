@@ -280,6 +280,7 @@ note-loose =
         [1] Una de tus correcciones no encaja con ninguna entrada de esta lista. La encontrarás en «Más».
        *[other] { $count } de tus correcciones no encajan con ninguna entrada de esta lista. Las encontrarás en «Más».
     }
+note-unsaved = La corrección no se ha guardado. El archivo { $file } no se puede escribir o procede de una versión más reciente de Refs.
 
 # when there is nothing to show
 read-now = Leer ahora
