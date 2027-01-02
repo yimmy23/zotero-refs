@@ -1188,6 +1188,19 @@ test("when OpenAlex has given out all lists of the day, only lists without a key
   assert.equal((await list("10.5555/b")).complete, true);
 });
 
+test("single records are asked for although an older Zest made all of OpenAlex wait", async () => {
+  const f = await fixture(() =>
+    ok({ id: "https://openalex.org/W1", title: "One paper" }),
+  );
+  // Up to 2.1.0 both plugins note the refusal of a list for the whole host.
+  const quiet = Date.now() + 36_000_000;
+  f.context.Zotero.__sharedRequestLimits = JSON.stringify({
+    "api.openalex.org": { active: [], next: {}, quiet },
+  });
+  const work = await f.getWorkFull({ DOI: "10.5555/a" });
+  assert.equal(work?.ref.title, "One paper");
+});
+
 test("Zest's requests and back-offs count as well, and no e-mail is made up", async () => {
   const f = await fixture(() => new Promise(() => {}));
   const record = (host, active, quiet = 0) =>
@@ -1202,7 +1215,7 @@ test("Zest's requests and back-offs count as well, and no e-mail is made up", as
     { totalTimeout: 20 },
   );
   assert.equal(full.error.kind, "deadline");
-  record("api.openalex.org", [], later);
+  record("api.openalex.org/records", [], later);
   const quiet = await f.http.getJSONResult(
     "https://api.openalex.org/works/W1",
     {

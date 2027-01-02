@@ -782,6 +782,10 @@ test("Concurrent PubMed requests stay spaced when expired timers wake together",
   await checkResumePacing("eutils.ncbi.nlm.nih.gov", 350, 3, false);
 });
 
+test("OpenAlex is asked no more than ten times a second", async () => {
+  await checkResumePacing("api.openalex.org", 100, 4, false);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try {

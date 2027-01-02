@@ -32,7 +32,8 @@ export interface Limit {
 
 const LIMITS: Record<string, [atOnce: number, every: number]> = {
   "api.semanticscholar.org": [2, 0],
-  "api.openalex.org": [4, 0],
+  // ten a second are allowed
+  "api.openalex.org": [4, 105],
   "export.arxiv.org": [1, 3_000],
   "eutils.ncbi.nlm.nih.gov": [3, 350],
   "kns.cnki.net": [1, 0],
@@ -63,9 +64,12 @@ export function limitOf(url: string, keyed = false): Limit {
   const [atOnce, every] = LIMITS[host] ?? [4, 0];
   // Lists use up a daily allowance there: one for each key, and one for all of
   // a network without a key. Single records are free. Once an allowance is
-  // gone, only its lists wait for the next day.
-  if (host === "api.openalex.org" && /^\/[a-z-]+$/.test(path))
-    host += keyed ? "/lists with key" : "/lists";
+  // gone, only its lists wait for the next day. The name of the host alone is
+  // not used: up to 2.1.0 both plugins note a refused list for all of it.
+  if (host === "api.openalex.org") {
+    const list = /^\/[a-z-]+$/.test(path);
+    host += !list ? "/records" : keyed ? "/lists with key" : "/lists";
+  }
   return { host, atOnce, every, kind: "" };
 }
 
