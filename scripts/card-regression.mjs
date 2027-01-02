@@ -422,7 +422,7 @@ const tests = [
       assert.equal(text(part("title")), PAPERS[0].title);
       assert.deepEqual(said("byline"), ["Reck · 2016"]);
       assert.equal(part("facts").hidden, true, "nothing is made up");
-      assert.deepEqual(said("text"), ["摘要正在查摘要…"]);
+      assert.deepEqual(said("text"), ["摘要正在查询摘要…"]);
       await settle(60);
       assert.deepEqual(said("byline"), [
         "Reck, Rodríguez-Abreu, Robinson 等 · 2016 · New England Journal of Medicine",
@@ -442,7 +442,7 @@ const tests = [
       assert.deepEqual(buttons("links"), ["论文页面", "谷歌学术"]);
       assert.deepEqual(buttons("actions"), [
         "加入文库",
-        "看它的引文",
+        "查看它的引文脉络",
         "第 11 页",
       ]);
       assert.equal(ref.citationCount, 8917, "the row can show it, too");
@@ -684,7 +684,7 @@ const tests = [
       assert.equal(part("title").title, "⌘ + 单击翻译标题");
       click(button("翻译"));
       await settle();
-      assert.match(text(part("text")), /没有翻译成功/);
+      assert.match(text(part("text")), /翻译失败/);
       assert.equal(paragraphs(app)[0][0], "Background");
       assert.equal(button("翻译").disabled, false, "it can be tried again");
       // The plugin goes away while it works.

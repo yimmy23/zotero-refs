@@ -74,11 +74,11 @@ runPanes([
       await until(() => page.titles().length === 3, "the references");
       assert.deepEqual(page.titles(), [R1, R2, R3]);
       await until(
-        () => page.legend().some((line) => line.startsWith("被引用")),
+        () => page.legend().some((line) => line.startsWith("施引文献")),
         "the citations, though their list is not open",
       );
       await until(
-        () => page.legend().some((l) => l.startsWith("推荐")),
+        () => page.legend().some((l) => l.startsWith("推荐文献")),
         "related",
       );
       assert.equal(page.detail(), "Host paper about lung cancer");
@@ -111,6 +111,75 @@ runPanes([
       assert.ok((await heightOf(3)) < (await heightOf(8)));
       assert.ok((await heightOf(8)) < (await heightOf(12)));
       assert.equal(await heightOf(12), await heightOf(60));
+    },
+  ],
+  [
+    "nothing on the line of time covers anything else",
+    async () => {
+      const page = await trail();
+      const counts = { 2016: 5, 2017: 11, 2018: 12, 2019: 140, 2020: 118 };
+      // Forty-five years in this width are as narrow as columns get.
+      const years = [1976, ...Object.keys(counts), 2021, 2022];
+      const dots = years.flatMap((year) =>
+        Array.from({ length: counts[year] ?? 2 }, (_, at) => ({
+          ref: {
+            identifiers: {},
+            authors: [],
+            year: String(year),
+            title: `${year}/${at}`,
+          },
+          relation: year < 2018 ? "references" : "citations",
+          held: at % 2 === 0,
+        })),
+      );
+      for (const title of ["2017/0", "2017/5", "2018/11", "2016/4"]) {
+        const line = new page.it.line.constructor(page.document, {});
+        const { ref } = dots.find((dot) => dot.ref.title === title);
+        line.show({ dots, own: 2018, chosen: ref });
+        const all = (selector) => [...line.element.querySelectorAll(selector)];
+        await until(() => all("svg").length, "the line");
+        const number = (one, name) => Number(one.getAttribute(name));
+        const discs = all("circle").map((one) => ({
+          x: number(one, "cx"),
+          y: number(one, "cy"),
+          // half of its line is outside
+          r:
+            number(one, "r") +
+            (one.classList.contains("refs-timeline-chosen") ? 1 : 0.75),
+        }));
+        assert.equal(all(".refs-timeline-chosen").length, 1);
+        discs.forEach((a, at) =>
+          discs.slice(at + 1).forEach((b) => {
+            const apart = Math.hypot(a.x - b.x, a.y - b.y);
+            assert.ok(apart > a.r + b.r, `dots at ${a.x}, ${a.y}: ${apart}`);
+          }),
+        );
+        const [own] = all(".refs-timeline-own");
+        for (const { x, y, r } of discs)
+          if (Math.abs(x - number(own, "x1")) < r)
+            assert.ok(number(own, "y2") <= y - r, "the line ends above them");
+        const words = all("text").map((one) => {
+          const wide = text(one).replace(/[^\x20-\x7e]/g, "xx").length * 6;
+          const [x, y] = [number(one, "x"), number(one, "y")];
+          const from = { middle: wide / 2, end: wide, start: 0 };
+          const left = x - from[one.getAttribute("text-anchor")];
+          return { left, right: left + wide, top: y - 9, bottom: y + 1 };
+        });
+        words.forEach((a, at) => {
+          const meets = (b) =>
+            a.left < b.right &&
+            a.right > b.left &&
+            a.top < b.bottom &&
+            a.bottom > b.top;
+          assert.ok(!words.slice(at + 1).some(meets), "words on words");
+          for (const { x, y, r } of discs)
+            assert.ok(
+              !meets({ left: x - r, right: x + r, top: y - r, bottom: y + r }),
+              "words on a dot",
+            );
+        });
+        line.dispose();
+      }
     },
   ],
   [
@@ -186,7 +255,7 @@ runPanes([
       page.it.limit([1990, 1991]);
       await until(() => page.titles().length === 0, "none");
       const blank = text(page.it.element.querySelector(".refs-blank"));
-      assert.match(blank, /不在选中的年份/);
+      assert.match(blank, /所选年份内没有/);
     },
   ],
   [

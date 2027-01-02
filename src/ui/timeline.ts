@@ -10,8 +10,12 @@ import { titleOf, printedOf } from "./paperText";
 import type { Relation } from "./sheet";
 
 const SVG = "http://www.w3.org/2000/svg";
-const STEP = 8;
-const RADIUS = 3.2;
+const STEP = 9;
+const RADIUS = 3;
+/** With its line it still stays clear of the dots around it. */
+const CHOSEN_RADIUS = 3.6;
+/** From the middle of a dot to the first thing that may come near it. */
+const CLEAR = 7;
 /** With the words "published in" above the dots. */
 const heightFor = (rows: number) => rows * STEP + 14;
 /** A line with a dot or two is not made lower than this. */
@@ -19,6 +23,9 @@ const FEWEST_ROWS = 3;
 const SIDE = 10;
 /** Between two written years, in px. */
 const LABEL = 46;
+/** A digit of a small number, and the height of its line. */
+const DIGIT = 6.5;
+const LINE = 11;
 /** A click that slips a little is not a drag. */
 const SLIP = 4;
 
@@ -175,7 +182,8 @@ export class Timeline {
           x1: x,
           x2: x,
           y1: 2,
-          y2: height,
+          // what was published that year stands on the same spot
+          y2: Math.max(2, this.topOf(columns[at], most)),
         }),
         node(
           "text",
@@ -191,12 +199,13 @@ export class Timeline {
     columns.forEach((column, at) => {
       const middle = left(at) + step / 2;
       if (column.dots.length > MOST_DOTS)
-        svg.append(...this.bar(node, column, middle, most));
+        svg.append(this.bar(node, column, middle, most));
       else
         column.dots.forEach((dot, row) =>
           svg.append(this.dot(node, dot, middle, row, at)),
         );
     });
+    svg.append(...this.numbers(node, most));
     const every = Math.ceil(LABEL / step);
     columns.forEach(({ from }, at) => {
       // Round years are easier to find one's way by.
@@ -221,29 +230,74 @@ export class Timeline {
   ) {
     const { ref, relation, held } = dot;
     const y = this.height - 6 - row * STEP;
-    const mark = node(
+    const chosen = ref === this.state.chosen;
+    return node(
       "g",
       {
         class: `refs-timeline-dot ${hueClass(RELATION_HUE[relation])}${held ? " is-held" : ""}`,
         "data-dot": `${at}/${row}`,
       },
       node("title", {}, titleOf(ref) ?? printedOf(ref)),
-      node("circle", { cx: x, cy: y, r: RADIUS }),
+      node("circle", {
+        ...(chosen && { class: "refs-timeline-chosen" }),
+        cx: x,
+        cy: y,
+        r: chosen ? CHOSEN_RADIUS : RADIUS,
+      }),
     );
-    if (ref === this.state.chosen)
-      mark.append(
-        node("circle", { class: "refs-timeline-chosen", cx: x, cy: y, r: 6 }),
-      );
-    return mark;
   }
 
-  /** The bar of the fullest column is as high as there is room. */
+  /** How high the bar of so many papers is. */
+  private barOf(count: number, most: number) {
+    // above it is room for its number, and for the words above that
+    const full = (MOST_DOTS - 1.5) * STEP;
+    return Math.max(MOST_DOTS * STEP * 0.75, (full * count) / most);
+  }
+
+  /** Where the free space above a column ends. */
+  private topOf({ dots }: Column, most: number) {
+    const { length } = dots;
+    if (length > MOST_DOTS)
+      return this.height - this.barOf(length, most) - 3 - LINE;
+    return length ? this.height - 6 - (length - 1) * STEP - CLEAR : this.height;
+  }
+
+  /** The numbers on the bars, the largest first, wherever one has room. */
+  private numbers(node: Draw, most: number) {
+    const { columns, step } = this;
+    const taken: Array<[left: number, right: number, top: number]> = [];
+    return columns
+      .map(({ dots }, at) => ({ count: dots.length, at }))
+      .filter(({ count }) => count > MOST_DOTS)
+      .sort((a, b) => b.count - a.count)
+      .flatMap(({ count, at }) => {
+        const x = SIDE + (at + 0.5) * step;
+        const y = this.height - this.barOf(count, most) - 3;
+        const half = (String(count).length * DIGIT) / 2 + 1;
+        const beside = columns.some((column, other) => {
+          const near = Math.abs(other - at) * step;
+          return (
+            other !== at &&
+            near < half + CLEAR &&
+            column.dots.length > 0 &&
+            (column.dots.length > MOST_DOTS
+              ? this.height - this.barOf(column.dots.length, most) < y
+              : this.topOf(column, most) < y)
+          );
+        });
+        const over = taken.some(
+          ([left, right, line]) =>
+            x - half < right && x + half > left && Math.abs(line - y) < LINE,
+        );
+        if (beside || over) return [];
+        taken.push([x - half, x + half, y]);
+        return [node("text", { x, y, "text-anchor": "middle" }, String(count))];
+      });
+  }
+
+  /** One part for each list, the papers in the library first. */
   private bar(node: Draw, { dots, from, to }: Column, x: number, most: number) {
-    const full = (MOST_DOTS + 0.5) * STEP;
-    const height = Math.max(
-      MOST_DOTS * STEP * 0.75,
-      (full * dots.length) / most,
-    );
+    const height = this.barOf(dots.length, most);
     const width = Math.min(14, this.step - 2);
     const parts: Element[] = [];
     let y = this.height;
@@ -268,28 +322,21 @@ export class Timeline {
         );
       }
     }
-    return [
+    return node(
+      "g",
+      {},
       node(
-        "g",
+        "title",
         {},
-        node(
-          "title",
-          {},
-          getString("trail-bar", {
-            args: {
-              years: from === to ? String(from) : `${from}–${to}`,
-              count: dots.length,
-            },
-          }),
-        ),
-        ...parts,
+        getString("trail-bar", {
+          args: {
+            years: from === to ? String(from) : `${from}–${to}`,
+            count: dots.length,
+          },
+        }),
       ),
-      node(
-        "text",
-        { x, y: y - 3, "text-anchor": "middle" },
-        String(dots.length),
-      ),
-    ];
+      ...parts,
+    );
   }
 
   // ---------- pointer ----------
@@ -363,5 +410,6 @@ export const timelineCSS = `
 .refs-timeline-years { fill: var(--refs-accent-wash); }
 .refs-timeline :is(.refs-timeline-dot > circle:first-of-type, .refs-timeline-bar) { fill: var(--material-background, Canvas); stroke: var(--refs-mark); stroke-width: 1.5; }
 .refs-timeline .is-held:is(.refs-timeline-bar), .refs-timeline .is-held > circle:first-of-type { fill: var(--refs-mark); }
-.refs-timeline-chosen { fill: none; stroke: var(--refs-accent); stroke-width: 1.5; }
+.refs-timeline .refs-timeline-dot > .refs-timeline-chosen:first-of-type { stroke: var(--fill-primary, CanvasText); stroke-width: 2; }
+.refs-timeline .refs-timeline-dot:not(.is-held) > .refs-timeline-chosen:first-of-type { fill: var(--refs-wash); }
 `;

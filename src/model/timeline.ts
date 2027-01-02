@@ -19,7 +19,7 @@ export type Years = readonly [from: number, to: number];
 /** With more than this a column of dots says nothing but "many". */
 export const MOST_DOTS = 12;
 /** A dot and the space beside it, in px. */
-const NARROWEST = 9;
+const NARROWEST = 10;
 const SPANS = [1, 2, 5, 10, 20, 50, 100];
 
 export function yearOfPaper({ publishDate, year }: RefItem) {

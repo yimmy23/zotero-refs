@@ -46,21 +46,21 @@ await runPanes([
       assert.equal(app.asks(ASKS.citations), 0);
       app.waiting.hold = (url) => ASKS.citations.test(url);
       app.turn(1);
-      assert.deepEqual(app.tabs(), ["参考文献 3", "被引用 60*", "推荐"]);
+      assert.deepEqual(app.tabs(), ["参考文献 3", "施引文献 60*", "推荐文献"]);
       assert.deepEqual(app.rows(), []);
-      assert.deepEqual(app.blank(), ["正在查谁引用了它"]);
+      assert.deepEqual(app.blank(), ["正在查询施引文献"]);
       assert.equal(app.section.status.refresh.disabled, true);
       await until(() => app.held.length === 1);
       app.release();
       await until(() => app.rows().length === 25);
       assert.deepEqual(app.rows(), MOST_CITED.slice(0, 25));
       assert.ok(app.list().classList.contains("is-unnumbered"));
-      assert.deepEqual(app.foot(), ["已显示 25 / 60", "再看 25 篇"]);
+      assert.deepEqual(app.foot(), ["已显示 25 / 60", "再显示 25 篇"]);
       const [first] = app.rowsOf();
       app.step();
       await until(() => app.rows().length === 50);
       assert.equal(app.rowsOf()[0], first, "the rows above stay");
-      assert.deepEqual(app.foot(), ["已显示 50 / 60", "再看 10 篇"]);
+      assert.deepEqual(app.foot(), ["已显示 50 / 60", "再显示 10 篇"]);
       app.step();
       await until(() => app.rows().length === 60);
       assert.deepEqual(app.rows(), MOST_CITED);
@@ -89,21 +89,21 @@ await runPanes([
       await until(() => app.rows().length === 25);
       app.sort();
       assert.deepEqual(app.menu(), [
-        "被引多的在前",
-        "新的在前",
+        "按被引次数从多到少",
+        "按年份从新到旧",
         "-",
-        "只看还没有收的",
+        "只看未在文库的",
         "只看已在文库的",
         "只看综述",
       ]);
-      app.pick("新的在前");
+      app.pick("按年份从新到旧");
       await until(() => app.rows()[0] === NEWEST[0]);
       assert.deepEqual(app.rows(), NEWEST.slice(0, 25));
       app.sort();
       app.pick("只看综述");
       await until(() => app.rows().length === 3);
       assert.deepEqual(app.foot(), ["共 3 篇"]);
-      assert.equal(app.tabs()[1], "被引用 60*", "of how many stays");
+      assert.equal(app.tabs()[1], "施引文献 60*", "of how many stays");
       const sort = app.part('[aria-haspopup="menu"]');
       assert.equal(sort.getAttribute("aria-pressed"), "true");
       app.press("/", {}, app.list());
@@ -117,7 +117,7 @@ await runPanes([
       await until(() => !app.rows().length && app.blank().length === 3);
       assert.deepEqual(app.blank(), [
         "没有匹配的文献",
-        "引用本文的文献里没找到“nothing”。",
+        "施引文献中没有找到“nothing”。",
         "清除筛选",
       ]);
       app.step();
@@ -133,7 +133,7 @@ await runPanes([
       await until(() => app.rows().length === 5);
       assert.deepEqual(app.rows(), titles(CITING.slice(0, 5)).reverse());
       assert.deepEqual(app.foot(), ["共 5 篇"]);
-      assert.equal(app.tabs()[1], "被引用 5*");
+      assert.equal(app.tabs()[1], "施引文献 5*");
     },
   ],
   [
@@ -144,8 +144,8 @@ await runPanes([
       app.turn(1);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "没连上，暂时不知道谁引用了它",
-        "请检查网络，再试一次。",
+        "连接失败，暂时无法查询施引文献",
+        "请检查网络后重试。",
         "重试",
       ]);
       app.down.clear();
@@ -154,7 +154,7 @@ await runPanes([
       silence(app);
       app.step();
       await until(() => app.notices().length === 1);
-      assert.deepEqual(app.notices(), ["没连上，剩下的还没取到重试"]);
+      assert.deepEqual(app.notices(), ["连接失败，其余结果尚未载入重试"]);
       assert.equal(app.rows().length, 25);
       assert.deepEqual(app.foot(), ["已显示 25 / 60", "重试"]);
       app.down.clear();
@@ -172,10 +172,10 @@ await runPanes([
       await app.side.show(app.other);
       await until(() => app.blank().length === 2);
       assert.deepEqual(app.blank(), [
-        "没有查到引用它的文献",
-        "以 OpenAlex 收录的为准。",
+        "未查到施引文献",
+        "以 OpenAlex 的收录为准。",
       ]);
-      assert.equal(app.tabs()[1], "被引用 0*");
+      assert.equal(app.tabs()[1], "施引文献 0*");
       assert.deepEqual(app.foot(), []);
       const before = app.asks(ASKS.citations);
       app.turn(0);
@@ -187,7 +187,7 @@ await runPanes([
       const third = app.paper({ title: "Third", DOI: "10.1000/third" });
       await app.side.show(third);
       await until(() => app.blank().length === 3);
-      assert.deepEqual(app.tabs(), ["参考文献", "被引用*", "推荐"]);
+      assert.deepEqual(app.tabs(), ["参考文献", "施引文献*", "推荐文献"]);
       assert.equal(app.summary(), "");
     },
   ],
@@ -197,8 +197,8 @@ await runPanes([
       const app = await loaded();
       app.waiting.hold = (url) => ASKS.related.test(url);
       app.turn(2);
-      assert.deepEqual(app.tabs(), ["参考文献 3", "被引用 60", "推荐*"]);
-      assert.deepEqual(app.blank(), ["正在取推荐"]);
+      assert.deepEqual(app.tabs(), ["参考文献 3", "施引文献 60", "推荐文献*"]);
+      assert.deepEqual(app.blank(), ["正在获取推荐文献"]);
       await until(() => app.held.length === 2, "both sources");
       // The section is closed before they answer.
       await app.section.toggle(false);
@@ -216,14 +216,14 @@ await runPanes([
         "Something else worth reading",
         "Something older worth reading",
       ]);
-      assert.deepEqual(app.tabs(), ["参考文献 3", "被引用 60", "推荐*"]);
+      assert.deepEqual(app.tabs(), ["参考文献 3", "施引文献 60", "推荐文献*"]);
       assert.deepEqual(app.foot(), ["Semantic Scholar + OpenAlex"]);
       app.more();
-      assert.ok(app.menu().includes("重新取推荐"));
-      assert.ok(!app.menu().includes("从 PDF 当前页往前读"));
+      assert.ok(app.menu().includes("重新获取推荐文献"));
+      assert.ok(!app.menu().includes("从 PDF 当前页向前读取"));
       app.sort();
       assert.equal(app.menu()[0], "默认顺序");
-      app.pick("新的在前");
+      app.pick("按年份从新到旧");
       assert.equal(app.rows()[0], "Something else worth reading");
     },
   ],
@@ -262,22 +262,22 @@ await runPanes([
       app.down.add("semanticscholar");
       app.turn(2);
       await until(() => app.rows().length === 2 && !app.busy());
-      assert.deepEqual(app.foot(), ["Semantic Scholar 没有回应", "重试"]);
+      assert.deepEqual(app.foot(), ["Semantic Scholar 未响应", "重试"]);
       app.down.clear();
       const before = app.asks(ASKS.related);
       app.step();
       await until(() => app.asks(ASKS.related) > before && !app.busy());
       assert.deepEqual(app.foot(), ["Semantic Scholar + OpenAlex"]);
       await app.side.show(app.other);
-      await until(() => app.blank()[0] === "没有推荐的文献");
-      assert.deepEqual(app.blank(), ["没有推荐的文献"]);
+      await until(() => app.blank()[0] === "没有推荐文献");
+      assert.deepEqual(app.blank(), ["没有推荐文献"]);
       silence(app);
       const third = app.paper({ title: "Third", DOI: "10.1000/third" });
       await app.side.show(third);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "没连上，暂时没有推荐",
-        "请检查网络，再试一次。",
+        "连接失败，暂时无法获取推荐文献",
+        "请检查网络后重试。",
         "重试",
       ]);
     },
@@ -293,7 +293,7 @@ await runPanes([
       assert.deepEqual(app.rows().slice(0, 3), [
         "# 已关联",
         "Linked by hand",
-        "# 推荐",
+        "# 推荐文献",
       ]);
       await until(() =>
         app.rowsOf()[0].querySelector('[data-act="slot"].is-held'),
@@ -308,8 +308,8 @@ await runPanes([
       await app.side.show(bare);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "还查不到它的参考文献",
-        "填上 DOI、PMID 或 arXiv 编号，或者加上 PDF。",
+        "暂时无法查询参考文献",
+        "请填写 DOI、PMID 或 arXiv 编号，或添加 PDF。",
         "填写 DOI",
       ]);
       app.step();
@@ -317,12 +317,12 @@ await runPanes([
       assert.equal(app.document.activeElement, app.side.field);
       app.turn(1);
       assert.deepEqual(app.blank(), [
-        "这篇没有 DOI，查不到谁引用了它",
-        "填上 DOI、PMID 或 arXiv 编号就能查。",
+        "这篇文献没有 DOI，无法查询施引文献",
+        "填写 DOI、PMID 或 arXiv 编号后即可查询。",
         "填写 DOI",
       ]);
       app.turn(2);
-      assert.equal(app.blank()[0], "这篇没有 DOI，没法推荐");
+      assert.equal(app.blank()[0], "这篇文献没有 DOI，无法获取推荐文献");
       await app.settle(400);
       assert.equal(app.asked.requests.length, 0);
       // Filled in, every list is loaded as for any other paper.
@@ -341,8 +341,8 @@ await runPanes([
       await app.side.show(bare);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "还查不到它的参考文献",
-        "可以从 PDF 里读出来，不用打开。",
+        "暂时无法查询参考文献",
+        "可以直接从 PDF 读取，无需打开。",
         "读取 PDF",
       ]);
       const main = app.part("[data-key=step]");
@@ -352,8 +352,8 @@ await runPanes([
       list.needsOpening = true;
       app.lists.tell(list, "status");
       assert.deepEqual(app.blank(), [
-        "还查不到它的参考文献",
-        "打开 PDF，可以从原文里读出来。",
+        "暂时无法查询参考文献",
+        "打开 PDF 后可以从原文读取。",
         "打开 PDF",
       ]);
       app.step();
@@ -372,21 +372,21 @@ await runPanes([
       await app.side.show(lone);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "网上没有这篇的参考文献",
-        "给它加上 PDF，就可以从原文里读出来。",
+        "在线来源没有这篇文献的参考文献",
+        "添加 PDF 后可以从原文读取。",
         "重试",
       ]);
       silence(app);
       app.step();
-      await until(() => app.blank()[0] === "连不上网上的来源");
+      await until(() => app.blank()[0] === "无法连接在线来源");
       assert.deepEqual(app.blank().slice(1), [
-        "请检查网络，再试一次。",
+        "请检查网络后重试。",
         "重试",
       ]);
       // Not asked by itself again, but as soon as the user wants it.
       app.down.clear();
       app.step();
-      await until(() => app.blank()[0] === "网上没有这篇的参考文献");
+      await until(() => app.blank()[0] === "在线来源没有这篇文献的参考文献");
     },
   ],
   [
@@ -411,9 +411,9 @@ await runPanes([
       await app.side.show(app.host);
       await until(() => app.blank().length === 3);
       assert.deepEqual(app.blank(), [
-        "还没有读取参考文献",
-        "先读 PDF，再查网上的来源。",
-        "现在读取",
+        "尚未读取参考文献",
+        "先读取 PDF，再查询在线来源。",
+        "立即读取",
       ]);
       await app.settle(400);
       assert.equal(app.asked.requests.length, 0);
@@ -457,7 +457,7 @@ await runPanes([
       await until(() => again.rows().length === 3);
       assert.equal(app.asks(ASKS.references), before);
       assert.equal(again.summary(), "参考文献 3");
-      await until(() => again.summary() === "参考文献 3 · 被引用 60");
+      await until(() => again.summary() === "参考文献 3 · 施引文献 60");
       await next.plugin.default.onShutdown();
     },
   ],

@@ -38,12 +38,12 @@ await runPanes([
       const app = await pane();
       assert.equal(app.side.sections.length, 1);
       await app.side.show(app.host);
-      assert.deepEqual(app.tabs(), ["参考文献*", "被引用", "推荐"]);
+      assert.deepEqual(app.tabs(), ["参考文献*", "施引文献", "推荐文献"]);
       assert.equal(app.summary(), "");
       await until(() => app.rows().length === 3);
       await until(() => /7,168/.test(app.summary()));
-      assert.equal(app.summary(), "参考文献 3 · 被引用 7,168");
-      assert.deepEqual(app.tabs(), ["参考文献 3*", "被引用 7,168", "推荐"]);
+      assert.equal(app.summary(), "参考文献 3 · 施引文献 7,168");
+      assert.deepEqual(app.tabs(), ["参考文献 3*", "施引文献 7,168", "推荐文献"]);
       assert.deepEqual(app.facts(), [
         "One 2010 · 被引 120 · Nature",
         "Two 2012 · 被引 800 · Cell",
@@ -85,17 +85,17 @@ await runPanes([
     async () => {
       const app = await loaded();
       app.sort();
-      app.pick("被引多的在前");
+      app.pick("按被引次数从多到少");
       assert.deepEqual(app.rows(), [R2, R1, R3]);
       app.sort();
-      app.pick("只看还没有收的");
+      app.pick("只看未在文库的");
       app.press("/", {}, app.list());
       app.type("survival");
       assert.deepEqual(app.rows(), [R2, R3]);
       app.click(app.rowsOf()[0]);
       assert.ok(app.card());
       app.section.press("more");
-      app.pick("怎么用");
+      app.pick("使用方法");
       assert.equal(app.notices().length, 1);
       const shown = app.side.show(app.other);
       // At once, before anything of the next one is known.
@@ -109,13 +109,13 @@ await runPanes([
       assert.deepEqual(app.rows(), [R2, R3], "the most cited one first");
       assert.equal(app.field().value, "");
       app.sort();
-      assert.match(app.menu().join("|"), /被引多的在前/);
+      assert.match(app.menu().join("|"), /按被引次数从多到少/);
       const checked = [
         ...app.document.querySelectorAll("#refs-menu [checked]"),
       ];
       assert.deepEqual(
         checked.map((line) => line.getAttribute("label")),
-        ["被引多的在前"],
+        ["按被引次数从多到少"],
       );
     },
   ],
@@ -128,7 +128,7 @@ await runPanes([
       const before = app.asked.requests.length;
       await app.side.show(app.host);
       assert.deepEqual(app.rows(), LOADED);
-      assert.equal(app.summary(), "参考文献 3 · 被引用 7,168");
+      assert.equal(app.summary(), "参考文献 3 · 施引文献 7,168");
       await app.settle(400);
       assert.equal(app.asked.requests.length, before);
     },
@@ -143,7 +143,7 @@ await runPanes([
       await app.side.show(app.host);
       await app.section.toggle(true);
       assert.deepEqual(app.rows(), LOADED);
-      assert.equal(app.summary(), "参考文献 3 · 被引用 7,168");
+      assert.equal(app.summary(), "参考文献 3 · 施引文献 7,168");
       app.click(app.rowsOf()[0]);
       assert.ok(app.card(), "its rows can be used");
     },
@@ -225,7 +225,7 @@ await runPanes([
       app.section.press("refresh");
       await until(() => !app.busy() && app.notices().length === 1);
       assert.deepEqual(app.notices(), [
-        "网上的来源没有全部连上，先显示已有的重试",
+        "部分在线来源未响应，先显示已有结果重试",
       ]);
       assert.deepEqual(app.rows(), LOADED);
       assert.equal(app.tabs()[0], "参考文献 3*");
@@ -250,15 +250,15 @@ await runPanes([
       app.sort();
       assert.deepEqual(app.menu(), [
         "原文顺序",
-        "被引多的在前",
-        "新的在前",
+        "按被引次数从多到少",
+        "按年份从新到旧",
         "-",
-        "只看还没有收的",
+        "只看未在文库的",
         "只看已在文库的",
       ]);
       const button = app.part('[aria-haspopup="menu"]');
       assert.equal(button.getAttribute("aria-pressed"), "false");
-      app.pick("新的在前");
+      app.pick("按年份从新到旧");
       assert.deepEqual(app.rows(), [R3, R2, R1]);
       assert.equal(button.getAttribute("aria-pressed"), "true");
       app.sort();
@@ -273,7 +273,7 @@ await runPanes([
       app.type("nothing like it");
       assert.deepEqual(app.blank(), [
         "没有匹配的文献",
-        "3 条里没找到“nothing like it”。",
+        "3 条中没有找到“nothing like it”。",
         "清除筛选",
       ]);
       assert.deepEqual(app.foot(), []);
@@ -295,7 +295,7 @@ await runPanes([
     async () => {
       const app = await loaded();
       app.sort();
-      app.pick("只看还没有收的");
+      app.pick("只看未在文库的");
       const rows = app.rowsOf();
       app.click(rows[0].querySelector("[data-act=slot]"));
       await until(() => rows[0].querySelector(".is-held, .is-link"));
@@ -324,14 +324,14 @@ await runPanes([
       assert.deepEqual(app.rows(), [
         "Printed first",
         "Printed second",
-        "# PDF 里没读到，网上查到 1 条",
+        "# PDF 中未识别，在线来源另有 1 条",
         "Only online",
       ]);
       assert.deepEqual(app.numbers(), ["1", "2", ""]);
       assert.equal(app.foot()[0], "PDF + Crossref · 今天");
       app.sort();
       assert.equal(app.menu()[0], "原文顺序");
-      app.pick("新的在前");
+      app.pick("按年份从新到旧");
       assert.ok(!app.rows().some((row) => row.startsWith("#")));
       // Everyone else has the printed numbers, too.
       app.more();
@@ -349,11 +349,11 @@ await runPanes([
         "全部加入文库（3 篇）…",
         "复制整份列表",
         "-",
-        "重新读取 PDF 和网络",
-        "从 PDF 当前页往前读",
+        "重新读取 PDF 和在线来源",
+        "从 PDF 当前页向前读取",
         "-",
         "紧凑列表",
-        "怎么用",
+        "使用方法",
         "设置…",
       ]);
       const popup = app.document.getElementById("refs-menu");
@@ -361,8 +361,8 @@ await runPanes([
       assert.deepEqual(app.asked.settings, ["refs-settings"]);
       app.more();
       assert.equal(app.document.getElementById("refs-menu"), popup);
-      app.pick("怎么用");
-      assert.match(app.notices()[0], /^单击看详情，双击打开/);
+      app.pick("使用方法");
+      assert.match(app.notices()[0], /^单击查看详情，双击打开/);
       // Of a part of the list only that part is copied.
       app.press("/", {}, app.list());
       app.type("survival");
@@ -372,7 +372,7 @@ await runPanes([
       assert.equal(app.asked.copied[0].trim().split("\n").length, 3);
       const before = app.asks(ASKS.references);
       app.more();
-      app.pick("重新读取 PDF 和网络");
+      app.pick("重新读取 PDF 和在线来源");
       await until(() => app.asks(ASKS.references) > before);
       await until(() => !app.busy());
     },
@@ -557,7 +557,7 @@ await runPanes([
       await app.side.show(app.host);
       assert.deepEqual(app.notices(), []);
       await until(() => app.notices().length === 1);
-      assert.match(app.notices()[0], /^单击看详情/);
+      assert.match(app.notices()[0], /^单击查看详情/);
       assert.equal(app.Zotero.Prefs.get(seen, true), true);
       app.click(app.part(".refs-notice button"));
       await app.side.show(app.other);
@@ -582,7 +582,7 @@ await runPanes([
       const second = app.open();
       await second.side.show(app.host);
       app.sort();
-      app.pick("新的在前");
+      app.pick("按年份从新到旧");
       assert.deepEqual(app.rows(), [R3, R2, R1]);
       assert.deepEqual(second.rows(), LOADED);
       assert.equal(app.listOf().views.size, 2);

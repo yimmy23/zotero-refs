@@ -74,8 +74,8 @@ api-unexpected = 回應異常，請檢查配置和輸出格式
 
 # one row of a list
 row-cited = 被引 { $count }
-row-unnamed = 未能辨識題名，先照原文顯示
-row-online-only = PDF 裡沒讀到，網路上查到 { $count } 條
+row-unnamed = 未能辨識題名，暫按原文顯示
+row-online-only = PDF 中未辨識，線上來源另有 { $count } 條
 row-working = 正在處理
 row-held = 已在文獻庫
 row-link = 與本文建立關聯
@@ -83,8 +83,8 @@ row-copy = 複製引文
 row-more = 更多操作
 row-edit = 更正這條引文
 row-edit-hint = 按 Enter 儲存，按 Esc 取消
-row-mentions = 本文內文引用了 { $count } 次
-row-within = 文獻庫裡有 { $count } 篇引用它
+row-mentions = 在本文內文中被引用 { $count } 次
+row-within = 文獻庫中有 { $count } 篇引用了它
 reading-unread = 未讀
 reading-to-read = 待讀
 reading-reading = 在讀
@@ -111,8 +111,8 @@ do-unlink =
         [1] 取消關聯
        *[other] 取消 { $count } 篇的關聯
     }
-do-follow = 查看它的引文
-do-find-entry = 在 PDF 裡查看第 { $number } 條
+do-follow = 查看它的引文脈絡
+do-find-entry = 在 PDF 中定位第 { $number } 條
 do-open-page = 開啟網頁
 do-copy =
     { $count ->
@@ -193,8 +193,8 @@ section-more =
     .tooltiptext = 更多
 trail = 引文脈絡
 tab-references = 參考文獻
-tab-citations = 被引用
-tab-related = 推薦
+tab-citations = 施引文獻
+tab-related = 推薦文獻
 search = 搜尋
 sort = 排序與篩選
 close = 關閉
@@ -203,8 +203,8 @@ compact = 緊湊清單
 loose = 找不到條目的更正（{ $count }）
 loose-use =
     { $number ->
-        [0] 用到選取的條目
-       *[other] 用到第 { $number } 條
+        [0] 套用到選取的條目
+       *[other] 套用到第 { $number } 條
     }
 loose-delete = 刪除這處更正
 how-to = 使用方法
@@ -213,10 +213,10 @@ how-to-text = 按一下看詳情，按兩下開啟，按右鍵看全部操作。
 # sort and filter
 order-printed = 原文順序
 order-usual = 預設順序
-order-mentioned = 本文提到多的在前
-order-cited = 被引多的在前
-order-newest = 新的在前
-only-absent = 只看尚未收錄的
+order-mentioned = 按文中引用次數由多到少
+order-cited = 按被引次數由多到少
+order-newest = 按年份由新到舊
+only-absent = 只看未在文獻庫的
 only-held = 只看已在文獻庫的
 only-reviews = 只看綜述
 clear-filter = 清除篩選
@@ -236,10 +236,10 @@ copy-text = 純文字
 copy-markdown = Markdown
 copy-csv = CSV
 done-copied = 已複製 { $count } 條
-do-reread-references = 重新讀取 PDF 與網路來源
-do-reread-citations = 重新查詢誰引用了它
-do-reread-related = 重新取得推薦
-do-read-page = 從 PDF 目前頁往前讀
+do-reread-references = 重新讀取 PDF 與線上來源
+do-reread-citations = 重新查詢施引文獻
+do-reread-related = 重新取得推薦文獻
+do-read-page = 從 PDF 目前頁向前讀取
 
 # the line below a list
 foot-shown = 顯示 { $shown } / { $total }
@@ -249,65 +249,65 @@ foot-seen-of = 已顯示 { $seen } / { $total }
 foot-all = 共 { $seen } 篇
 foot-seen-some =
     { $total ->
-        [0] 看過的 { $seen } 篇裡有 { $shown } 篇
-       *[other] 前 { $seen } 篇裡有 { $shown } 篇，共 { $total } 篇
+        [0] 已載入的 { $seen } 篇中有 { $shown } 篇
+       *[other] 前 { $seen } 篇中有 { $shown } 篇，共 { $total } 篇
     }
-show-more = 再看 { $count } 篇
-show-more-unknown = 再看一些
+show-more = 再顯示 { $count } 篇
+show-more-unknown = 顯示更多
 busy-more = 正在載入…
-foot-no-id = 填上 DOI 後還會有推薦
-foot-silent = { $source } 沒有回應
+foot-no-id = 填寫 DOI 後可以取得更多推薦
+foot-silent = { $source } 未回應
 related-own = 已建立關聯
-cited-own = 文獻庫裡的（{ $count }）
-cited-online = 網路上查到的
+cited-own = 文獻庫中的（{ $count }）
+cited-online = 線上查到的
 related-tip = 兩個來源都推薦的排在前面。先後不代表有多相似，也不代表品質高低。
 
 # what is going on and what went wrong
-busy-pdf = 正在讀 PDF，先顯示網路上查到的
+busy-pdf = 正在讀取 PDF，先顯示線上來源的結果
 busy-references = 正在讀取參考文獻
-busy-citations = 正在查詢誰引用了它
-busy-related = 正在取得推薦
-failed-references = 網路上的來源沒有全部連上，先顯示已有的
-failed-citations = 沒有連上，其餘的還沒取得
-failed-related = 沒有連上推薦的來源
-note-partial = 這份清單還沒讀全
-note-unsure = 有些條目的分段不確定，請對照 PDF 核對
-note-unreviewed = AI 沒有核對完，先用本機讀出的結果
-note-loose = 你的 { $count } 處更正在這份清單裡找不到對應的條目，可以在「更多」裡處理
+busy-citations = 正在查詢施引文獻
+busy-related = 正在取得推薦文獻
+failed-references = 部分線上來源未回應，先顯示已有結果
+failed-citations = 連線失敗，其餘結果尚未載入
+failed-related = 推薦來源未回應
+note-partial = 這份清單尚未讀取完整
+note-unsure = 部分條目的分段可能有誤，請對照 PDF 核對
+note-unreviewed = AI 核對未完成，暫時使用本機辨識的結果
+note-loose = 你的 { $count } 處更正在這份清單中沒有對應條目，可以在「更多」中處理
 
 # when there is nothing to show
-read-now = 現在讀取
+read-now = 立即讀取
 fill-in-doi = 填寫 DOI
 blank-unmatched = 沒有符合的文獻
-blank-unmatched-words = { $count } 條裡沒找到「{ $words }」。
-blank-unmatched-citations = 引用本文的文獻裡沒找到「{ $words }」。
-blank-only-held = 這 { $count } 條都還沒有收進文獻庫。
+blank-unmatched-words = { $count } 條中沒有找到「{ $words }」。
+blank-unmatched-citations = 施引文獻中沒有找到「{ $words }」。
+blank-only-held = 這 { $count } 條都未在文獻庫。
 blank-only-absent = 這 { $count } 條都已在文獻庫。
-blank-only-reviews = 引用本文的文獻裡沒有查到綜述。
-blank-references = 還沒有讀取參考文獻
-blank-references-hint = 先讀 PDF，再查網路上的來源。
-blank-offline = 連不上網路上的來源
-blank-offline-hint = 請檢查網路，再試一次。
+blank-only-reviews = 施引文獻中沒有綜述。
+blank-references = 尚未讀取參考文獻
+blank-references-hint = 先讀取 PDF，再查詢線上來源。
+blank-offline = 無法連線到線上來源
+blank-offline-hint = 請檢查網路後重試。
 blank-nowhere = 找不到參考文獻
-blank-nowhere-hint = PDF 和網路上都沒有。如果每章後面各有一份，請先翻到那一份的最後一頁。
-blank-not-online = 網路上沒有這篇的參考文獻
-blank-open-pdf = 開啟 PDF，可以從原文裡讀出來。
-blank-read-pdf = 可以從 PDF 裡讀出來，不用開啟。
-blank-add-pdf = 為它加上 PDF，就可以從原文裡讀出來。
-blank-no-id-references = 還查不到它的參考文獻
-blank-no-id-or-pdf = 填上 DOI、PMID 或 arXiv 編號，或者加上 PDF。
-blank-no-id = 填上 DOI、PMID 或 arXiv 編號就能查詢。
-blank-no-id-citations = 這篇沒有 DOI，查不到誰引用了它
-blank-no-id-related = 這篇沒有 DOI，無法推薦
-blank-citations = 還沒有查詢誰引用了它
-blank-citations-hint = 先問 OpenAlex，它沒有結果再問 Semantic Scholar。
-blank-offline-citations = 沒有連上，暫時不知道誰引用了它
-blank-uncited = 沒有查到引用它的文獻
-blank-uncited-hint = 以 { $source } 收錄的為準。
-blank-related = 還沒有取得推薦
+blank-nowhere-hint = PDF 和線上來源中都沒有。如果每章各有一份參考文獻，請先翻到其中一份的最後一頁。
+blank-not-online = 線上來源沒有這篇文獻的參考文獻
+blank-open-pdf = 開啟 PDF 後可以從原文讀取。
+blank-read-pdf = 可以直接從 PDF 讀取，無需開啟。
+blank-add-pdf = 加入 PDF 後可以從原文讀取。
+blank-no-id-references = 暫時無法查詢參考文獻
+blank-no-id-or-pdf = 請填寫 DOI、PMID 或 arXiv 編號，或加入 PDF。
+blank-no-id = 填寫 DOI、PMID 或 arXiv 編號後即可查詢。
+blank-no-id-citations = 這篇文獻沒有 DOI，無法查詢施引文獻
+blank-no-id-related = 這篇文獻沒有 DOI，無法取得推薦文獻
+blank-citations = 尚未查詢施引文獻
+blank-citations-hint = 先查詢 OpenAlex，沒有結果時再查詢 Semantic Scholar。
+blank-offline-citations = 連線失敗，暫時無法查詢施引文獻
+blank-uncited = 未查到施引文獻
+blank-uncited-hint = 以 { $source } 的收錄為準。
+blank-related = 尚未取得推薦文獻
 blank-related-hint = 綜合 OpenAlex 和 Semantic Scholar 的推薦。
-blank-offline-related = 沒有連上，暫時沒有推薦
-blank-unrelated = 沒有推薦的文獻
+blank-offline-related = 連線失敗，暫時無法取得推薦文獻
+blank-unrelated = 沒有推薦文獻
 
 # details of a paper
 card-authors = { $names } 等
@@ -323,23 +323,23 @@ card-link = 建立關聯
 card-page = 第 { $page } 頁
 trail-own = 本文發表於 { $year }
 trail-bar = { $years }：{ $count } 篇
-trail-back = 回到上一篇
-trail-empty = 還沒有選擇論文
-trail-empty-hint = 在文獻庫裡選一篇，就能看到它建立在哪些工作上、之後誰引用了它。
+trail-back = 返回上一篇
+trail-empty = 尚未選擇文獻
+trail-empty-hint = 在文獻庫中選擇一篇文獻，即可查看它引用了哪些文獻、後來又被哪些文獻引用。
 trail-held = 已在文獻庫
-trail-absent = 尚未收錄
-trail-drag = 拖曳可以只看一段年份
-trail-years = 只看 { $years } · 顯示全部年份
-trail-undated = 有 { $count } 篇不知道年份，只在表格裡
+trail-absent = 未在文獻庫
+trail-drag = 拖曳可選擇年份範圍
+trail-years = 僅顯示 { $years } · 顯示全部年份
+trail-undated = { $count } 篇缺少年份，僅在清單中顯示
 trail-citers =
     { $count ->
-        [0] 庫內沒有別的論文引用它
-       *[other] 庫內有 { $count } 篇引用它
+        [0] 文獻庫中沒有其他文獻引用它
+       *[other] 文獻庫中有 { $count } 篇引用了它
     }
-trail-read = 已讀 { $count } 篇的清單
+trail-read = 基於 { $count } 篇已讀取的參考文獻清單
 section-trail =
     .tooltiptext = 引文脈絡
-blank-years = 這 { $count } 條都不在選取的年份裡。
+blank-years = 所選年份內沒有文獻（共 { $count } 條）。
 snow-wish = 新年快樂
 snow-hint = 請拍拍我
 snow-off = 收起冬日小驚喜

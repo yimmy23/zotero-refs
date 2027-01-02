@@ -1,7 +1,7 @@
 panel-api-fail = 未能从网络 API 获取参考文献
 panel-copy-all-done = 已复制全部参考文献
-panel-parsing = 正在读 PDF
-panel-requesting = 正在查网上的来源
+panel-parsing = 正在读取 PDF
+panel-requesting = 正在查询在线来源
 
 related-manual = 已有关联
 related-source-rank = { $source } 推荐第 { $rank } 位
@@ -34,18 +34,18 @@ tag-refcount-tip = 参考文献数，来自 { $source }
 # 进度窗口标题/行
 progress-refs = 参考文献
 progress-refs-done = [完成] 参考文献
-panel-requesting-source = 正在问 { $source }
+panel-requesting-source = 正在查询 { $source }
 importer-search-doi = 正在查找 DOI
 importer-importing = 正在导入
 importer-create = 正在创建条目
-parser-read-text = 正在读 PDF
+parser-read-text = 正在读取 PDF
 parser-analyze = 正在分析版面
 parser-review = 正在用 AI 核对分段
-parser-done = 读完了
+parser-done = 读取完成
 
 panel-partial = 部分结果
 popup-detail-label = 文献详情
-popup-translate-failed = 没有翻译成功
+popup-translate-failed = 翻译失败
 popup-abstract-label = 摘要
 popup-citation-label = 原始引文
 popup-copy = 复制
@@ -74,17 +74,17 @@ api-unexpected = 响应异常，请检查配置和输出格式
 
 # 列表里的一行
 row-cited = 被引 { $count }
-row-unnamed = 没认出题名，先照原文显示
-row-online-only = PDF 里没读到，网上查到 { $count } 条
+row-unnamed = 未能识别题名，暂按原文显示
+row-online-only = PDF 中未识别，在线来源另有 { $count } 条
 row-working = 正在处理
 row-held = 已在文库
-row-link = 和本文关联
+row-link = 与本文关联
 row-copy = 复制引文
 row-more = 更多操作
-row-edit = 改正这条引文
+row-edit = 修正这条引文
 row-edit-hint = 回车保存，Esc 取消
-row-mentions = 本文正文里引用了 { $count } 次
-row-within = 文库里有 { $count } 篇引用它
+row-mentions = 在本文正文中被引用 { $count } 次
+row-within = 文库中有 { $count } 篇引用了它
 reading-unread = 未读
 reading-to-read = 待读
 reading-reading = 在读
@@ -111,8 +111,8 @@ do-unlink =
         [1] 取消关联
        *[other] 取消 { $count } 篇的关联
     }
-do-follow = 看它的引文
-do-find-entry = 在 PDF 里看第 { $number } 条
+do-follow = 查看它的引文脉络
+do-find-entry = 在 PDF 中定位第 { $number } 条
 do-open-page = 打开网页
 do-copy =
     { $count ->
@@ -120,19 +120,19 @@ do-copy =
        *[other] 复制 { $count } 条引文
     }
 do-copy-words = 复制选中的文字
-do-correct = 改正这条引文…
+do-correct = 修正这条引文…
 
 # 提示条
 search-clear = 清空搜索
 notice-elsewhere = 《{ $paper }》：{ $text }
 busy-adding = 正在加入文库 { $done } / { $total }
-busy-stopping = 正在停止，先做完这一篇
+busy-stopping = 正在停止，完成当前这一篇后结束
 busy-undo = 正在撤销
-busy-page = 正在找它的网页
+busy-page = 正在查找它的网页
 stop = 停止
 undo = 撤销
 retry = 重试
-search-scholar = 在谷歌学术里搜
+search-scholar = 在谷歌学术中搜索
 done-added =
     { $count ->
         [1] 已加入 { $name }
@@ -150,19 +150,19 @@ done-linked =
     }
 done-unlinked =
     { $count ->
-        [1] 已取消和 { $name } 的关联
+        [1] 已取消与 { $name } 的关联
        *[other] 已取消 { $count } 篇的关联
     }
-done-partly = 加入了 { $added } 篇，{ $failed } 篇没成功
-done-stopped = 已停止，加入了 { $added } 篇，还剩 { $left } 篇
+done-partly = 已加入 { $added } 篇，{ $failed } 篇失败
+done-stopped = 已停止，已加入 { $added } 篇，剩余 { $left } 篇
 show-failed = 查看这 { $count } 篇
 failed-add =
     { $count ->
-        [1] 没能加入 { $name }
-       *[other] { $count } 篇都没能加入
+        [1] 未能加入 { $name }
+       *[other] { $count } 篇均未能加入
     }
-failed-page = 没找到 { $name } 的网页
-failed-action = 没有成功，请再试一次
+failed-page = 未找到 { $name } 的网页
+failed-action = 操作未成功，请重试
 
 # 一次加入很多篇之前先问
 confirm-add-title = 把 { $count } 篇加入文库？
@@ -175,11 +175,11 @@ confirm-add =
     }
 confirm-add-linked =
     { $collections ->
-        [0] 会和本文关联。
-        [1] 会放进“{ $collection }”，并和本文关联。
-       *[other] 会放进本文所在的 { $collections } 个分类，并和本文关联。
+        [0] 会与本文关联。
+        [1] 会放进“{ $collection }”，并与本文关联。
+       *[other] 会放进本文所在的 { $collections } 个分类，并与本文关联。
     }
-confirm-add-files = PDF 按 Zotero 的设置下载。中途可以停止，已经加入的会留下。
+confirm-add-files = PDF 按 Zotero 的设置下载。可以中途停止，已加入的会保留。
 confirm-add-retracted = 其中 { $count } 篇已撤稿。
 
 # 侧栏“引文脉络”
@@ -193,30 +193,30 @@ section-more =
     .tooltiptext = 更多
 trail = 引文脉络
 tab-references = 参考文献
-tab-citations = 被引用
-tab-related = 推荐
+tab-citations = 施引文献
+tab-related = 推荐文献
 search = 搜索
 sort = 排序和筛选
 close = 关闭
 settings = 设置…
 compact = 紧凑列表
-loose = 找不到条目的改正（{ $count }）
+loose = 未匹配到条目的修正（{ $count }）
 loose-use =
     { $number ->
-        [0] 用到选中的条目
-       *[other] 用到第 { $number } 条
+        [0] 应用到选中的条目
+       *[other] 应用到第 { $number } 条
     }
-loose-delete = 删除这处改正
-how-to = 怎么用
-how-to-text = 单击看详情，双击打开，右键看全部操作。也可以用键盘：空格看详情，回车打开，/ 搜索。
+loose-delete = 删除这处修正
+how-to = 使用方法
+how-to-text = 单击查看详情，双击打开，右键查看全部操作。键盘：空格键查看详情，回车键打开，/ 键搜索。
 
 # 排序和筛选
 order-printed = 原文顺序
 order-usual = 默认顺序
-order-mentioned = 本文提到多的在前
-order-cited = 被引多的在前
-order-newest = 新的在前
-only-absent = 只看还没有收的
+order-mentioned = 按文中引用次数从多到少
+order-cited = 按被引次数从多到少
+order-newest = 按年份从新到旧
+only-absent = 只看未在文库的
 only-held = 只看已在文库的
 only-reviews = 只看综述
 clear-filter = 清除筛选
@@ -239,10 +239,10 @@ done-copied =
     { $count ->
        *[other] 已复制 { $count } 条
     }
-do-reread-references = 重新读取 PDF 和网络
-do-reread-citations = 重新查谁引用了它
-do-reread-related = 重新取推荐
-do-read-page = 从 PDF 当前页往前读
+do-reread-references = 重新读取 PDF 和在线来源
+do-reread-citations = 重新查询施引文献
+do-reread-related = 重新获取推荐文献
+do-read-page = 从 PDF 当前页向前读取
 
 # 列表下面的一行
 foot-shown = 显示 { $shown } / { $total }
@@ -252,65 +252,65 @@ foot-seen-of = 已显示 { $seen } / { $total }
 foot-all = 共 { $seen } 篇
 foot-seen-some =
     { $total ->
-        [0] 看过的 { $seen } 篇里有 { $shown } 篇
-       *[other] 前 { $seen } 篇里有 { $shown } 篇，共 { $total } 篇
+        [0] 已载入的 { $seen } 篇中有 { $shown } 篇
+       *[other] 前 { $seen } 篇中有 { $shown } 篇，共 { $total } 篇
     }
-show-more = 再看 { $count } 篇
-show-more-unknown = 再看一些
+show-more = 再显示 { $count } 篇
+show-more-unknown = 显示更多
 busy-more = 正在加载…
-foot-no-id = 填上 DOI 后还会有推荐
-foot-silent = { $source } 没有回应
+foot-no-id = 填写 DOI 后可以获取更多推荐
+foot-silent = { $source } 未响应
 related-own = 已关联
-cited-own = 文库里的（{ $count }）
-cited-online = 网上查到的
-related-tip = 两个来源都推荐的排在前面。先后不等于有多相似，也不等于质量高低。
+cited-own = 文库中的（{ $count }）
+cited-online = 在线查到的
+related-tip = 两个来源都推荐的排在前面。排序不代表相似程度，也不代表质量高低。
 
 # 正在做什么、出了什么问题
-busy-pdf = 正在读 PDF，先显示网上查到的
-busy-references = 正在读参考文献
-busy-citations = 正在查谁引用了它
-busy-related = 正在取推荐
-failed-references = 网上的来源没有全部连上，先显示已有的
-failed-citations = 没连上，剩下的还没取到
-failed-related = 没连上推荐的来源
-note-partial = 这份列表还没读全
-note-unsure = 有些条目的分段拿不准，请对照 PDF 核对
-note-unreviewed = AI 没核对完，先用本机读出的结果
-note-loose = 你的 { $count } 处改正在这份列表里找不到对应的条目，可以在“更多”里处理
+busy-pdf = 正在读取 PDF，先显示在线来源的结果
+busy-references = 正在读取参考文献
+busy-citations = 正在查询施引文献
+busy-related = 正在获取推荐文献
+failed-references = 部分在线来源未响应，先显示已有结果
+failed-citations = 连接失败，其余结果尚未载入
+failed-related = 推荐来源未响应
+note-partial = 这份列表尚未读取完整
+note-unsure = 部分条目的分段可能有误，请对照 PDF 核对
+note-unreviewed = AI 核对未完成，暂时使用本机识别的结果
+note-loose = 你的 { $count } 处修正在这份列表中没有对应条目，可以在“更多”中处理
 
 # 没有可显示的
-read-now = 现在读取
+read-now = 立即读取
 fill-in-doi = 填写 DOI
 blank-unmatched = 没有匹配的文献
-blank-unmatched-words = { $count } 条里没找到“{ $words }”。
-blank-unmatched-citations = 引用本文的文献里没找到“{ $words }”。
-blank-only-held = 这 { $count } 条都还没有收进文库。
+blank-unmatched-words = { $count } 条中没有找到“{ $words }”。
+blank-unmatched-citations = 施引文献中没有找到“{ $words }”。
+blank-only-held = 这 { $count } 条都未在文库。
 blank-only-absent = 这 { $count } 条都已在文库。
-blank-only-reviews = 引用本文的文献里没有查到综述。
-blank-references = 还没有读取参考文献
-blank-references-hint = 先读 PDF，再查网上的来源。
-blank-offline = 连不上网上的来源
-blank-offline-hint = 请检查网络，再试一次。
-blank-nowhere = 没找到参考文献
-blank-nowhere-hint = PDF 和网上都没有。如果每章后面各有一份，先翻到那一份的最后一页。
-blank-not-online = 网上没有这篇的参考文献
-blank-open-pdf = 打开 PDF，可以从原文里读出来。
-blank-read-pdf = 可以从 PDF 里读出来，不用打开。
-blank-add-pdf = 给它加上 PDF，就可以从原文里读出来。
-blank-no-id-references = 还查不到它的参考文献
-blank-no-id-or-pdf = 填上 DOI、PMID 或 arXiv 编号，或者加上 PDF。
-blank-no-id = 填上 DOI、PMID 或 arXiv 编号就能查。
-blank-no-id-citations = 这篇没有 DOI，查不到谁引用了它
-blank-no-id-related = 这篇没有 DOI，没法推荐
-blank-citations = 还没有查谁引用了它
-blank-citations-hint = 先问 OpenAlex，它答不上来再问 Semantic Scholar。
-blank-offline-citations = 没连上，暂时不知道谁引用了它
-blank-uncited = 没有查到引用它的文献
-blank-uncited-hint = 以 { $source } 收录的为准。
-blank-related = 还没有取推荐
+blank-only-reviews = 施引文献中没有综述。
+blank-references = 尚未读取参考文献
+blank-references-hint = 先读取 PDF，再查询在线来源。
+blank-offline = 无法连接在线来源
+blank-offline-hint = 请检查网络后重试。
+blank-nowhere = 未找到参考文献
+blank-nowhere-hint = PDF 和在线来源中都没有。如果每章各有一份参考文献，请先翻到其中一份的最后一页。
+blank-not-online = 在线来源没有这篇文献的参考文献
+blank-open-pdf = 打开 PDF 后可以从原文读取。
+blank-read-pdf = 可以直接从 PDF 读取，无需打开。
+blank-add-pdf = 添加 PDF 后可以从原文读取。
+blank-no-id-references = 暂时无法查询参考文献
+blank-no-id-or-pdf = 请填写 DOI、PMID 或 arXiv 编号，或添加 PDF。
+blank-no-id = 填写 DOI、PMID 或 arXiv 编号后即可查询。
+blank-no-id-citations = 这篇文献没有 DOI，无法查询施引文献
+blank-no-id-related = 这篇文献没有 DOI，无法获取推荐文献
+blank-citations = 尚未查询施引文献
+blank-citations-hint = 先查询 OpenAlex，没有结果时再查询 Semantic Scholar。
+blank-offline-citations = 连接失败，暂时无法查询施引文献
+blank-uncited = 未查到施引文献
+blank-uncited-hint = 以 { $source } 的收录为准。
+blank-related = 尚未获取推荐文献
 blank-related-hint = 综合 OpenAlex 和 Semantic Scholar 的推荐。
-blank-offline-related = 没连上，暂时没有推荐
-blank-unrelated = 没有推荐的文献
+blank-offline-related = 连接失败，暂时无法获取推荐文献
+blank-unrelated = 没有推荐文献
 
 # 一篇文献的详情
 card-authors = { $names } 等
@@ -326,28 +326,28 @@ card-references =
 card-mentions = 次文中引用
 card-within = 篇库内论文引用
 card-notes = { $count } 条标注
-card-asking = 正在查摘要…
+card-asking = 正在查询摘要…
 card-from = 来自 { $source }
 card-link = 关联
 card-page = 第 { $page } 页
 trail-own = 本文发表于 { $year }
 trail-bar = { $years }：{ $count } 篇
-trail-back = 回到上一篇
-trail-empty = 还没有选论文
-trail-empty-hint = 在文库里选一篇，就能看到它建立在哪些工作上、之后谁引用了它。
+trail-back = 返回上一篇
+trail-empty = 尚未选择文献
+trail-empty-hint = 在文库中选择一篇文献，即可查看它引用了哪些文献、后来又被哪些文献引用。
 trail-held = 已在文库
-trail-absent = 还没有收
-trail-drag = 拖动可以只看一段年份
-trail-years = 只看 { $years } · 显示全部年份
-trail-undated = 有 { $count } 篇不知道年份，只在表格里
+trail-absent = 未在文库
+trail-drag = 拖动可选择年份范围
+trail-years = 仅显示 { $years } · 显示全部年份
+trail-undated = { $count } 篇缺少年份，仅在列表中显示
 trail-citers = { $count ->
-    [0] 库内没有别的论文引用它
-   *[other] 库内有 { $count } 篇引用它
+    [0] 文库中没有其他文献引用它
+   *[other] 文库中有 { $count } 篇引用了它
   }
-trail-read = 已读 { $count } 篇的列表
+trail-read = 基于 { $count } 篇已读取的参考文献列表
 section-trail =
     .tooltiptext = 引文脉络
-blank-years = 这 { $count } 条都不在选中的年份里。
+blank-years = 所选年份内没有文献（共 { $count } 条）。
 snow-wish = 新年快乐
 snow-hint = 请拍拍我
 snow-off = 收起冬日小惊喜
