@@ -346,6 +346,7 @@ translate-failed = Non traduit. Vérifiez la connexion ou choisissez un autre se
 translate-stop = Arrêter
 translate-switch = Utiliser Microsoft Translator
 translate-again = Retraduire
+translate-with = Traduire avec { $source }
 card-notes =
     { $count ->
         [one] { $count } annotation

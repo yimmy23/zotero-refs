@@ -719,6 +719,29 @@ const tests = [
     },
   ],
   [
+    "a service that can cost money translates a title only for who asks it",
+    async () => {
+      const ref = listed("10.1/reck");
+      const app = await stage([ref], {
+        prefs: { "extensions.zotero.refs.translateTitles": true },
+      });
+      const { open, settle, part, click, button } = app;
+      let asked = 0;
+      app.translator(async () => {
+        asked++;
+        return { status: "success", result: "付费的译文" };
+      });
+      await open(ref);
+      await settle(300);
+      assert.match(text(part("translation")), /^没有译成/);
+      assert.equal(asked, 0);
+      click(button("用 Translate for Zotero 翻译"));
+      await settle();
+      assert.equal(text(part("translation")), "付费的译文");
+      assert.equal(asked, 1);
+    },
+  ],
+  [
     "a printed citation is translated only for who asks, and a title kept in Extra is used",
     async () => {
       const nameless = listed(undefined, {

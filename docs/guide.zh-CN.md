@@ -176,8 +176,8 @@ Refs 可以单独使用。装了 [Zest](https://github.com/yimmy23/zotero-zest) 
 
 **翻译**在悬浮卡片里，不装别的插件也能用：
 
-- **题名**：停留片刻后自动翻译，译文显示在原题下面，原题不变。先用微软翻译，当前题名和列表里接下来的最多 24 个题名会一起发给它；微软翻译没有译成时，当前题名改用你在 Translate for Zotero 里选的服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。已经是你的语言的题名不翻译。条目的 Extra 里已有 `titleTranslation` 时直接显示它。按住 <kbd>Ctrl</kbd>（Mac 是 <kbd>⌘</kbd>）点题名可以隐藏或显示译文。
-- **摘要**：只在点**翻译**后发送。先用你在 Translate for Zotero 里选的服务，没有装或没有译成就换成微软翻译，并写明已经改用。
+- **题名**：停留片刻后自动翻译，译文显示在原题下面，原题不变。先用微软翻译，当前题名和列表里接下来的最多 24 个题名会一起发给它；没有译成时，装了 Translate for Zotero 的话，当前题名改用它里面的谷歌翻译。两者都免费。你在 Translate for Zotero 里选的服务可能收费，所以不会自动用到，除非你在设置里选了**只用 Translate for Zotero**；没有译成时，可以点**用……翻译**交给它。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。已经是你的语言的题名不翻译。条目的 Extra 里已有 `titleTranslation` 时直接显示它。按住 <kbd>Ctrl</kbd>（Mac 是 <kbd>⌘</kbd>）点题名可以隐藏或显示译文。
+- **摘要**：只在点**翻译**后发送。先用你在 Translate for Zotero 里选的服务，没有装或没有译成就依次换成微软翻译和 Translate for Zotero 里的谷歌翻译，并写明已经改用。
 - **进度**：等待时会写出正在用的服务和已等的秒数，大模型这类服务的译文边收边显示。随时可以**停止**，超过 8 秒没有新内容时可以**换微软翻译**。
 - 想固定用一种服务，或者关掉自动翻译题名，在**设置 → Refs → 悬浮卡片**里改。
 
@@ -198,7 +198,7 @@ Refs 不改写你的文献信息。它的文件都在 Zotero 的数据目录里�
 ## 12. 常见问题
 
 **无法连接在线来源。** 先显示 PDF 里读到的。检查网络后点**重试**。在公司或学校的网络里，请确认能访问
-`api.crossref.org`、`api.openalex.org` 和 `api.semanticscholar.org`。翻译用的是 `edge.microsoft.com`。
+`api.crossref.org`、`api.openalex.org` 和 `api.semanticscholar.org`。翻译用的是 `edge.microsoft.com`，谷歌翻译是 `translate.googleapis.com`。
 
 **列表不全，或两条连在一起。** 点**重新读取**。仍然不对时，用**从 PDF 当前页向前读取**，或者修正那一条。
 

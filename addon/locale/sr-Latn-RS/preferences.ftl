@@ -23,7 +23,7 @@ pref-translateService = Usluga za prevođenje
 pref-translate-auto = Automatski
 pref-translate-plugin = Samo Translate for Zotero
 pref-translate-microsoft = Samo Microsoft Translator
-pref-translate-hint = Automatski: naslovi prvo idu usluzi Microsoft Translator, koja je brza i ne traži ključ, a ako ona ne uspe, vašoj usluzi u dodatku Translate for Zotero. Sažeci idu usluzi izabranoj u dodatku Translate for Zotero, ili Microsoftu ako ona nedostaje ili ne uspe. Naslovi se prevode sami ako je instaliran Translate for Zotero ili ako je Zotero na kineskom, japanskom ili korejskom. Tada se šalju prikazani naslov i do 24 naredna sa spiska. Sažeci se šalju samo na klik. Prevodi se čuvaju na ovom računaru.
+pref-translate-hint = Automatski: naslovi idu usluzi Microsoft Translator, a ako ona ne uspe, usluzi Google u dodatku Translate for Zotero. Obe su besplatne; usluga koja može da košta koristi se samo na klik. Sažeci idu usluzi izabranoj u dodatku Translate for Zotero; ako ona nedostaje ili ne uspe, Microsoftu, pa Googleu. Naslovi se prevode sami ako je instaliran Translate for Zotero ili ako je Zotero na kineskom, japanskom ili korejskom. Tada se Microsoftu šalju prikazani naslov i do 24 naredna sa spiska, a prikazani Googleu ako Microsoft ne uspe. Sažeci se šalju samo na klik. Prevodi se čuvaju na ovom računaru.
 
 pref-group-reader = Veze u PDF čitaču
 pref-clickLink =
