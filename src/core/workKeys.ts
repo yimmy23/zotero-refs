@@ -52,29 +52,42 @@ export function keysOf(work: Work): string[] {
 /** What tells a paper from others with the same title. */
 export type Cited = Pick<RefItem, "title" | "authors" | "year">;
 
-/** A Chinese name in one spelling; some lists put the family name last. */
-const lettersOf = (name?: string) =>
-  [...normalizeTitle(authorFamilyName(name))].sort().join("");
+const HAN = /\p{Script=Han}/u;
 
-const isNamed = ({ authors }: Cited) =>
-  /\p{Script=Han}/u.test(lettersOf(authors[0]));
+/** A name to compare. Some lists put the family name of a Chinese one last. */
+export function nameKey(name?: string): string {
+  const key = normalizeTitle(name);
+  return HAN.test(key) ? [...key].sort().join("") : key;
+}
+
+/** The same of the family name. A Chinese name counts as a whole. */
+export const authorKey = (name?: string) => nameKey(authorFamilyName(name));
+
+const isNamed = ({ authors }: Cited) => HAN.test(authorKey(authors[0]));
+
+/** Without its author, a title shorter than this is that of many papers. */
+const ALONE = 12;
 
 /** Nothing tells a bare title from others: nobody has to be asked about it. */
 export const canBeTold = (cited: Cited) =>
-  !!cited.title && (isNamed(cited) || !!yearOf(cited.year));
+  !!cited.title &&
+  (isNamed(cited) ||
+    (!!yearOf(cited.year) && [...normalizeTitle(cited.title)].length >= ALONE));
 
 /**
  * The paper that a citation means, among those that a search for its title
  * found. Short Chinese titles repeat: for three of eleven the first one found
  * was a paper by others. So the first author has to be one of the authors, and
- * the years are at most one apart. Where the citation has no Chinese name, only
+ * the years are at most one apart. If none is of just that year, nothing may
+ * speak for another year as well. Where the citation has no Chinese name, only
  * the one paper of just that year will do.
  */
 export function citedAmong<T extends Cited>(
   cited: Cited,
   papers: readonly T[],
 ): T | undefined {
-  const first = lettersOf(cited.authors[0]);
+  if (!canBeTold(cited)) return undefined;
+  const first = authorKey(cited.authors[0]);
   const named = isNamed(cited);
   const wanted = yearOf(cited.year);
   const apart = (paper: T) => {
@@ -88,11 +101,15 @@ export function citedAmong<T extends Cited>(
         titlesMatch(paper.title, cited.title) &&
         (named
           ? apart(paper) <= 1 &&
-            paper.authors.some((name) => lettersOf(name) === first)
+            paper.authors.some((name) => authorKey(name) === first)
           : apart(paper) === 0),
     )
     .sort((a, b) => apart(a) - apart(b));
-  return named || fits.length === 1 ? fits[0] : undefined;
+  if (!named) return fits.length === 1 ? fits[0] : undefined;
+  const years = new Set(fits.map(({ year }) => yearOf(year)));
+  return fits.length && (apart(fits[0]) === 0 || years.size === 1)
+    ? fits[0]
+    : undefined;
 }
 
 export const workOf = ({

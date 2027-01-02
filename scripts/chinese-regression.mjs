@@ -304,7 +304,18 @@ const tests = [
         (await answers(await open({ cnki: papers }), ref))[0]?.primaryVenue;
       assert.equal(await venueFor(cnki, cited()), "same");
       assert.equal(await venueFor(cnki.slice(0, 1), cited()), "later");
-      assert.equal(await venueFor(cnki, cited({ year: undefined })), "later");
+      // Nothing says which of two other years the citation means.
+      const undated = cited({ year: undefined });
+      assert.equal(await venueFor(cnki, undated), undefined);
+      const between = [2018, 2020].map((year) => ({ authors: "张三", year }));
+      const cited2019 = cited({ year: "2019" });
+      const none = await answers(await open({ cnki: between }), cited2019);
+      assert.deepEqual(none, []);
+      // One paper, or one that is listed twice.
+      assert.equal(await venueFor(cnki.slice(0, 1), undated), "later");
+      const twice = [cnki[0], cnki[0]];
+      assert.equal(await venueFor(twice, undated), "later");
+      assert.equal(await venueFor(twice, cited()), "later");
       // Some lists put the family name last.
       assert.equal(await venueFor(cnki, cited({ authors: ["三 张"] })), "same");
     },
@@ -672,6 +683,24 @@ const tests = [
       assert.equal(await look("", "CMFD2015"), "thesis");
       assert.equal(await look("[M]", "WXYZ"), "journalArticle");
       assert.equal(await look("[M]", ""), "journalArticle");
+    },
+  ],
+  [
+    "a short title without a Chinese author belongs to nobody",
+    async () => {
+      const ask = async (title, more) => {
+        const ref = cited({ title, text: undefined, authors: [], ...more });
+        const paper = { authors: "王五", year: 2015, title };
+        const app = await open({ cnki: [paper] });
+        const all = await answers(app, ref);
+        return [all.length, app.http.calls.length > 0];
+      };
+      assert.deepEqual(await ask("十一个字的教育公平研究"), [0, false]);
+      // Marks are no characters of a title.
+      assert.deepEqual(await ask("“十一个字”的教育公平研究"), [0, false]);
+      assert.deepEqual(await ask("十二个字长的教育公平研究"), [1, true]);
+      const named = { authors: ["王五"] };
+      assert.deepEqual(await ask("教育公平", named), [1, true]);
     },
   ],
   [
