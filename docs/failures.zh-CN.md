@@ -171,8 +171,8 @@
 ### 中文引文带上了另一篇论文的 DOI
 
 - 原因：出版社没给 DOI 时，Crossref 会猜一个，并注明是自己猜的。Refs 没看这个注明。现在中文引文不用猜的，印在引文里的和出版社给的照用。
-- 发现：2.2.0 及更早。核对 51 个猜给中文文献的 DOI，有 44 个是别的论文。以前存下的列表要重新读取才会去掉。
-- 测试：`scripts/chinese-regression.mjs › a DOI that Crossref guessed for a Chinese entry is not believed`
+- 发现：2.2.0 及更早。核对 51 个猜给中文文献的 DOI，有 44 个是别的论文。2.2.0 存下的列表没记下 DOI 是谁给的，所以打开时，中文引文只留自己印着的 DOI，用户改正过的不动。
+- 测试：`scripts/chinese-regression.mjs › a DOI that Crossref guessed for a Chinese entry is not believed`、`scripts/storage-regression.mjs › a DOI that Crossref guessed for a Chinese entry goes from older lists`
 
 ### 有 DOI 的中文文献，没有来源认得它，也不去知网查
 

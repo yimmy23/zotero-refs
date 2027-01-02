@@ -461,6 +461,92 @@ const tests = [
       assert.deepEqual(files.papers(), [fileOf("1/KEY1")]);
     },
   ],
+  [
+    "a DOI that Crossref guessed for a Chinese entry goes from older lists",
+    async () => {
+      const files = disk();
+      const before = await start(files);
+      const chinese = (more) => ({
+        source: "crossref",
+        title: "人工智能在自动化测试中的应用研究",
+        text: "王某. 人工智能在自动化测试中的应用研究[J]. 某某与电脑, 2022, 34(8): 174-176.",
+        authors: ["王某"],
+        year: "2022",
+        identifiers: { DOI: "10.1000/Guess-1", openAlex: "W1", PMID: "12345" },
+        url: "https://doi.org/10.1000%2Fguess-1",
+        oaUrl: "https://example.org/guess.pdf",
+        primaryVenue: "某某与电脑",
+        citationCount: 7,
+        countedBy: "openalex",
+        retracted: true,
+        ...more,
+      });
+      const { text, title } = chinese();
+      const refs = [
+        chinese(),
+        // Broken in the PDF, and in other letters.
+        chinese({ text: `${text} DOI: 10. 1000/gu ess-1` }),
+        chinese({ editBase: ["text:as printed"] }),
+        chinese({ source: "pdf" }),
+        chinese({ title: "肺癌の1例", text: "市村. 肺癌の1例. 1999." }),
+        chinese({ title: "Equity in education", text: "Smith A. Equity." }),
+        // No title was read, and that of the guessed paper came instead.
+        chinese({
+          title: "Another paper",
+          authors: ["Some One"],
+          primaryVenue: "Another journal",
+        }),
+        chinese({ text: title, title, primaryVenue: "另一种杂志" }),
+        chinese({ text: undefined }),
+      ];
+      const item = before.paper();
+      for (const slot of ["API", "FUSED"]) await before.save(item, slot, refs);
+      await before.store.flush();
+      const path = fileOf("1/KEY1");
+      const told = JSON.parse(files.held.get(path).text);
+
+      // 2.2.0 had no more than this in each of its lists.
+      const old = JSON.parse(JSON.stringify(told));
+      for (const [slot, { t, identity, refs }] of Object.entries(old.slots))
+        old.slots[slot] = { t, identity, refs };
+      files.put(path, JSON.stringify(old), true);
+      const app = await start(files);
+      const own = app.paper();
+      for (const slot of ["API", "FUSED"]) {
+        const read = JSON.parse(JSON.stringify(await app.store.get(own, slot)));
+        assert.deepEqual(
+          read.map(({ identifiers }) => identifiers.DOI),
+          [
+            undefined,
+            ...Array(5).fill("10.1000/Guess-1"),
+            undefined,
+            undefined,
+            undefined,
+          ],
+        );
+        const [entry] = read;
+        assert.deepEqual(entry.identifiers, {});
+        for (const key of ["url", "oaUrl", "citationCount", "countedBy"])
+          assert.equal(entry[key], undefined, key);
+        assert.equal(entry.retracted, undefined);
+        assert.equal(entry.primaryVenue, "某某与电脑");
+        assert.deepEqual(read[1].citationCount, 7);
+        assert.equal(read[6].title, title);
+        assert.deepEqual(read[6].authors, ["王某"]);
+        assert.equal(read[6].primaryVenue, "某某与电脑");
+        assert.equal(read[7].primaryVenue, undefined);
+      }
+
+      // What this version saves was looked at before: a DOI in there is the
+      // publisher's. An older Refs reads it as its own.
+      assert.equal(told.v, 2);
+      files.put(path, JSON.stringify(told), true);
+      const later = await start(files);
+      const [kept] = await later.store.get(later.paper(), "FUSED");
+      assert.equal(kept.identifiers.DOI, "10.1000/Guess-1");
+      assert.equal(kept.citationCount, 7);
+    },
+  ],
 ];
 
 await runAll(tests);
