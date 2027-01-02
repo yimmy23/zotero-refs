@@ -33,6 +33,8 @@ pref("citationsPageSize", 25);
 
 // Network
 pref("email", "");
+// The address goes to Crossref alone until the user ticks this
+pref("askUnpaywall", false);
 pref("s2ApiKey", "");
 pref("openAlexApiKey", "");
 pref("cacheTTLHours", 168);

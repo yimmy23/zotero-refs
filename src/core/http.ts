@@ -532,5 +532,6 @@ class Http {
 
 export const http = new Http();
 
-/** The address the reader left for Crossref; empty when there is none. */
+/** The address the reader left for Crossref, and for Unpaywall if they allow
+ * that; empty when there is none. */
 export const politeEmail = () => String(getPref("email") || "").trim();

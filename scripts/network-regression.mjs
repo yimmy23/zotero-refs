@@ -32,7 +32,7 @@ async function fixture(transport, globals = {}) {
   const compiled = await build({
     stdin: {
       contents:
-        'export { http } from "./src/core/http"; export * from "./src/sources/index"; export { getWorkFull, getWorksBatch } from "./src/sources/openalex";',
+        'export { http } from "./src/core/http"; export * from "./src/sources/index"; export { getWorkFull, getWorksBatch } from "./src/sources/openalex"; export { getFreeCopy } from "./src/sources/unpaywall";',
       resolveDir: root,
       loader: "ts",
     },
@@ -488,6 +488,53 @@ test("OpenAlex's own list of a paper: one record, then what isn't known yet in o
     f.http.clearCache();
     assert.equal(await f.lookUpReferences("W1", new Set()), undefined, down);
   }
+});
+
+test("Unpaywall gets the address only with the user's leave, and says where a paper is free", async () => {
+  const settings = {};
+  const places = {
+    "10.5555/pdf": {
+      url: "https://a.test/page",
+      url_for_pdf: "https://a.test/pdf",
+    },
+    "10.5555/page": { url: "https://a.test/page", url_for_pdf: null },
+    "10.5555/closed": null,
+  };
+  const f = await fixture(({ url }) => {
+    const doi = decodeURIComponent(url.pathname.slice("/v2/".length));
+    return doi in places
+      ? ok({ doi, title: "A <i>free</i> paper", best_oa_location: places[doi] })
+      : failure(404);
+  });
+  f.context.Zotero.Prefs.get = (key) =>
+    settings[key.slice("extensions.zotero.refs.".length)];
+  for (const some of [{}, { askUnpaywall: true }, { email: "r@example.org" }]) {
+    Object.assign(settings, { askUnpaywall: false, email: "" }, some);
+    assert.equal(await f.getFreeCopy("10.5555/pdf"), null);
+  }
+  assert.equal(f.calls.length, 0);
+  Object.assign(settings, { askUnpaywall: true, email: " r@example.org " });
+  const found = [];
+  for (const doi of Object.keys(places)) found.push(await f.getFreeCopy(doi));
+  assert.deepEqual(
+    found.map(({ identifiers, oaUrl }) => [identifiers.DOI, oaUrl]),
+    [
+      ["10.5555/pdf", "https://a.test/pdf"],
+      ["10.5555/page", "https://a.test/page"],
+      ["10.5555/closed", undefined],
+    ],
+  );
+  assert.ok(
+    found.every(
+      ({ title, authors, source }) =>
+        title === "A free paper" && !authors.length && source === "unpaywall",
+    ),
+  );
+  assert.equal(
+    f.calls[0].url.href,
+    "https://api.unpaywall.org/v2/10.5555%2Fpdf?email=r%40example.org",
+  );
+  assert.equal(await f.getFreeCopy("10.5555/unknown"), null);
 });
 
 test("a shorter partial fallback cannot replace a fuller S2 reference list", async () => {

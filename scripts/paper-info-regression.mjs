@@ -43,6 +43,7 @@ function environment() {
   const abstracts = {
     cachedAbstract: () => null,
     fetchAbstract: async () => null,
+    getFreeCopy: async () => null,
   };
   /** The library item of a paper. */
   const items = new Map();
@@ -118,6 +119,9 @@ function environment() {
     "../sources/abstract": {
       cachedAbstract: (ref) => abstracts.cachedAbstract(ref),
       fetchAbstract: (ref) => abstracts.fetchAbstract(ref),
+    },
+    "../sources/unpaywall": {
+      getFreeCopy: (doi) => abstracts.getFreeCopy(doi),
     },
     "../utils/window": windowTools,
     "./holdings": {
@@ -810,6 +814,72 @@ test("an abstract is looked for by what the sources said about the paper", async
   await tick();
   assert.equal(calls, 1);
   assert.equal(env.infoOf(base).info.abstract, "Verified by title.");
+});
+
+test("a free copy is looked for last, once, and only where OpenAlex was silent", async () => {
+  const env = environment();
+  const asked = [];
+  const free = (oaUrl) => async (doi) => {
+    asked.push(doi);
+    return {
+      identifiers: { DOI: doi },
+      title: makeRef().title,
+      authors: [],
+      source: "unpaywall",
+      oaUrl,
+    };
+  };
+  const look = async (ref) => {
+    const { stop } = env.watch(ref);
+    await tick();
+    stop();
+    return env.infoOf(ref).info;
+  };
+  const paper = (name, fields = {}) =>
+    makeRef("pdf", { identifiers: { DOI: `10.5555/${name}` }, ...fields });
+  const answer = (name, fields) => {
+    env.sources.thunks = [
+      async () => ({ ...paper(name), source: "crossref", ...fields }),
+    ];
+  };
+  env.abstracts.getFreeCopy = free("https://example.test/free.pdf");
+  env.abstracts.fetchAbstract = async () => {
+    asked.push("abstract");
+    return null;
+  };
+  env.sources.thunks = [async () => null];
+  const found = await look(paper("silent"));
+  assert.equal(found.oaUrl, "https://example.test/free.pdf");
+  assert.deepEqual(asked.splice(0), ["abstract", "10.5555/silent"]);
+  // It is kept with the other answers, and lasts longer than they do.
+  env.abstracts.fetchAbstract = async () => null;
+  env.disk.get("10.5555/silent").fresh = false;
+  const again = await look(paper("silent"));
+  assert.equal(again.oaUrl, "https://example.test/free.pdf");
+  assert.deepEqual(asked, []);
+  // So is the answer that there is none.
+  env.abstracts.getFreeCopy = free(undefined);
+  answer("closed", {});
+  await look(paper("closed"));
+  await look(paper("closed"));
+  assert.deepEqual(asked.splice(0), ["10.5555/closed"]);
+
+  answer("known", { oaUrl: "https://example.test/known" });
+  await look(paper("known"));
+  answer("answered", {
+    identifiers: { DOI: "10.5555/answered", openAlex: "W1" },
+  });
+  await look(paper("answered"));
+  env.sources.thunks = [];
+  await look(paper("nameless", { identifiers: { PMID: "1" } }));
+  const slow = deferred();
+  env.sources.thunks = [() => slow.promise];
+  const left = env.watch(paper("left"));
+  await tick();
+  left.stop();
+  slow.resolve({ ...paper("left"), source: "crossref" });
+  await tick();
+  assert.deepEqual(asked, []);
 });
 
 // ---------- the library ----------

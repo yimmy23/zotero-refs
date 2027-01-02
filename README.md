@@ -45,7 +45,7 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 悬浮卡片里的题名会自动翻译：当前题名和列表里接下来的题名会发给微软翻译，可以在设置里关掉，或改用 Translate for Zotero。微软翻译没有译成时，也会用 Translate for Zotero 里选的服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。摘要只在点击后发送。
 
-密钥和密码都保存在 Zotero 的登录管理器里，不写进设置文件。邮箱是可选项：填了之后只发给 Crossref，可以用它更快的通道。同时装了 Zest 时，两个插件合计遵守各网站的限额。
+密钥和密码都保存在 Zotero 的登录管理器里，不写进设置文件。邮箱是可选项：填了之后发给 Crossref，可以用它更快的通道；勾选在 Unpaywall 查找免费全文后，才同时发给 Unpaywall。同时装了 Zest 时，两个插件合计遵守各网站的限额。
 
 遇到拿不准的 PDF 分段时，可以开启[大模型复核](docs/ai-review.md)。它默认关闭。
 
@@ -112,7 +112,7 @@ No key is required. Without one, OpenAlex allows a limited amount per day, so a 
 
 If Zotero runs in Chinese, Japanese or Korean, or Translate for Zotero is installed, the hover card translates titles by itself: the one in view and those that follow in the list are sent to Microsoft Translator, and the one in view to your service in Translate for Zotero if that fails. You can switch that off or use Translate for Zotero instead. Abstracts are sent only when you click.
 
-Keys and passwords are kept in Zotero's login manager, never in the settings file. An email address is optional. It is sent to Crossref only, which then answers faster. With Zest installed, the two plugins stay within each service's limits together.
+Keys and passwords are kept in Zotero's login manager, never in the settings file. An email address is optional. It is sent to Crossref, which then answers faster, and to Unpaywall only if you also tick the box for its free full texts. With Zest installed, the two plugins stay within each service's limits together.
 
 For PDFs whose entries are hard to tell apart there is an optional [AI review](docs/ai-review.md#ai-review), off by default.
 
