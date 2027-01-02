@@ -37,28 +37,40 @@ export async function getSecret(name: Secret): Promise<string> {
   }
 }
 
-/** Store it, or remove it when it is empty. Resolves false on failure. */
-export function setSecret(name: Secret, secret: string): Promise<boolean> {
-  const save = pending.then(async () => {
+/** One change after the other. Resolves false when one fails. */
+function inTurn(name: Secret, change: () => Promise<void>): Promise<boolean> {
+  const done = pending.then(async () => {
     try {
-      await storeLogin(name, secret);
+      await change();
+      return true;
     } catch {
       ztoolkit.log(`[credentials] ${name} can't be saved`);
       return false;
     }
-    if (leftover(name)) setPref(OLD_PREF[name], "");
-    return true;
   });
-  pending = save;
-  return save;
+  pending = done;
+  return done;
 }
+
+/** Store it, or remove it when it is empty. Resolves false on failure. */
+export const setSecret = (name: Secret, secret: string) =>
+  inTurn(name, async () => {
+    await storeLogin(name, secret);
+    if (leftover(name)) setPref(OLD_PREF[name], "");
+  });
 
 /** Move what earlier versions kept in prefs.js. It stays there until it is. */
 export async function moveOldSecrets() {
-  for (const name of Object.keys(OLD_PREF) as Secret[]) {
-    const old = leftover(name);
-    if (old) await setSecret(name, old);
-  }
+  for (const name of Object.keys(OLD_PREF) as Secret[])
+    await inTurn(name, async () => {
+      const old = leftover(name);
+      if (!old) return;
+      // This one Zest saves too: what is there already is the newer one.
+      const newer =
+        name === "openAlexApiKey" && (await loginsOf(name)).length > 0;
+      if (!newer) await storeLogin(name, old);
+      setPref(OLD_PREF[name], "");
+    });
 }
 
 /** Settings that nothing reads any more, most of them since the graph went. */
