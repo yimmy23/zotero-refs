@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = Веб-страница не найдена: { $name }
 failed-action = Не получилось. Попробуйте ещё раз.
+failed-because = { $text }: { $reason }
+failed-verification = CNKI требует проверку. Повторите попытку через несколько минут.
 
 # asked before many papers are added at once
 confirm-add-title = Добавить работы в библиотеку ({ $count })?

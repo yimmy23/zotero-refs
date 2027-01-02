@@ -4,13 +4,12 @@ import {
   identifiersConflict,
   isChinese,
   isHttpUrl,
-  titlesMatch,
 } from "./text";
 import { libraryIndex, isRelated } from "./libmatch";
 import type { Identifiers, RefItem } from "./types";
 import { getString } from "../utils/locale";
 import { resolveDOIByTitle, sources } from "../sources";
-import { importCNKIItem, searchCNKI } from "../sources/cnki";
+import { findInCNKI, importCNKIItem } from "../sources/cnki";
 import { parseAuthorName } from "./authorNames";
 import { itemStateKey } from "./storage";
 
@@ -36,6 +35,10 @@ export interface ImportOptions {
   shouldContinue?: () => boolean;
   /** The user was already told that it is retracted and wants it anyway. */
   retractionAccepted?: boolean;
+  /** One of a whole list: NCPSSD, which forbids reading in bulk, is left out. */
+  bulk?: boolean;
+  /** Someone tries again: CNKI is asked although it wanted a captcha. */
+  again?: boolean;
 }
 
 /** What an import did, in enough detail to take it back. */
@@ -187,9 +190,13 @@ export async function createItemFromInfo(
   // (bookTitle, proceedingsTitle), which Zotero maps from this base field.
   const venueField =
     Zotero.ItemFields.getFieldIDFromTypeAndBase(typeID, "publicationTitle") ||
-    (validField("publicationTitle") && "publicationTitle");
+    (validField("publicationTitle") && "publicationTitle") ||
+    // What a thesis has in its place.
+    (validField("university") && "university");
   if (info.primaryVenue && venueField)
     item.setField(venueField as any, info.primaryVenue);
+  for (const field of ["volume", "issue", "pages"] as const)
+    if (info[field] && validField(field)) item.setField(field, info[field]);
   if (info.abstract) item.setField("abstractNote", info.abstract);
   if (isHttpUrl(info.url)) item.setField("url", info.url);
   const extraLines: string[] = [];
@@ -262,6 +269,7 @@ export async function importPaper(
       ref,
       onStatus,
       hasIdentity,
+      options,
     );
     // A translator can resolve before the add notification reaches us.
     if (outcome?.created) libraryIndex.updateItem(outcome.item.id);
@@ -282,9 +290,12 @@ export async function importPaper(
       !current ||
       current.deleted ||
       current.libraryID !== libraryID ||
-      itemStateKey(current) !== targetIdentity ||
       !current.isRegularItem() ||
-      identifiersConflict(ref.identifiers, hostIdentifiers(current))
+      // What this import created is there, whatever became of it since. Called
+      // a failure, it would be created once more by the next try.
+      (!created &&
+        (itemStateKey(current) !== targetIdentity ||
+          identifiersConflict(ref.identifiers, hostIdentifiers(current))))
     )
       return null;
     const existing = new Set(current.getCollections());
@@ -319,6 +330,7 @@ async function importReferenceItem(
   ref: RefItem,
   onStatus: ((msg: string) => void) | undefined,
   identityAlreadyShared: boolean,
+  { bulk = false, again }: ImportOptions,
 ): Promise<Imported | null> {
   const cols: number[] = [];
   const created = (item: Zotero.Item | null | undefined) =>
@@ -331,21 +343,22 @@ async function importReferenceItem(
   );
   if (refItem) return { item: refItem, created: false };
 
-  const text = ref.text || ref.title || "";
-  const chinese = isChinese(text);
+  const cited = { ...ref, title: ref.title || ref.text || "" };
+  const chinese = isChinese(cited.title);
   // 2. Chinese reference -> CNKI: search, then import through Zotero's own
-  //    CNKI web translator (full metadata); scraped-metadata fallback.
+  //    CNKI web translator (full metadata). Else NCPSSD, which has volume and
+  //    pages, and last what the result page of CNKI says.
   if (chinese) {
-    onStatus?.(`CNKI: ${ref.title || text}`);
-    const rows = await searchCNKI(ref.title || text);
-    const row = rows?.find((candidate) =>
-      titlesMatch(candidate.title, ref.title || text),
-    );
-    if (row) {
-      refItem = await importCNKIItem(row, libraryID, cols);
-      if (refItem) return created(refItem);
-    }
-    const info = await sources.cnki.getInfoByTitle?.(ref.title || text, text);
+    onStatus?.(`CNKI: ${cited.title}`);
+    const row = await findInCNKI(cited, {
+      bulk,
+      cachePolicy: again ? "refresh" : undefined,
+    });
+    refItem = row && (await importCNKIItem(row, libraryID, cols, bulk));
+    if (refItem) return created(refItem);
+    const info =
+      (!bulk && (await sources.ncpssd.getInfoByReference!(cited))) ||
+      (row && (await sources.cnki.getInfoByReference!(cited, { bulk })));
     if (info) {
       refItem = await createItemFromInfo(
         {
@@ -358,7 +371,7 @@ async function importReferenceItem(
       );
       return created(refItem);
     }
-    // A CNKI miss does not invalidate identifiers printed in the citation.
+    // A miss there does not invalidate identifiers printed in the citation.
     // Keep the existing no-identifier path conservative: an unverified
     // Chinese citation should not become a metadata-only library item.
     if (
@@ -550,7 +563,10 @@ export interface BatchResult {
 export async function importPapers(
   target: ImportTarget,
   refs: readonly RefItem[],
-  options: Pick<ImportOptions, "collections" | "retractionAccepted"> & {
+  options: Pick<
+    ImportOptions,
+    "collections" | "retractionAccepted" | "bulk" | "again"
+  > & {
     /** Before each paper, and once more at the end. */
     onProgress?: (done: number) => void;
     shouldStop?: () => boolean;
@@ -572,6 +588,7 @@ export async function importPapers(
     onProgress?.(done);
     try {
       const outcome = await importPaper(target, ref, {
+        bulk: refs.length > 1,
         ...rest,
         shouldContinue: () => !abandoned(),
       });
@@ -644,6 +661,7 @@ export async function importAll(
       [ref],
       {
         collections,
+        bulk: true,
         shouldStop,
         canFinish: () =>
           canFinish?.() !== false && itemStateKey(hostItem) === identity,

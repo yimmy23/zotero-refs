@@ -22,6 +22,7 @@ import { arxiv } from "./arxiv";
 import { cnki } from "./cnki";
 import { connectedpapers } from "./connectedpapers";
 import { crossref } from "./crossref";
+import { ncpssd } from "./ncpssd";
 import { openalex } from "./openalex";
 import { pubmed } from "./pubmed";
 import { semanticscholar } from "./semanticscholar";
@@ -33,6 +34,7 @@ export const sources = {
   arxiv,
   pubmed,
   cnki,
+  ncpssd,
   connectedpapers,
 } satisfies Record<string, MetaSource>;
 
@@ -46,15 +48,34 @@ export type { CitedWorks } from "./openalex";
 
 export type According = "arXiv" | "DOI" | "PMID" | "Title";
 
+/** One of those who can be asked. `counts`: false if it knows no citations. */
+export type Question = (() => Promise<RefItem | null>) & { counts?: false };
+
 /**
  * Who can be asked about a paper, in the order in which to ask: who knows
  * most and costs least comes first.
  */
 export function infoCandidates(ref: RefItem): {
   according: According;
-  thunks: Array<() => Promise<RefItem | null>>;
+  thunks: Question[];
 } {
   const ids = ref.identifiers;
+  const title = ref.title || ref.text || "";
+  const exact = (lookup: () => Promise<RefItem | null>) => async () => {
+    const info = await lookup();
+    return info && titlesMatch(info.title, title) ? info : null;
+  };
+  const cited = { ...ref, title };
+  // CNKI goes first: it has most of them, and says how often they are cited.
+  const chinese: Question[] = isChinese(title)
+    ? [
+        exact(() => cnki.getInfoByReference!(cited)),
+        Object.assign(
+          exact(() => ncpssd.getInfoByReference!(cited)),
+          { counts: false as const },
+        ),
+      ]
+    : [];
   if (ids.arXiv) {
     const arXiv = ids.arXiv;
     return {
@@ -75,6 +96,8 @@ export function infoCandidates(ref: RefItem): {
         ...(ids.PMID ? [() => pubmed.getInfoByPMID(ids.PMID!)] : []),
         () => crossref.getInfoByDOI!(DOI),
         () => semanticscholar.getInfoByDOI!(DOI),
+        // Chinese DOIs are mostly registered where none of these looks.
+        ...chinese,
       ],
     };
   }
@@ -89,18 +112,8 @@ export function infoCandidates(ref: RefItem): {
       ],
     };
   }
-  const title = ref.title || ref.text || "";
+  if (chinese.length) return { according: "Title", thunks: chinese };
   const refText = ref.text;
-  const exact = (lookup: () => Promise<RefItem | null>) => async () => {
-    const info = await lookup();
-    return info && titlesMatch(info.title, title) ? info : null;
-  };
-  if (isChinese(refText || title)) {
-    return {
-      according: "Title",
-      thunks: [exact(() => cnki.getInfoByTitle!(title, refText))],
-    };
-  }
   return {
     according: "Title",
     thunks: [
@@ -163,7 +176,7 @@ export async function getReferencesByAPI(
         incomplete = result;
       return null;
     }
-    const refs = await src.getReferences?.(ids, title, own);
+    const refs = await src.getReferences?.(ids, title, own, paper);
     return refs?.length
       ? { refs, source: src.id, status: "ok" as const }
       : null;

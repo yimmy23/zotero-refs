@@ -1,3 +1,5 @@
+import type { PaperQuery } from "./subject";
+
 /**
  * Shared data contracts for the whole plugin.
  * Every module (sources, pdf parser, UI) speaks RefItem.
@@ -12,6 +14,8 @@ export type SourceID =
   | "pubmed"
   | "europepmc"
   | "cnki"
+  /** 国家哲学社会科学文献中心, www.ncpssd.cn */
+  | "ncpssd"
   /** answers 410 since 2026 and is not asked; saved answers still name it */
   | "readpaper"
   | "connectedpapers"
@@ -62,6 +66,10 @@ export interface RefItem {
   primaryVenue?: string;
   /** The journal as it abbreviates itself. */
   venueShort?: string;
+  volume?: string;
+  issue?: string;
+  /** As printed, "101-108"; `page` below is one of the PDF. */
+  pages?: string;
   issn?: string;
   /** which source produced this metadata */
   source?: SourceID;
@@ -92,6 +100,8 @@ export interface SourceRequestOptions {
   cachePolicy?: "default" | "refresh" | "no-store";
   /** Absolute deadline in milliseconds; includes queueing and retry waits. */
   deadline?: number;
+  /** One of many papers: who asks for a captcha is not asked any further. */
+  bulk?: boolean;
 }
 
 export interface RequestFailure {
@@ -163,11 +173,17 @@ export interface MetaSource {
     refText?: string,
     options?: SourceRequestOptions,
   ): Promise<RefItem | null>;
-  /** full reference list of a work */
+  /** the paper that a citation means, by its title, authors and year */
+  getInfoByReference?(
+    ref: RefItem,
+    options?: SourceRequestOptions,
+  ): Promise<RefItem | null>;
+  /** full reference list of a work; `paper` tells it from its namesakes */
   getReferences?(
     ids: Identifiers,
     title?: string,
     options?: SourceRequestOptions,
+    paper?: PaperQuery,
   ): Promise<RefItem[] | null>;
   /** Optional completeness-aware list; legacy array callers remain supported. */
   getReferencesResult?(
@@ -201,6 +217,7 @@ export const SOURCE_NAME: Record<string, string> = {
   connectedpapers: "Connected Papers",
   cnki: "CNKI",
   CNKI: "CNKI",
+  ncpssd: "国家哲学社会科学文献中心",
   arxiv: "arXiv",
   arXiv: "arXiv",
   zotero: "Zotero",

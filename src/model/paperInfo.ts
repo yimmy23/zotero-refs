@@ -9,6 +9,7 @@ import { hostIdentifiers } from "../core/text";
 import type { RefItem } from "../core/types";
 import { infoCandidates } from "../sources";
 import { cachedAbstract, fetchAbstract } from "../sources/abstract";
+import { isUnverified } from "../sources/cnki";
 import { getFreeCopy } from "../sources/unpaywall";
 import { setTimeout } from "../utils/window";
 import { keepAnswers, savedAnswers } from "./answers";
@@ -27,6 +28,8 @@ export interface PaperInfo extends PopupMetadata {
   titleTranslation?: string;
   /** Someone was asked and has not answered yet. */
   asking: boolean;
+  /** CNKI wanted a captcha instead of saying what it knows. */
+  unverified: boolean;
 }
 
 export interface PaperTag {
@@ -75,6 +78,9 @@ export function infoOf(ref: RefItem): PaperInfo {
     tags: local ? ownTags(holdingOf(ref)!.item!) : [],
     titleTranslation: local && translatedTitle(holdingOf(ref)!.item!),
     asking: !!known?.open,
+    unverified:
+      !known?.answers.some(({ source }) => source === "cnki") &&
+      isUnverified(ref),
   };
 }
 
@@ -99,14 +105,17 @@ export function watchPaper(ref: RefItem, watcher: Watcher): () => void {
   };
 }
 
-/** What the card and the row show. Who knows it all isn't asked again. */
-function isEnough(ref: RefItem): boolean {
+/**
+ * What the card and the row show. Who knows it all isn't asked again.
+ * Without `counts` it is enough if only the number of citations is missing.
+ */
+function isEnough(ref: RefItem, counts = true): boolean {
   const { info } = infoOf(ref);
   return !!(
     info.title &&
     info.authors.length &&
     info.abstract &&
-    info.citationCount !== undefined
+    (!counts || info.citationCount !== undefined)
   );
 }
 
@@ -140,7 +149,8 @@ async function ask(ref: RefItem, known: Known) {
     known.sought.clear();
     let first = !fresh;
     for (const question of infoCandidates(ref).thunks) {
-      if (!known.watchers.size || (!first && isEnough(ref))) break;
+      if (!known.watchers.size) break;
+      if (!first && isEnough(ref, question.counts)) break;
       first = false;
       await Promise.race([hear(ref, known, question), patience()]);
     }

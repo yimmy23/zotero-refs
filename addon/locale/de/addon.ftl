@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = Keine Webseite zu { $name } gefunden
 failed-action = Das hat nicht geklappt. Bitte versuchen Sie es erneut.
+failed-because = { $text }: { $reason }
+failed-verification = CNKI verlangt eine Verifizierung. Versuchen Sie es in einigen Minuten noch einmal.
 
 # asked before many papers are added at once
 confirm-add-title = { $count } Arbeiten zu Ihrer Bibliothek hinzufügen?

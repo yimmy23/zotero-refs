@@ -489,6 +489,66 @@ for (const raw of [
     year: undefined,
   });
 }
+// The same citation in the ways in which Chinese journals print it.
+const CHINESE = {
+  authors: ["王蔷", "郭华"],
+  title: "英语阅读教学设计研究",
+  year: "2017",
+  publicationVenue: "英语学习",
+};
+for (const text of [
+  "王蔷，郭华．英语阅读教学设计研究[J]．英语学习，2017(2)：19-23．",
+  "[3] 王蔷，郭华．英语阅读教学设计研究［J］．英语学习，2017（2）：19－23．",
+  "3．王蔷，郭华．英语阅读教学设计研究［Ｊ］．英语学习，2017，36（2）：19－23.",
+  "王 蔷, 郭 华. 英语阅读教学设计研究[J]. 英语学习, 2017(2): 19-23.",
+  "王 蔷，郭 华．英语阅读教学设计研究【J】．英语学习，2017(2)：19-23．",
+  "王蔷、郭华. 英语阅读教学设计研究[J]. 英语学习, 2017(2): 19-23.",
+  "王蔷、郭华．英语阅读教学设计研究．英语学习，2017，36(2)：19-23．",
+  "王蔷、郭华。英语阅读教学设计研究［J］。英语学习，2017，36(2)：19-23。",
+])
+  test(`A Chinese citation printed as ${text}`, text, CHINESE);
+test(
+  "Full-width stops inside a journal and a title are theirs",
+  "张三．面向工业4．0的教学研究[J]．课程．教材．教法，2015，35(1)：3-9．",
+  {
+    authors: ["张三"],
+    title: "面向工业4．0的教学研究",
+    year: "2015",
+    publicationVenue: "课程．教材．教法",
+  },
+);
+test(
+  "More authors than the citation names",
+  "王蔷，郭华，等．英语阅读教学设计研究［J］．英语学习，2017（2）：19－23．",
+  { ...CHINESE, authors: ["王蔷", "郭华 et al."] },
+);
+for (const text of [
+  "王蔷．英语阅读 教学研究，见某某文集，第19页．",
+  "学生、教师与家长共同参与的研究",
+]) {
+  test(`Chinese input that can't be split stays intact: ${text}`, text, {
+    title: text,
+    authors: undefined,
+  });
+  // That is how everyone else knows that it has no title.
+  assert.equal(refTextToInfo(text).title, text);
+}
+// A newspaper and a web page print the day.
+for (const [input, year] of [
+  ["李某. 教育工作报告[N]. 某某日报, 2020-05-30(1).", "2020"],
+  ["李某．教育工作报告［N］．某某日报，2020－05－30(1)．", "2020"],
+  [
+    "李某. 教育工作报告[EB/OL]. (2020-05-30)[2021-06-01]. https://a.cn/2019",
+    "2020",
+  ],
+  // Somebody looked at it on that day; nobody says when it was written.
+  ["李某. 教育工作报告[EB/OL]. [2021-06-01]. https://a.cn/2019", undefined],
+  [
+    "Smith AB. Treatment effects [J]. Journal of Medicine, 2001-2010, 2012.",
+    "2012",
+  ],
+])
+  test(`The day of a publication: ${input}`, input, { year });
 // Retain only the explicitly printed year if the remaining fields cannot
 // be separated. A year in the source URL, page range or title is inert.
 for (const [input, year] of [

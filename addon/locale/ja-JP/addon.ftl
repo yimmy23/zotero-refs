@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = { $name } のウェブページが見つかりません
 failed-action = うまくいきませんでした。もう一度お試しください。
+failed-because = { $text }：{ $reason }
+failed-verification = CNKI が認証を求めています。数分後にもう一度お試しください。
 
 # asked before many papers are added at once
 confirm-add-title = { $count } 件をライブラリに追加しますか？

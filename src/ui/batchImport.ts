@@ -4,6 +4,7 @@ import { importAll } from "../core/importer";
 import { collapseText } from "../core/text";
 import type { RefItem } from "../core/types";
 import { itemStateKey } from "../core/storage";
+import { isUnverified } from "../sources/cnki";
 
 /** Width of a title that fits one line of the window, in Latin letters. */
 const TITLE_WIDTH = 26;
@@ -58,7 +59,13 @@ export async function runBatchImport(
   } finally {
     progress.close();
   }
-  if (addon.data.alive) showResult(title, result, failures);
+  if (addon.data.alive)
+    showResult(
+      title,
+      result,
+      failures,
+      targets.some((ref) => !ref.libItemID && isUnverified(ref)),
+    );
   return result;
 }
 
@@ -175,6 +182,7 @@ function showResult(
   title: string,
   result: { ok: number; fail: number; stopped: number },
   failures: string[],
+  unverified: boolean,
 ) {
   const { ok, fail, stopped } = result;
   // A list of failures is worth reading: it stays until it is clicked.
@@ -192,6 +200,11 @@ function showResult(
       text: getString("import-failed", { args: { count: fail } }),
       type: "fail",
     });
+    if (unverified)
+      popup.createLine({
+        text: getString("failed-verification"),
+        type: "fail",
+      });
     for (const label of failures.slice(0, MAX_FAILURES))
       popup.createLine({ text: collapseText(label, 60), type: "fail" });
     if (fail > MAX_FAILURES)

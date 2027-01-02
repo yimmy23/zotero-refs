@@ -7,6 +7,8 @@ export interface SavedList {
   t: number;
   /** the paper as it was then (itemStateKey) */
   identity?: string;
+  /** Without what Crossref guessed for Chinese entries; not set up to 2.2.0. */
+  checked?: true;
   refs: RefItem[];
 }
 

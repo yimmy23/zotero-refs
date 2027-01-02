@@ -297,6 +297,7 @@ function fixture(options = {}) {
         },
         "../pdf/parser": { parsePDFReferences: async () => [] },
         // The PDF is not there unless a test says otherwise.
+        "../sources/cnki": { isUnverified: () => false },
         "../pdf/closedPDF": { readClosedPDF: async () => undefined },
         "../pdf/reviewProvider": {},
         "./citations": { noteCitedPaper: () => {} },

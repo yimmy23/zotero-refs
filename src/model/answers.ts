@@ -1,7 +1,7 @@
 import { config } from "../../package.json";
 import { sanitizeRefs } from "../core/storage";
 import type { RefItem } from "../core/types";
-import { keysOf, workOf } from "../core/workKeys";
+import { citedAmong, keysOf, workOf } from "../core/workKeys";
 import { getNumPref } from "../utils/prefs";
 import { clearTimeout, setTimeout } from "../utils/window";
 
@@ -77,6 +77,10 @@ function shelf(at: number) {
   return found;
 }
 
+/** Up to 2.2.0 the first paper in CNKI with the same title was the answer. */
+const isCited = (ref: RefItem, answer: RefItem) =>
+  answer.source !== "cnki" || !!citedAmong(ref, [answer]);
+
 /** `fresh` is false once counts and retractions should be looked up again. */
 export async function savedAnswers(
   ref: RefItem,
@@ -86,7 +90,9 @@ export async function savedAnswers(
   if (!saved) return undefined;
   const age = Date.now() - saved.t;
   return {
-    answers: saved.answers.map((answer) => ({ ...answer })),
+    answers: saved.answers
+      .filter((answer) => isCited(ref, answer))
+      .map((answer) => ({ ...answer })),
     fresh: age < getNumPref("cacheTTLHours", 168) * 60 * 60 * 1000,
   };
 }

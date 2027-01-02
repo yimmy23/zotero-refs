@@ -114,6 +114,12 @@
 - 发现：1.5.0 及更早。断网后看施引文献的数量。
 - 测试：`scripts/pane-lists-regression.mjs › a zero is only shown where someone counted`、`scripts/pane-lists-regression.mjs › no answer is not the same as nobody, and can be asked for again`
 
+### 知网要求验证以后，仍一篇接一篇去查，也不告诉用户
+
+- 原因：验证页当成了“没有结果”，还存进内存，通过验证以后也查不到。现在认出验证页，不存；那个网站停 10 分钟，单篇点“重试”可以再问一次；一次加入多篇时，遇到验证就不再问知网。
+- 发现：2.2.0 及更早，审阅时用替身重现。海外站真实的验证回答是 403 加一段 JSON，里面有验证页的地址，在 Zotero 里实测才看到；内地站的还没有见过。
+- 测试：`scripts/chinese-regression.mjs › a captcha of CNKI is no answer, and CNKI is left alone for a while`、`scripts/chinese-regression.mjs › of many papers only the first one runs into the captcha of CNKI`、`scripts/chinese-regression.mjs › who adds a paper hears of the captcha, and can try once more`、`scripts/chinese-regression.mjs › a page or a card that CNKI's captcha keeps empty says so`、`scripts/chinese-regression.mjs › an empty list of references says that CNKI wants a captcha`
+
 ### OpenAlex 当天的额度用完后，免费的单篇查询也停到第二天
 
 - 原因：单篇和列表共用一条“先别问”的记录。现在分开，只有列表等到第二天；旁边旧版 Zest 记在整个主机名下的停顿也不再挡住单篇。
@@ -162,6 +168,54 @@
 - 发现：2.0.0 发布前，在有群组的真实文库里。
 - 测试：`scripts/within-regression.mjs › a library that Zotero loads later is counted as well`
 
+### 数字和标点多的中文引文被当成外文，不去知网查，还没核对就加入文库
+
+- 原因：是不是中文，看的是整条引文，卷期、页码和标点也算在内。现在只看题名。
+- 发现：2.2.0 及更早。取 100 篇论文里的 633 条中文期刊文献来试，有 107 条认不出来。
+- 测试：`scripts/chinese-regression.mjs › an entry that is mostly numbers is looked up as the Chinese paper it is`、`scripts/chinese-regression.mjs › such an entry is not added to the library unless somebody knows it`
+
+### 知网有几篇同名论文时，显示、打开和加入的是别人写的那一篇
+
+- 原因：取了第一篇题名相同的。现在第一作者和年份也要对得上，分不清就不取；以前存下的错误回答也不再用。
+- 发现：2.2.0 及更早。用另一个网站的结果核对 11 个短题名，有 3 个的第一篇是别人写的。
+- 测试：`scripts/chinese-regression.mjs › of several papers with one title the card shows the cited one`、`scripts/chinese-regression.mjs › of several papers with one title the cited one gets into the library`、`scripts/chinese-regression.mjs › of several papers with one title the page of the cited one opens`、`scripts/chinese-regression.mjs › the reference list is that of the paper in view, not of a namesake`、`scripts/chinese-regression.mjs › a namesake by others is not the cited paper`、`scripts/chinese-regression.mjs › a namesake that an earlier version saved as the cited paper is forgotten`
+
+### 中文引文带上了另一篇论文的 DOI
+
+- 原因：出版社没给 DOI 时，Crossref 会猜一个，并注明是自己猜的。Refs 没看这个注明。现在中文引文不用猜的，印在引文里的和出版社给的照用。
+- 发现：2.2.0 及更早。核对 51 个猜给中文文献的 DOI，有 44 个是别的论文。2.2.0 存下的列表没记下 DOI 是谁给的，所以打开时，中文引文只留自己印着的 DOI，用户改正过的不动。
+- 测试：`scripts/chinese-regression.mjs › a DOI that Crossref guessed for a Chinese entry is not believed`、`scripts/storage-regression.mjs › a DOI that Crossref guessed for a Chinese entry goes from older lists`
+
+### 有 DOI 的中文文献，没有来源认得它，也不去知网查
+
+- 原因：有 DOI 就只按 DOI 问，而中文 DOI 大多不在这些来源登记。现在它们给不全时，再按题名、第一作者和年份问知网。
+- 发现：2.2.0 及更早。试了 9 个已登记的中文 DOI，OpenAlex 一个也不认识。
+- 测试：`scripts/chinese-regression.mjs › a Chinese paper is found by its title if nobody knows its DOI`
+
+### 副标题前一处印冒号、一处印破折号，就查不到
+
+- 原因：比较题名时去掉冒号，却留着破折号。中文题名里两者现在算一样；外文的连字符和 CD4- 这样的负号仍然算数。
+- 发现：2.2.0 及更早，审阅时用真实的检索结果重现。
+- 测试：`scripts/chinese-regression.mjs › a title is the same whether a colon or a dash stands before its subtitle`
+
+### 引文是图书或学位论文，加入文库的却是同名的期刊论文
+
+- 原因：没有看引文里的 [M]、[D] 等标识。知网的结果注明了类型的，现在要和引文一致才算。
+- 发现：2.2.0 及更早，审阅时用替身重现。
+- 测试：`scripts/chinese-regression.mjs › a paper of another kind in CNKI is not the cited book or thesis`
+
+### 加入文库显示失败，条目其实已经建好，重试后变成两条
+
+- 原因：新条目的 DOI 和引文的不同，或刚建好就被别的插件改过，就当作没有成功。现在建好了就算成功。
+- 发现：2.2.0 及更早，审阅时读代码发现，用替身重现。
+- 测试：`scripts/chinese-regression.mjs › a paper that was created never counts as failed`
+
+### 文库里的作者分成“张”和“三”两栏，就认不出是同一篇
+
+- 原因：只拿姓和引文里的全名比较。现在中文姓名合起来比。
+- 发现：2.2.0 及更早，审阅时用替身重现。
+- 测试：`scripts/chinese-regression.mjs › an author in two fields is the same as in one`
+
 ## 读 PDF
 
 - 都查：`scripts/parser-regression.mjs › table cells never become references: ${name}`、`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`
@@ -179,6 +233,12 @@
 - 原因：只认逗号隔开的姓名，也不认括号里的出版社。认不出的条目里有连续空格时，还会把整条当成已认出的题名。
 - 发现：2.1.0，用户反馈（#14）。用反馈里提到的那篇论文的公开手稿重现。
 - 测试：`scripts/text-regression.mjs › Author-date citation by ${author}`、`scripts/text-regression.mjs › A book with its publisher in brackets: ${imprint}`、`scripts/text-regression.mjs › Brackets without a publisher don't make a book`
+
+### 用全角标点、顿号，或姓名中间空一格的中文引文认不出题名
+
+- 原因：只认“. ”和“[J]”这样的半角写法，报纸的“2020-05-30”也读不出年份。现在先统一写法再拆分，显示的仍是原文。
+- 发现：2.2.0 及更早。把同一条引文按几种常见的排法各写一遍。
+- 测试：`scripts/text-regression.mjs › A Chinese citation printed as ${text}`、`scripts/text-regression.mjs › The day of a publication: ${input}`
 
 ### 参考文献页上的表格被当成条目
 

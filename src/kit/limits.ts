@@ -37,6 +37,9 @@ const LIMITS: Record<string, [atOnce: number, every: number]> = {
   "export.arxiv.org": [1, 3_000],
   "eutils.ncbi.nlm.nih.gov": [3, 350],
   "kns.cnki.net": [1, 0],
+  "chn.oversea.cnki.net": [1, 0],
+  // A library that wants no bulk reading: never more than one a second.
+  "www.ncpssd.cn": [1, 1_000],
 };
 
 /**

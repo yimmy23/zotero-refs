@@ -435,7 +435,7 @@ export class Details {
   }
 
   /** The abstract, or what the paper prints as long as there is none. */
-  private showText({ info, abstractSource, asking }: PaperInfo) {
+  private showText({ info, abstractSource, asking, unverified }: PaperInfo) {
     const abstract = abstractParagraphs(info.abstract ?? "", {
       plainText: true,
     })
@@ -449,6 +449,10 @@ export class Details {
           ? printedOf(this.ref)
           : "",
       asking: asking && !abstract,
+      reason:
+        unverified && !abstract && !asking
+          ? getString("failed-verification")
+          : "",
     });
   }
 

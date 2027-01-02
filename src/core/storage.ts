@@ -1,5 +1,11 @@
 import { PaperFiles, type Kept, type SavedList } from "./paperFiles";
-import { cleanText, hostIdentifiers, isHttpUrl } from "./text";
+import {
+  cleanText,
+  hostIdentifiers,
+  isChinese,
+  isHttpUrl,
+  refTextToInfo,
+} from "./text";
 import type { RefItem } from "./types";
 
 /**
@@ -81,6 +87,50 @@ function sanitizeRef(r: any): RefItem | null {
 export const sanitizeRefs = (refs: readonly unknown[]) =>
   refs.map(sanitizeRef).filter((ref): ref is RefItem => !!ref);
 
+const lettersIn = (text = "") =>
+  text.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+const withoutSpace = (text = "") => text.replace(/\s/g, "").toLowerCase();
+
+/**
+ * Up to 2.2.0 a Chinese entry kept the DOI that Crossref had guessed for it,
+ * mostly that of another paper, and what was looked up by it. Such a list
+ * doesn't tell who named a DOI, so only one that the entry prints is believed.
+ */
+function withoutGuess(ref: RefItem): RefItem {
+  const { text, identifiers, editBase } = ref;
+  const { DOI } = identifiers;
+  const printed = withoutSpace(text);
+  // An entry that could not be split is its own title, with all its numbers.
+  const isCited = !text || lettersIn(text).includes(lettersIn(ref.title));
+  const title = (isCited && ref.title) || text || "";
+  if (
+    ref.source !== "crossref" ||
+    !DOI ||
+    // What the user corrected is the user's.
+    editBase?.length ||
+    printed.includes(withoutSpace(DOI)) ||
+    !isChinese(title.replace(/\P{L}/gu, ""))
+  )
+    return ref;
+  const own = refTextToInfo(text || title);
+  const { primaryVenue } = ref;
+  return {
+    ...ref,
+    ...(!isCited && { title: own.title, authors: own.authors, year: own.year }),
+    identifiers: own.identifiers,
+    url: own.url,
+    primaryVenue: lettersIn(text).includes(lettersIn(primaryVenue))
+      ? primaryVenue
+      : own.primaryVenue,
+    venueShort: undefined,
+    issn: undefined,
+    oaUrl: undefined,
+    citationCount: undefined,
+    countedBy: undefined,
+    retracted: undefined,
+  };
+}
+
 /**
  * A paper has up to four lists: "PDF" and "API" as they were read, "FUSED" as
  * the user sees and corrects it, and "FUSED_BEFORE_REFRESH" for recovery.
@@ -91,11 +141,13 @@ function sanitizeSlots(value: any): Kept["slots"] {
   const slots: Kept["slots"] = {};
   for (const slot of SLOTS) {
     const list = value?.[slot];
-    const refs = Array.isArray(list?.refs) ? sanitizeRefs(list.refs) : [];
+    const all = Array.isArray(list?.refs) ? sanitizeRefs(list.refs) : [];
+    const refs = list?.checked ? all : all.map(withoutGuess);
     if (refs.length)
       slots[slot] = {
         t: Number(list.t) || 0,
         identity: typeof list.identity === "string" ? list.identity : undefined,
+        checked: true,
         refs,
       };
   }
@@ -288,6 +340,7 @@ class RefStorage {
     kept.slots[slot] = {
       t: Date.now(),
       identity: expectedStateKey,
+      checked: true,
       refs: sanitizeRefs(refs),
     };
     this.files.change(itemKey, kept);
@@ -334,11 +387,11 @@ class RefStorage {
     const t = Date.now();
     // No await here: readers must see either the old rejected pair or the new
     // pair. Disabled persistence only removes the invalid old slot on success.
-    if (save.pdf) slots.PDF = { t, identity: expectedStateKey, refs: cleanPDF };
+    const now = { t, identity: expectedStateKey, checked: true as const };
+    if (save.pdf) slots.PDF = { ...now, refs: cleanPDF };
     else if (pending && slots.PDF?.identity === expectedStateKey)
       delete slots.PDF;
-    if (save.fused)
-      slots.FUSED = { t, identity: expectedStateKey, refs: cleanFused };
+    if (save.fused) slots.FUSED = { ...now, refs: cleanFused };
     else if (pending && slots.FUSED?.identity === expectedStateKey)
       delete slots.FUSED;
     this.files.change(itemKey, kept);

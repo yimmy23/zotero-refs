@@ -4,7 +4,9 @@ import type {
   RefItem,
   SourceRequestOptions,
 } from "../core/types";
+import type { PaperQuery } from "../core/subject";
 import {
+  documentKind,
   isChinese,
   isHttpUrl,
   parseCNKIURL,
@@ -12,6 +14,8 @@ import {
   titlesMatch,
 } from "../core/text";
 import { http } from "../core/http";
+import { canBeTold, citedAmong } from "../core/workKeys";
+import type { Cited } from "../core/workKeys";
 import { getPref, setPref } from "../utils/prefs";
 import { getSecret } from "../utils/credentials";
 import { searchForms } from "./cnkiForms";
@@ -29,6 +33,7 @@ const BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
 const SITE = "https://kns.cnki.net";
+const SITES = [SITE, "https://chn.oversea.cnki.net"];
 const READER = "https://x.cnki.net/readApi/api/v1";
 const ACCOUNTS =
   "https://apix.cnki.net/databusapi/api/v1.0/credential/namepasswithcleartext/personalaccount";
@@ -38,7 +43,27 @@ const CNKI_PAGE = "5c95b67b-41c5-4f55-b71a-48d5d7183063";
 const ENDNOTE_TEXT = "7b6b135a-ed39-4d90-8e38-65516671c5bc";
 
 /** Titles of the pages that ask for a captcha instead of showing a paper. */
-const CAPTCHA_PAGES = new Set(["知网节超时验证", "captcha"]);
+const CAPTCHA_PAGES = new Set(["知网节超时验证", "安全验证", "captcha"]);
+
+const isCaptcha = (page: string) =>
+  CAPTCHA_PAGES.has(/<title[^>]*>([^<]*)/i.exec(page)?.[1].trim() ?? "");
+
+/** A search can also answer with the way to such a page, mostly as a 403. */
+const isCaptchaSearch = (page: string) =>
+  isCaptcha(page) ||
+  (/安全验证|验证码|captcha|\/verify\//i.test(page) &&
+    !page.includes("result-table-list"));
+
+/** Who asked for a captcha is left alone for so long, in ms. */
+const PAUSE = 10 * 60_000;
+/** Until when: each of the sites for searches, and "pages" for papers. */
+const pauses = new Map<string, number>();
+const isPaused = (what: string) => (pauses.get(what) ?? 0) > Date.now();
+const pause = (what: string) => pauses.set(what, Date.now() + PAUSE);
+
+/** Whether a captcha may be why nothing is known about a Chinese paper. */
+export const isUnverified = ({ title, text }: RefItem) =>
+  isChinese(title || text || "") && SITES.some(isPaused);
 
 const textOf = (within: ParentNode, selector: string) =>
   within.querySelector(selector)?.textContent?.trim() ?? "";
@@ -54,7 +79,7 @@ export interface CNKISearchRow {
   title: string;
   authors: string[];
   venue?: string;
-  date?: string;
+  year?: string;
   /** how often it is cited, as printed */
   citation?: string;
   /** the record's place in the databases, for the export */
@@ -81,7 +106,7 @@ function readRow(line: Element, site: string): CNKISearchRow | null {
     title: textOf(line, ".name a"),
     authors: textOf(line, ".author").match(/[^;,\s]+/g) ?? [],
     venue: textOf(line, ".source"),
-    date: textOf(line, ".date"),
+    year: textOf(line, ".date").match(/\d{4}/)?.[0],
     citation: textOf(line, ".quote"),
     dbname: record?.getAttribute("data-dbname") || undefined,
     filename: record?.getAttribute("data-filename") || undefined,
@@ -89,26 +114,45 @@ function readRow(line: Element, site: string): CNKISearchRow | null {
   };
 }
 
-/** Papers for a title; null when neither site finds or answers anything. */
-export async function searchCNKI(
+/**
+ * Papers for a title; null when neither site finds or answers anything. One
+ * that wants a captcha is only asked again by a reader who tries again, and
+ * then with one request. For one of many papers that is the end of it.
+ */
+async function searchCNKI(
   title: string,
   author?: string,
   options: SourceRequestOptions = {},
 ): Promise<CNKISearchRow[] | null> {
+  if (options.bulk && SITES.some(isPaused)) return null;
+  let again = options.cachePolicy === "refresh";
   for (const { site, url, headers, body } of searchForms(title, author)) {
+    if (isPaused(site)) {
+      if (!again) continue;
+      again = false;
+    }
+    let captcha = false;
     const page = await http.postForm<string>(url, body, {
       ...options,
       responseType: "text",
       credentials: true,
       // A second try at once only brings the captcha closer.
       retries: 0,
+      keep: (page) => !isCaptchaSearch(String(page)),
+      onRefusal: (text) => (captcha = isCaptchaSearch(text)),
       headers: {
         ...headers,
         "User-Agent": BROWSER,
         "X-Requested-With": "XMLHttpRequest",
       },
     });
+    if (captcha || (page && isCaptchaSearch(page))) {
+      pause(site);
+      if (options.bulk) return null;
+      continue;
+    }
     if (!page) continue;
+    pauses.delete(site);
     const found: CNKISearchRow[] = [];
     try {
       const lines = parseHTML(page).querySelectorAll(
@@ -124,6 +168,43 @@ export async function searchCNKI(
     if (found.length) return found;
   }
   return null;
+}
+
+/** What is in which of its databases, by how their names begin. */
+const DATABASES: Record<string, [kind: string, type: string]> = {
+  CJF: ["J", "journalArticle"],
+  CAPJ: ["J", "journalArticle"],
+  CDFD: ["D", "thesis"],
+  CMFD: ["D", "thesis"],
+  CPFD: ["C", "conferencePaper"],
+  IPFD: ["C", "conferencePaper"],
+  CCND: ["N", "newspaperArticle"],
+};
+
+/** What a paper is, as far as its record says so. */
+const databaseOf = ({ dbname = "" }: CNKISearchRow) =>
+  Object.entries(DATABASES).find(([name]) => dbname.startsWith(name))?.[1];
+
+/**
+ * The cited paper among those with its title. An article that shares it with
+ * the cited book or thesis is another work. Too many searches get the
+ * address blocked: ask for Chinese papers only, and for none that could not be
+ * told from its namesakes.
+ */
+export async function findInCNKI(
+  ref: Cited & Pick<RefItem, "text">,
+  options?: SourceRequestOptions,
+): Promise<CNKISearchRow | undefined> {
+  if (!canBeTold(ref)) return undefined;
+  const rows = await searchCNKI(ref.title ?? "", undefined, options);
+  const printed = documentKind(ref.text);
+  return citedAmong(
+    ref,
+    (rows ?? []).filter((row) => {
+      const [kind] = databaseOf(row) ?? [];
+      return !kind || !printed || kind === printed;
+    }),
+  );
 }
 
 /* ---------------------------------------------------------------- import */
@@ -149,7 +230,11 @@ async function importFromPage(
     },
   });
   let page = answer.response as Document | null;
-  if (!page || CAPTCHA_PAGES.has(page.title)) return undefined;
+  if (!page) return undefined;
+  if (CAPTCHA_PAGES.has(page.title)) {
+    pause("pages");
+    return undefined;
+  }
   // Translators resolve links against the location, which a fetched page lacks.
   if (!page.location)
     page = (Zotero.HTTP as any).wrapDocument(page, answer.responseURL || url);
@@ -214,11 +299,13 @@ export async function importCNKIItem(
   row: CNKISearchRow,
   libraryID: number,
   collections: number[] = [],
+  bulk = false,
 ): Promise<Zotero.Item | null> {
   if (!isHttpUrl(row.url)) return null;
   const options = newItemOptions(libraryID, collections);
   const ways = {
-    page: () => importFromPage(row.url, options),
+    page: async () =>
+      bulk && isPaused("pages") ? undefined : importFromPage(row.url, options),
     export: () => importFromExport(row, options),
   };
   for (const [name, run] of Object.entries(ways)) {
@@ -240,35 +327,36 @@ function addDetails(info: RefItem, page: Document) {
   info.abstract = textOf(page, "#ChDivSummary") || undefined;
 }
 
-async function getInfoByTitle(
-  title: string,
-  refText = title,
+async function getInfoByReference(
+  ref: RefItem,
   options: SourceRequestOptions = {},
 ): Promise<RefItem | null> {
-  // Too many searches get the address blocked, so ask for Chinese papers only.
-  if (!isChinese(refText || title)) return null;
-  const hits = await searchCNKI(title, undefined, options);
-  const hit = hits?.find((row) => titlesMatch(row.title, title));
+  const hit = await findInCNKI(ref, options);
   if (!hit) return null;
 
   const cited = hit.citation?.trim() ?? "";
   const info: RefItem = {
     source: "cnki",
-    type: "journalArticle",
+    type: databaseOf(hit)?.[1] ?? "journalArticle",
     identifiers: { CNKI: hit.url },
     url: hit.url,
-    title: hit.title || title,
+    title: hit.title,
     authors: hit.authors,
     primaryVenue: hit.venue,
-    year: hit.date?.match(/\d{4}/)?.[0],
+    year: hit.year,
     citationCount: /^\d+$/.test(cited) ? Number(cited) : undefined,
   };
+  if (options.bulk && isPaused("pages")) return info;
+  let captcha = false;
   const page = await http.getText(hit.url, {
     ...options,
     credentials: true,
+    keep: (text) => !isCaptcha(String(text)),
+    onRefusal: (text) => (captcha = isCaptchaSearch(text)),
     headers: { "User-Agent": BROWSER },
   });
-  if (page)
+  if (captcha || (page && isCaptcha(page))) pause("pages");
+  else if (page)
     try {
       addDetails(info, parseHTML(page));
     } catch (e) {
@@ -454,12 +542,13 @@ async function fetchReaderList(
 async function recordName(
   address: string | undefined,
   title: string | undefined,
+  paper: PaperQuery | undefined,
   options: SourceRequestOptions,
 ): Promise<string | undefined> {
   const known = parseCNKIURL(address)?.fileName;
   if (known || !title) return known;
-  const hits = await searchCNKI(title, undefined, options);
-  const hit = hits?.find((row) => titlesMatch(row.title, title));
+  const authors = paper?.authors() ?? [];
+  const hit = await findInCNKI({ title, authors, year: paper?.year }, options);
   return hit?.filename || parseCNKIURL(hit?.url)?.fileName;
 }
 
@@ -467,13 +556,14 @@ async function getReferences(
   ids: Identifiers,
   title?: string,
   options: SourceRequestOptions = {},
+  paper?: PaperQuery,
 ): Promise<RefItem[] | null> {
   // Without an account the panel explains how to enter one.
   const username = (getPref("CNKI.username") || "").trim();
   if (!username) return null;
   const password = await getSecret("CNKI");
   if (!password) return null;
-  const name = await recordName(ids.CNKI, title, options);
+  const name = await recordName(ids.CNKI, title, paper, options);
   if (!name) return null;
   try {
     return await fetchReaderList(name, username, password, options);
@@ -483,4 +573,8 @@ async function getReferences(
   }
 }
 
-export const cnki: MetaSource = { id: "cnki", getInfoByTitle, getReferences };
+export const cnki: MetaSource = {
+  id: "cnki",
+  getInfoByReference,
+  getReferences,
+};
