@@ -67,6 +67,16 @@ const PAPERS = [
   },
 ];
 
+const OWN = {
+  doi: "10.1/borghaei",
+  title: "Nivolumab versus docetaxel",
+  authors: ["Hossein Borghaei", "Luis Paz-Ares", "Julie Brahmer"],
+  corresponding: "Hossein Borghaei",
+  year: 2015,
+  venue: "New England Journal of Medicine",
+};
+PAPERS.push(OWN);
+
 const listed = (doi, fields = {}) => {
   const { title, authors, year } =
     PAPERS.find((paper) => paper.doi === doi) ?? {};
@@ -491,6 +501,15 @@ const tests = [
         "在 PDF 中定位第 1 条",
       ]);
       assert.equal(ref.citationCount, 8917, "the row can show it, too");
+    },
+  ],
+  [
+    "who did the work and answers for it, too, is named once",
+    async () => {
+      const ref = listed(OWN.doi);
+      const app = await stage([ref]);
+      await app.open(ref);
+      assert.deepEqual(app.said("byline"), ["一作 · 通讯Hossein Borghaei"]);
     },
   ],
   [
