@@ -22,6 +22,8 @@ import { holdingOf } from "./holdings";
 export interface PaperInfo extends PopupMetadata {
   /** The user's own tags, if the library has the paper. */
   tags: PaperTag[];
+  /** What a translation plugin wrote down for the title of the item. */
+  titleTranslation?: string;
   /** Someone was asked and has not answered yet. */
   asking: boolean;
 }
@@ -70,6 +72,7 @@ export function infoOf(ref: RefItem): PaperInfo {
   return {
     ...mergePopupMetadata(ref, candidates, byTitle(ref)),
     tags: local ? ownTags(holdingOf(ref)!.item!) : [],
+    titleTranslation: local && translatedTitle(holdingOf(ref)!.item!),
     asking: !!known?.open,
   };
 }
@@ -259,6 +262,12 @@ function localInfo(ref: RefItem): RefItem | undefined {
   };
   // It may have been edited into another paper since it was found.
   return samePopupPaper(ref, info) ? info : undefined;
+}
+
+/** Translate for Zotero keeps it in Extra. It is read there, never written. */
+function translatedTitle(item: Zotero.Item): string | undefined {
+  const extra = String(attempt(() => item.getField("extra")) || "");
+  return /^titleTranslation:[ \t]*(\S.*)$/m.exec(extra)?.[1].trim();
 }
 
 /** Coloured ones first. Those that came with an import say little. */

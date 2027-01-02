@@ -1110,11 +1110,12 @@ test("Zest's requests and back-offs count as well, and no e-mail is made up", as
 });
 
 test("requests leave only from the files that keep the limits", async () => {
-  // The first has the queues and pauses of every source. The others ask
-  // one service each, for a click: the sign-in of CNKI, the test of a key
-  // and the AI review.
+  // The first has the queues and pauses of every source. The
+  // translation has limits of its own. The others ask one service each, for
+  // a click: the sign-in of CNKI, the test of a key and the AI review.
   const may = [
     "core/http.ts",
+    "kit/translate.ts",
     "modules/apiTest.ts",
     "pdf/reviewProvider.ts",
     "sources/cnki.ts",
@@ -1123,7 +1124,7 @@ test("requests leave only from the files that keep the limits", async () => {
   const found = readdirSync(src, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".ts"))
     .filter((file) =>
-      /HTTP\.request\(|\bfetch\(|new XMLHttpRequest|sendBeacon/.test(
+      /HTTP\.request\(|\bfetch\(|XMLHttpRequest|sendBeacon/.test(
         // what a comment says isn't done
         readFileSync(path.join(src, file), "utf8").replace(
           /\/\*[^]*?\*\/|^\s*\/\/.*$/gm,

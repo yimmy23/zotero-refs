@@ -21,10 +21,13 @@ export class Part {
     const content = draw().filter((child) => !!child) as (Node | string)[];
     element.replaceChildren(...content);
     element.hidden = !content.length;
-    // Whoever came here with the keys goes on from the same button.
-    if (key)
-      element
-        .querySelector<HTMLElement>(`[data-key="${key}"]`)
-        ?.focus({ preventScroll: true });
+    if (!key) return;
+    // Whoever came here with the keys goes on from the same button, or from
+    // what is around it when that button has done its work.
+    const again = element.querySelector<HTMLElement>(
+      `[data-key="${key}"]:not(:disabled)`,
+    );
+    const around = element.closest("[tabindex]") as HTMLElement | null;
+    (again ?? around)?.focus({ preventScroll: true });
   }
 }

@@ -159,7 +159,7 @@ Refs 可以单独使用。装了 [Zest](https://github.com/yimmy23/zotero-zest) 
 | ---------- | ------------------------------------------------------------------- |
 | 参考文献   | 是否自动读取、跳过哪些类型、从 PDF 末尾读几页                       |
 | 大模型     | 是否请模型核对分段，见[教程](ai-review.md)                          |
-| 悬浮卡片   | 是否显示、显示和隐藏的延迟、点击翻译                                |
+| 悬浮卡片   | 是否显示、显示和隐藏的延迟、翻译                                    |
 | PDF 阅读器 | 按住 <kbd>Alt</kbd>（Mac 是 <kbd>Option</kbd>）点引文时在分栏里打开 |
 | 文献发现   | “施引文献”每页条数                                                  |
 | 缓存       | 网络回答保留多久                                                    |
@@ -174,7 +174,12 @@ Refs 可以单独使用。装了 [Zest](https://github.com/yimmy23/zotero-zest) 
 
 密钥和密码保存在 Zotero 的登录管理器里，不写进设置文件。网站要求等待时，Refs 会等，反复点重新读取不会绕过去。
 
-翻译题名和摘要需要 Translate for Zotero 插件。
+**翻译**在悬浮卡片里，不装别的插件也能用：
+
+- **题名**：停留片刻后自动翻译，译文显示在原题下面，原题不变。先用微软翻译，当前题名和列表里接下来的最多 24 个题名会一起发给它；微软翻译没有译成时，当前题名改用你在 Translate for Zotero 里选的服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。已经是你的语言的题名不翻译。条目的 Extra 里已有 `titleTranslation` 时直接显示它。按住 <kbd>Ctrl</kbd>（Mac 是 <kbd>⌘</kbd>）点题名可以隐藏或显示译文。
+- **摘要**：只在点**翻译**后发送。先用你在 Translate for Zotero 里选的服务，没有装或没有译成就换成微软翻译，并写明已经改用。
+- **进度**：等待时会写出正在用的服务和已等的秒数，大模型这类服务的译文边收边显示。随时可以**停止**，超过 8 秒没有新内容时可以**换微软翻译**。
+- 想固定用一种服务，或者关掉自动翻译题名，在**设置 → Refs → 悬浮卡片**里改。
 
 <a id="files"></a>
 
@@ -183,6 +188,7 @@ Refs 可以单独使用。装了 [Zest](https://github.com/yimmy23/zotero-zest) 
 Refs 不改写你的文献信息。它的文件都在 Zotero 的数据目录里：
 
 - `refs-corrections.json` 是你修正过的引文，备份时请保留。
+- `refs-translations.json` 是译文，删掉后再看时会重新翻译。
 - `refs-cache` 和 `refs-answers` 是读过的列表和网上的回答，删掉后会重新读取。
 
 备份整个 Zotero 数据目录就包含了它们。它们不随 Zotero 同步到别的电脑。
@@ -192,7 +198,7 @@ Refs 不改写你的文献信息。它的文件都在 Zotero 的数据目录里�
 ## 12. 常见问题
 
 **无法连接在线来源。** 先显示 PDF 里读到的。检查网络后点**重试**。在公司或学校的网络里，请确认能访问
-`api.crossref.org`、`api.openalex.org` 和 `api.semanticscholar.org`。
+`api.crossref.org`、`api.openalex.org` 和 `api.semanticscholar.org`。翻译用的是 `edge.microsoft.com`。
 
 **列表不全，或两条连在一起。** 点**重新读取**。仍然不对时，用**从 PDF 当前页向前读取**，或者修正那一条。
 

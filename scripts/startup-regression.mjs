@@ -47,9 +47,13 @@ function bootstrap() {
     async (...args) =>
       void calls.push([name, ...args]);
   const hooks = Object.fromEntries(
-    ["onStartup", "onShutdown", "onMainWindowLoad", "onMainWindowUnload"].map(
-      (name) => [name, hook(name)],
-    ),
+    [
+      "onStartup",
+      "onShutdown",
+      "onQuit",
+      "onMainWindowLoad",
+      "onMainWindowUnload",
+    ].map((name) => [name, hook(name)]),
   );
   const context = vm.createContext({
     APP_SHUTDOWN,
@@ -106,7 +110,7 @@ test("bootstrap loads its own copy and passes every event on to it", async () =>
   ]);
 });
 
-test("bootstrap does nothing before startup or when Zotero closes", async () => {
+test("bootstrap does nothing before startup, and only saves when Zotero closes", async () => {
   const { context, calls } = bootstrap();
   await context.onMainWindowLoad({ window: "w" });
   await context.shutdown({}, 4);
@@ -114,7 +118,7 @@ test("bootstrap does nothing before startup or when Zotero closes", async () => 
   await context.startup({ rootURI: "jar:x!/" });
   calls.length = 0;
   await context.shutdown({}, APP_SHUTDOWN);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, [["onQuit"]]);
 });
 
 test("a new copy takes the shared name, and is set up only once", async () => {

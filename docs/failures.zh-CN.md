@@ -31,6 +31,12 @@
 - 发现：1.5.0 及更早。切换时区块要收起或不在屏幕上。
 - 测试：`scripts/pane-regression.mjs › a section that was closed on the way shows the paper that is selected`、`scripts/pane-regression.mjs › nothing of one paper is left when the next one comes, except how it is sorted`
 
+### 关掉的红色提示，切到别的列表或换一篇再回来又出现
+
+- 原因：重画列表时只看有没有错误，不记得用户已经关掉。按列表记住，直到重新读取；再次读取又失败时才重新提示。
+- 发现：2.1.0。测关闭按钮时还要切走再切回来。
+- 测试：`scripts/pane-lists-regression.mjs › a warning that was put away stays away until something else goes wrong`
+
 ### 首次使用提示出现时，列表的第一行被推到看不见的地方
 
 - 原因：为了不让行从指针下跑开，列表会跟着提示滚动，第一次出现时也这样做了。

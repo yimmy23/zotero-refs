@@ -1,71 +1,105 @@
-import {
-  openTranslation,
-  requestTranslation,
-  translationAvailable,
-} from "../core/popupTranslation";
-import type { TranslationEntry } from "../core/popupTranslation";
+import { needsTranslation, Translator } from "../kit/translate";
+import type { Job, Kind } from "../kit/translate";
+import { getString } from "../utils/locale";
 import { getPref } from "../utils/prefs";
+import { clearTimeout, setTimeout } from "../utils/window";
+import { button } from "./buttons";
 
-/** Translate for Zotero is there, and the user wants it here. */
-export const canTranslate = () =>
-  !!getPref("ctrlClickTranslate") && translationAvailable();
+/** The translator of this plugin (kit/translate), and what its state is called. */
+export const translator = new Translator({
+  setTimeout,
+  clearTimeout,
+  choice: () => getPref("translateService"),
+  others: [],
+  log: (message, error) => ztoolkit.log(message, error),
+});
+
+/** Somebody can translate such a text, and the user wants it here. */
+export const canTranslate = (kind: Kind) =>
+  !!getPref("ctrlClickTranslate") && translator.order(kind).length > 0;
+
+/** The text as something to translate, if that would be of any use. */
+export function jobFor(text: string, kind: Kind): Job | undefined {
+  const job =
+    text && canTranslate(kind) ? translator.job(text, kind) : undefined;
+  return job && needsTranslation(job) !== "no" ? job : undefined;
+}
 
 /**
- * One text that can be read as it is or translated. Nothing is translated
- * before the user asks. What they asked for is there again when the same
- * text of the same paper comes back.
+ * Titles are translated unasked where that is a help: for who installed a
+ * plugin to translate, and for who reads Zotero in a language that is far
+ * from the one most papers are in.
  */
-export class Translation {
-  /** The last try brought nothing. */
-  failed = false;
-  private source = "";
-  private entry?: TranslationEntry;
+export const translatesAlone = (job: Job) =>
+  !!getPref("translateTitles") &&
+  (translator.chosen || /^(?:zh|ja|ko)/i.test(Zotero.locale)) &&
+  needsTranslation(job) === "yes";
 
-  constructor(private readonly changed: () => void) {}
+/** Microsoft has no name of its own in there. */
+export const serviceName = (name: string) =>
+  name || getString("translate-microsoft");
 
-  get busy() {
-    return !!this.entry?.pending;
-  }
+/** Chinese words have no space around a name that is Chinese as well. */
+export const tidy = (text: string) =>
+  text.replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, "");
 
-  /** Is the translation what is being read? */
-  get on() {
-    return !!(this.entry?.visible && this.entry.text);
-  }
+/** What the user is told when another service had to stand in. */
+export const swappedText = ({ service }: Job) =>
+  tidy(
+    getString("translate-swapped", { args: { source: serviceName(service) } }),
+  );
 
-  get text() {
-    return this.on ? this.entry!.text! : this.source;
-  }
+/** What is going on, with the seconds: a wait that moves isn't stuck. */
+export function progressText(job: Job): string {
+  const args = {
+    source: serviceName(job.service),
+    seconds: job.slow ? job.still : job.seconds,
+    count: job.partial.length,
+  };
+  const words = getString(
+    job.state === "receiving"
+      ? job.slow
+        ? "translate-stalled"
+        : "translate-receiving"
+      : job.slow
+        ? "translate-slow"
+        : job.state === "thinking"
+          ? "translate-thinking"
+          : "translate-waiting",
+    { args },
+  );
+  return tidy(words);
+}
 
-  /** The text from now on; `paper` tells equal texts apart. */
-  use(source: string, paper: string) {
-    if (source !== this.source) this.failed = false;
-    this.source = source;
-    // Asked again each time: another service gives another translation.
-    const entry = canTranslate() ? openTranslation(source, paper) : undefined;
-    if (entry === this.entry) return;
-    this.entry = entry;
-    if (entry?.pending) void this.wait(entry, entry.pending);
-  }
-
-  async toggle() {
-    const { entry } = this;
-    if (!entry || entry.pending) return;
-    if (entry.text) {
-      entry.visible = !entry.visible;
-      this.changed();
-      return;
-    }
-    this.failed = false;
-    const pending = requestTranslation(entry);
-    this.changed();
-    await this.wait(entry, pending);
-  }
-
-  private async wait(entry: TranslationEntry, pending: Promise<unknown>) {
-    await pending;
-    // Another text by now, or another service.
-    if (entry !== this.entry) return;
-    this.failed = !entry.text;
-    this.changed();
+/** How it ended, if that needs saying. */
+export function endingText(job: Job): string {
+  switch (job.state) {
+    case "done":
+      return job.swapped && job.shown ? swappedText(job) : "";
+    case "same":
+      return getString("translate-same");
+    case "stopped":
+      return getString("translate-stopped");
+    case "busy":
+      return getString("translate-busy");
+    case "failed":
+      return getString("translate-failed");
+    default:
+      return "";
   }
 }
+
+/** A way out while a service is slow: the other one. */
+export function switchButton(doc: Document, job: Job): HTMLButtonElement {
+  return button(doc, {
+    kind: "link",
+    key: "switch",
+    label: getString("translate-switch"),
+    run: () => void translator.start(job, { via: "microsoft" }),
+  });
+}
+
+export const canSwitch = (job: Job) =>
+  job.slow &&
+  job.via === "plugin" &&
+  translator.order(job.kind).includes("microsoft");

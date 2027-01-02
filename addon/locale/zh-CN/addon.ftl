@@ -45,12 +45,10 @@ parser-done = 读取完成
 
 panel-partial = 部分结果
 popup-detail-label = 文献详情
-popup-translate-failed = 翻译失败
 popup-abstract-label = 摘要
 popup-citation-label = 原始引文
 popup-copy = 复制
 popup-translate = 翻译
-popup-translating = 翻译中…
 popup-original = 原文
 popup-corresponding-authors-label = 通讯作者
 popup-link-pdf = 全文
@@ -314,22 +312,35 @@ blank-unrelated = 没有推荐文献
 
 # 一篇文献的详情
 card-authors = { $names } 等
-card-translate-tip = { $key } + 单击翻译标题
-card-cited =
-    { $count ->
-       *[other] 被引
-    }
-card-references =
-    { $count ->
-       *[other] 参考文献
-    }
-card-mentions = 次文中引用
-card-within = 篇库内论文引用
+card-mentions = 文中 { $count } 次
+card-within = 文库内 { $count } 篇
+card-first = 一作
+card-corresponding = 通讯
+card-last = 末位
+card-translate-title = 翻译题名
+card-translating-title = 正在翻译题名…
+card-translated-by = 译文来自 { $source }
+card-translate-tip = { $key } + 单击：翻译题名，或隐藏、显示译文
+card-unfold = 展开，还有 { $count } 行
+card-fold = 收起
+translate-microsoft = 微软翻译
+translate-waiting = 等待 { $source } 回应，{ $seconds } 秒
+translate-thinking = 已连上 { $source }，正在准备译文，{ $seconds } 秒
+translate-receiving = { $source } 正在翻译，已译 { $count } 字，{ $seconds } 秒
+translate-slow = { $source } 还没有给出译文，已等 { $seconds } 秒
+translate-stalled = { $source } 已 { $seconds } 秒没有新内容，已译 { $count } 字
+translate-swapped = 首选的翻译服务没有译成，已改用 { $source }。
+translate-same = 原文已经是这种语言，不用翻译。
+translate-stopped = 已停止翻译。
+translate-busy = 翻译服务正忙，请稍后再试。
+translate-failed = 没有译成。请检查网络，或换一个翻译服务。
+translate-stop = 停止
+translate-switch = 换微软翻译
+translate-again = 重译
 card-notes = { $count } 条标注
 card-asking = 正在查询摘要…
 card-from = 来自 { $source }
 card-link = 关联
-card-page = 第 { $page } 页
 trail-back = 返回上一篇
 trail-empty = 尚未选择文献
 trail-empty-hint = 在文库中选择一篇文献，即可查看它引用了哪些文献、后来又被哪些文献引用。

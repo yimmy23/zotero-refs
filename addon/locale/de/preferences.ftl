@@ -16,7 +16,14 @@ pref-showPopup =
 pref-popupDelay = Einblendverzögerung (ms)
 pref-popupRemoveDelay = Ausblendverzögerung (ms)
 pref-ctrlClickTranslate =
-    .label = Strg / Cmd+Klick auf Titel/Zusammenfassung übersetzt (benötigt das Plugin Translate for Zotero)
+    .label = In der Karte Übersetzungen von Titeln und Zusammenfassungen anbieten
+pref-translateTitles =
+    .label = Titel übersetzen, solange der Zeiger ruht
+pref-translateService = Übersetzungsdienst
+pref-translate-auto = Automatisch
+pref-translate-plugin = Nur Translate for Zotero
+pref-translate-microsoft = Nur Microsoft Translator
+pref-translate-hint = Automatisch: Titel gehen zuerst an Microsoft Translator, der schnell ist und keinen Schlüssel braucht, und an Ihren Dienst in Translate for Zotero, wenn Microsoft nichts liefert. Zusammenfassungen gehen an den Dienst, den Sie in Translate for Zotero gewählt haben, oder an Microsoft, wenn dieser fehlt oder nichts liefert. Titel werden von selbst übersetzt, wenn Translate for Zotero installiert ist oder Zotero auf Chinesisch, Japanisch oder Koreanisch läuft. Dann werden der angezeigte und bis zu 24 folgende der Liste gesendet. Zusammenfassungen werden nur nach einem Klick gesendet. Übersetzungen bleiben auf diesem Computer gespeichert.
 
 pref-group-reader = Links im PDF-Reader
 pref-clickLink =

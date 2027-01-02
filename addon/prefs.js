@@ -15,7 +15,14 @@ pref("reviewCLIPath", "");
 pref("showPopup", true);
 pref("popupDelay", 233);
 pref("popupRemoveDelay", 500);
+// Offer translations there. The name is from when only a click did that.
 pref("ctrlClickTranslate", true);
+// Translate the title of a paper as soon as its card is there
+pref("translateTitles", true);
+// "auto", "plugin" (Translate for Zotero) or "microsoft"
+pref("translateService", "auto");
+// Abstracts are shown whole: as it was last chosen in a card
+pref("abstractOpen", false);
 
 // Optional Alt/Option+click split navigation; ordinary clicks stay native.
 pref("clickLink", true);
