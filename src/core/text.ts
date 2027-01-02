@@ -301,7 +301,7 @@ export function titlesMatch(a?: string, b?: string): boolean {
 }
 
 const SURNAME = "[\\p{L}’'\\p{Pd}]{2,}(?:\\s+[\\p{L}’'\\p{Pd}]{2,}){0,3}";
-const INITIALS = "(?:[A-Z]\\.?\\s*){1,5}";
+const INITIALS = "(?:\\p{Lu}\\.?\\s*){1,5}";
 const PERSON = new RegExp(
   `^(?:${SURNAME}\\s+${INITIALS}|${INITIALS}\\s+${SURNAME}|[\\p{Script=Han}]{2,5})$`,
   "u",
@@ -359,6 +359,8 @@ function citationAuthors(value: string): string[] | undefined {
   const authorText = value
     .replace(/\bet\s+al\s*\./gi, "et al.")
     .replace(/(等|ほか)\s*\./g, "$1.")
+    // TeX sets the accent of a capital in front of it: "Ducasse, ´ E."
+    .replace(/(^|[\s,;])´\s*(\p{Lu})/gu, "$1$2\u0301")
     .replace(/([A-Za-z])\s*´\s*/g, "$1\u0301")
     .normalize("NFC")
     .replace(/,\s*(2nd|3rd|4th)\b/g, " $1")
@@ -382,12 +384,13 @@ function citationAuthors(value: string): string[] | undefined {
     return set;
   }
   const names = named
+    .replace(/\s+and\s+/gi, " & ")
     // APA's comma between a surname and its initials is part of one name.
     .replace(
-      /([\p{L}’'\p{Pd}]),\s*((?:[A-Z]\.?[\s]*){1,5})(?=,|&|(?:2nd|3rd|4th)\b|$)/gu,
+      /([\p{L}’'\p{Pd}]),\s*((?:\p{Lu}\.?[\s]*){1,5})(?=,|&|(?:2nd|3rd|4th)\b|$)/gu,
       "$1 $2",
     )
-    .replace(/\s+(?:and|&)\s+/gi, ",")
+    .replace(/\s+&\s+/g, ",")
     .replace(/,\s*&\s*/g, ",")
     .split(/[,;，；]/)
     .map((name) => name.trim().replace(/\.$/, ""))
@@ -553,6 +556,17 @@ function unsplitCitation(raw: string, currentYear: number) {
   return original;
 }
 
+/** "Wave Motion in Elastic Solids (Dover Publications, New York)." */
+const IMPRINT =
+  /^(\S.{3,}?)\s*\((?:[^(),]*\b(?:press|publications?|publishing|publishers?|verlag|books|university|wiley|springer|elsevier|dover|mcgraw-hill|prentice[ -]hall|pearson|routledge|birkh[äa]user|academic|addison-wesley)\b[^(),]*)(?:,[^()\d]+)?\)\.?$/iu;
+
+/** The citation by itself, on one line. */
+const withoutNumber = (text: string) =>
+  text
+    .replace(/^\s*(?:\[\d+\]|\(\d+\)|\d{1,3}[.)、．])\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** Local parsing for Vancouver, author-date/APA, quoted and GB/T citations.
  * Ambiguous citations retain their raw text instead of guessing a journal as
  * the title. The original citation always remains available in RefItem.text.
@@ -563,10 +577,7 @@ export function parseRefText(text: string): {
   title: string;
   publicationVenue?: string;
 } {
-  const raw = text
-    .replace(/^\s*(?:\[\d+\]|\(\d+\)|\d{1,3}[.)、．])\s*/, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const raw = withoutNumber(text);
   // Identifier dates belong to identifiers, not the publication date. Do
   // not let a DOI such as tlcr.2020.03.40 replace the printed year 2021.
   const identifierStart = raw.search(
@@ -655,6 +666,9 @@ export function parseRefText(text: string): {
     /\[\s*(?:J|M|C|D|R|N|EB)(?:\s*\/\s*OL)?\s*\]/i,
   );
   const quoted = rest.match(/^[“"]([^”"]{4,})[”"]/);
+  // Behind authors and year, a publisher in brackets makes it a book.
+  const book = year && !documentType && !quoted && IMPRINT.exec(rest);
+  if (book) return { title: book[1].trim(), authors, year };
   const quotedTitle =
     quoted &&
     (/[,.!?]$/.test(quoted[1]) ||
@@ -766,7 +780,9 @@ export function refTextToInfo(text: string): RefItem {
     !!printed && !!identifiers.DOI && doiResolverTarget(printed) === null;
   return {
     text,
-    title,
+    // A title that could not be told apart is the text itself, to the letter:
+    // that is how everyone else knows. PDFs leave double spaces in it.
+    title: title === withoutNumber(text) ? text : title,
     authors,
     year,
     primaryVenue: publicationVenue,
