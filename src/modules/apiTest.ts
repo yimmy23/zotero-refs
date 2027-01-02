@@ -1,3 +1,4 @@
+import { lasting } from "../kit/lasting";
 import { testReviewAPI } from "../pdf/reviewProvider";
 import { getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
@@ -91,7 +92,7 @@ export function wireTest(root: HTMLElement, field: Field) {
       showResult(getString("api-configuration"));
       return;
     }
-    const controller = new (Zotero.getMainWindow().AbortController)();
+    const controller = new (lasting().AbortController)();
     active = controller;
     button.disabled = true;
     showResult(getString("api-testing"));

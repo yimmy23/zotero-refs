@@ -1,5 +1,6 @@
 import { config } from "../../package.json";
 import { enter, keepQuiet, limitOf, quietUntil } from "./limits";
+import { lasting } from "./lasting";
 import { plainTitle } from "./names";
 
 /**
@@ -790,7 +791,7 @@ export class Translator {
         after?: string | null;
       }>((resolve) => {
         // Not Zotero's own way to ask, which writes the text into its log.
-        const { XMLHttpRequest: Request } = Zotero.getMainWindow() as any;
+        const Request = lasting().XMLHttpRequest;
         const request = new Request({ mozAnon: true });
         request.open("POST", url, true);
         request.setRequestHeader("Content-Type", "application/json");

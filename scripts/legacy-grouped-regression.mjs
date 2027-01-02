@@ -77,6 +77,7 @@ if (process.argv.includes("--adversarial-worker")) {
   process.exit(0);
 }
 const session = compile("src/pdf/parserSession.ts", {
+  "../kit/lasting": {},
   "../utils/window": { setTimeout, clearTimeout },
 });
 const text = compile("src/core/text.ts");

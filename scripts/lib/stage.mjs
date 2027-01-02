@@ -488,6 +488,7 @@ export function stage(window, options = {}) {
     });
   };
 
+  const lasting = { AbortController: window.AbortController };
   Object.assign(window, {
     Zotero,
     ZoteroPane: pane,
@@ -497,7 +498,12 @@ export function stage(window, options = {}) {
     rootURI: "/",
     MozXULElement: { insertFTLIfNeeded() {} },
     Components: {
-      utils: { isDeadWrapper: () => false, cloneInto: (value) => value },
+      utils: {
+        isDeadWrapper: () => false,
+        cloneInto: (value) => value,
+        // What is there without any window, see src/kit/lasting.ts.
+        getGlobalForObject: () => lasting,
+      },
     },
     ChromeUtils: {
       importESModule: () => ({
