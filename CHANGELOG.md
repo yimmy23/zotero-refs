@@ -1,5 +1,15 @@
 # Refs
 
+## 2.1.0
+
+“引文脉络”页的年份线换成了星图：横向是年份，越往上被引次数越多，线条是文献之间真实的引用关系。右上角可以换成弧线图，会记住你的选择。鼠标停在圆点或列表的一行上，会亮出它引用了谁、被谁引用。圆点、作者名和数字不再互相重叠。界面用语逐条核对过，“还没有收”改为“未在文库”，“被引用”改为“施引文献”。四位数以上的被引次数不再被截断。更新后，插件列表里马上显示新图标。
+
+引用关系来自 OpenAlex，普通文献每篇约多 2 次请求，查过的不会重复查询；关闭自动读取时不会自动查询。
+
+The year line on the Citation Trail page is now a star map: years run from left to right, papers cited more often stand higher, and the lines are real citations between the papers. You can switch to an arc diagram at the top right, and your choice is remembered. Point at a dot or at a row of the list to see what it cites and what cites it. Dots, names and numbers no longer overlap. The wording was checked line by line. Citation counts of four digits and more are no longer cut off. The plugin list shows a new icon right after an update.
+
+The citations between papers come from OpenAlex, at about two more requests for an ordinary paper, and nothing is asked twice. With automatic reading off, nothing is asked by itself.
+
 ## 2.0.1
 
 能读懂用分号隔开作者的参考文献（MDPI、ACS 的写法），不再把作者当成题名。“引文脉络”的列表更紧凑，题名更宽。列表晚加载或收起区段时，侧栏不再自己滚动。设置页底部显示正确的构建时间。冬日小惊喜只会自己出现一次，想再看可以在设置里打开。
