@@ -2,10 +2,11 @@ import {
   hostIdentifiers,
   identifierKey,
   identifiersConflict,
+  isHan,
   normalizeTitle,
 } from "./text";
 import type { RefItem } from "./types";
-import { authorFamilyName } from "./authorNames";
+import { authorKey, nameKey } from "./workKeys";
 
 /**
  * Fast in-library matching of references.
@@ -238,7 +239,7 @@ class LibraryIndex {
     if (!id) {
       const title = normalizeTitle(ref.title || ref.text);
       const refYear = Number(ref.year) || 0;
-      const refAuthor = normalizeTitle(authorFamilyName(ref.authors?.[0]));
+      const refAuthor = authorKey(ref.authors?.[0]);
       const accepts = (
         candidateID: number,
         itemYear: number,
@@ -255,12 +256,19 @@ class LibraryIndex {
           const creator = candidate
             ?.getCreatorsJSON?.()
             .find((creator) => creator.creatorType === "author");
-          const itemAuthor = normalizeTitle(creator?.lastName || creator?.name);
+          const { lastName = "", firstName = "", name } = creator ?? {};
+          const itemAuthors = [nameKey(lastName || name)];
+          // A Chinese name can be kept in two parts.
+          if (isHan(lastName)) itemAuthors.push(nameKey(lastName + firstName));
           return (
             !!candidate &&
             candidate.libraryID === lib &&
             !candidate.deleted &&
-            !(refAuthor && itemAuthor && refAuthor !== itemAuthor) &&
+            !(
+              refAuthor &&
+              itemAuthors[0] &&
+              !itemAuthors.includes(refAuthor)
+            ) &&
             !identifiersConflict(ref.identifiers, hostIdentifiers(candidate))
           );
         } catch {

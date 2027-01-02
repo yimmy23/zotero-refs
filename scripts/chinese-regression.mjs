@@ -967,6 +967,34 @@ const tests = [
     },
   ],
   [
+    "an author in two fields is the same as in one",
+    async () => {
+      const title = "教育公平研究";
+      const at = async (creators, authors = ["张三"]) => {
+        const app = await open({
+          cnki: [{ authors: "张三", year: 2015, title }],
+        });
+        const own = app.paper({ title, date: "2015" }, { pdf: false });
+        own.creators = creators.map((creator) => ({
+          ...{ creatorType: "author", ...creator },
+        }));
+        const ref = cited({ title, authors });
+        return (await app.library.libraryIndex.match(ref, 1)) === own;
+      };
+      assert.ok(await at([{ lastName: "张三", fieldMode: 1 }]));
+      assert.ok(await at([{ name: "张三" }]));
+      assert.ok(await at([{ lastName: "张", firstName: "三" }]));
+      assert.ok(await at([{ lastName: "张", firstName: "三" }], ["三 张"]));
+      assert.ok(!(await at([{ lastName: "张", firstName: "四" }])));
+      assert.ok(
+        await at([{ lastName: "Smith", firstName: "Ann" }], ["Smith A"]),
+      );
+      assert.ok(
+        !(await at([{ lastName: "Thims", firstName: "A" }], ["Smith A"])),
+      );
+    },
+  ],
+  [
     "both sites of CNKI are asked for one thing at a time",
     async () => {
       const { limits } = await open();

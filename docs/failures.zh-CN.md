@@ -204,6 +204,12 @@
 - 发现：2.2.0 及更早，审阅时读代码发现，用替身重现。
 - 测试：`scripts/chinese-regression.mjs › a paper that was created never counts as failed`
 
+### 文库里的作者分成“张”和“三”两栏，就认不出是同一篇
+
+- 原因：只拿姓和引文里的全名比较。现在中文姓名合起来比。
+- 发现：2.2.0 及更早，审阅时用替身重现。
+- 测试：`scripts/chinese-regression.mjs › an author in two fields is the same as in one`
+
 ## 读 PDF
 
 - 都查：`scripts/parser-regression.mjs › table cells never become references: ${name}`、`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`
