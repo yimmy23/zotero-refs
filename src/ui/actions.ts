@@ -13,7 +13,6 @@ import {
   identifiersToURL,
   isChinese,
   isHttpUrl,
-  titlesMatch,
 } from "../core/text";
 import type { RefItem } from "../core/types";
 import { beginWork, holdingOf, isWorking, takeStock } from "../model/holdings";
@@ -21,7 +20,7 @@ import { isCurrent } from "../model/list";
 import type { PaperList } from "../model/list";
 import { showInPDF } from "../pdf/locate";
 import { resolveDOIByTitle } from "../sources";
-import { searchCNKI } from "../sources/cnki";
+import { findInCNKI } from "../sources/cnki";
 import { getString } from "../utils/locale";
 import {
   captureLibrarySelection,
@@ -159,10 +158,7 @@ function pageOf(ref: RefItem, item?: Zotero.Item): string | undefined {
 
 async function searchPage(ref: RefItem): Promise<string | undefined> {
   const title = ref.title || ref.text || "";
-  if (isChinese(title))
-    return (await searchCNKI(title))?.find((row) =>
-      titlesMatch(row.title, title),
-    )?.url;
+  if (isChinese(title)) return (await findInCNKI({ ...ref, title }))?.url;
   const DOI = ref.title && (await resolveDOIByTitle(ref));
   return DOI ? identifiersToURL({ DOI }) : undefined;
 }

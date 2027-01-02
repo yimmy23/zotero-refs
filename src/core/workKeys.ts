@@ -1,5 +1,5 @@
 import { authorFamilyName } from "./authorNames";
-import { identifierKey, isChinese, normalizeTitle } from "./text";
+import { identifierKey, isChinese, normalizeTitle, titlesMatch } from "./text";
 import type { RefItem } from "./types";
 
 /** What is known about a work, in whatever spelling. */
@@ -47,6 +47,52 @@ export function keysOf(work: Work): string[] {
   if (year && family && isTelling(title))
     keys.push(`title:${year}:${family}:${title}`);
   return keys;
+}
+
+/** What tells a paper from others with the same title. */
+export type Cited = Pick<RefItem, "title" | "authors" | "year">;
+
+/** A Chinese name in one spelling; some lists put the family name last. */
+const lettersOf = (name?: string) =>
+  [...normalizeTitle(authorFamilyName(name))].sort().join("");
+
+const isNamed = ({ authors }: Cited) =>
+  /\p{Script=Han}/u.test(lettersOf(authors[0]));
+
+/** Nothing tells a bare title from others: nobody has to be asked about it. */
+export const canBeTold = (cited: Cited) =>
+  !!cited.title && (isNamed(cited) || !!yearOf(cited.year));
+
+/**
+ * The paper that a citation means, among those that a search for its title
+ * found. Short Chinese titles repeat: for three of eleven the first one found
+ * was a paper by others. So the first author has to be one of the authors, and
+ * the years are at most one apart. Where the citation has no Chinese name, only
+ * the one paper of just that year will do.
+ */
+export function citedAmong<T extends Cited>(
+  cited: Cited,
+  papers: readonly T[],
+): T | undefined {
+  const first = lettersOf(cited.authors[0]);
+  const named = isNamed(cited);
+  const wanted = yearOf(cited.year);
+  const apart = (paper: T) => {
+    const its = yearOf(paper.year);
+    // What isn't known neither fits nor contradicts.
+    return its && wanted ? Math.abs(its - wanted) : 1;
+  };
+  const fits = papers
+    .filter(
+      (paper) =>
+        titlesMatch(paper.title, cited.title) &&
+        (named
+          ? apart(paper) <= 1 &&
+            paper.authors.some((name) => lettersOf(name) === first)
+          : apart(paper) === 0),
+    )
+    .sort((a, b) => apart(a) - apart(b));
+  return named || fits.length === 1 ? fits[0] : undefined;
 }
 
 export const workOf = ({

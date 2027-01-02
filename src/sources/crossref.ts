@@ -2,6 +2,7 @@ import { http, politeEmail } from "../core/http";
 import { normalizeAbstractText } from "../core/abstractText";
 import {
   identifiersToURL,
+  isChinese,
   normalizeTitle,
   identifiersConflict,
   refTextToInfo,
@@ -68,16 +69,23 @@ function mapReference(item: any, index: number): RefItem {
     }
   }
 
+  const title = entryTitle || textInfo.title;
   let identifiers: Identifiers = textInfo.identifiers || {};
   let url: string | undefined = textInfo.url;
-  if (item.DOI) {
+  // Where the publisher gave no DOI, Crossref looks for one. For a Chinese
+  // entry it mostly finds another paper: 44 of 51 were wrong. An entry that
+  // could not be split is its own title, so its numbers and marks don't count.
+  const guessed =
+    item["doi-asserted-by"] === "crossref" &&
+    isChinese((title ?? "").replace(/\P{L}/gu, ""));
+  if (item.DOI && !guessed) {
     identifiers = { ...identifiers, DOI: item.DOI };
     url = identifiersToURL(identifiers);
   }
 
   return {
     identifiers,
-    title: entryTitle || textInfo.title,
+    title,
     authors: item.author ? [item.author] : textInfo.authors || [],
     year: item.year != null ? String(item.year) : textInfo.year,
     text: cleanText(text),

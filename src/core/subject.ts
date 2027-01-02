@@ -25,7 +25,7 @@ export interface PaperQuery {
   identifiers: Identifiers;
   title: string;
   year?: string;
-  /** Only read when a DOI has to be found through the title. */
+  /** Only read when the paper has to be found through its title. */
   authors: () => string[];
 }
 

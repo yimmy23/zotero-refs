@@ -4,13 +4,12 @@ import {
   identifiersConflict,
   isChinese,
   isHttpUrl,
-  titlesMatch,
 } from "./text";
 import { libraryIndex, isRelated } from "./libmatch";
 import type { Identifiers, RefItem } from "./types";
 import { getString } from "../utils/locale";
 import { resolveDOIByTitle, sources } from "../sources";
-import { importCNKIItem, searchCNKI } from "../sources/cnki";
+import { findInCNKI, importCNKIItem } from "../sources/cnki";
 import { parseAuthorName } from "./authorNames";
 import { itemStateKey } from "./storage";
 
@@ -331,21 +330,16 @@ async function importReferenceItem(
   );
   if (refItem) return { item: refItem, created: false };
 
-  const text = ref.text || ref.title || "";
-  const chinese = isChinese(text);
+  const cited = { ...ref, title: ref.title || ref.text || "" };
+  const chinese = isChinese(cited.title);
   // 2. Chinese reference -> CNKI: search, then import through Zotero's own
   //    CNKI web translator (full metadata); scraped-metadata fallback.
   if (chinese) {
-    onStatus?.(`CNKI: ${ref.title || text}`);
-    const rows = await searchCNKI(ref.title || text);
-    const row = rows?.find((candidate) =>
-      titlesMatch(candidate.title, ref.title || text),
-    );
-    if (row) {
-      refItem = await importCNKIItem(row, libraryID, cols);
-      if (refItem) return created(refItem);
-    }
-    const info = await sources.cnki.getInfoByTitle?.(ref.title || text, text);
+    onStatus?.(`CNKI: ${cited.title}`);
+    const row = await findInCNKI(cited);
+    refItem = row && (await importCNKIItem(row, libraryID, cols));
+    if (refItem) return created(refItem);
+    const info = row && (await sources.cnki.getInfoByReference!(cited));
     if (info) {
       refItem = await createItemFromInfo(
         {

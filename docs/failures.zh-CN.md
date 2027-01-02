@@ -156,6 +156,30 @@
 - 发现：2.0.0 发布前，在有群组的真实文库里。
 - 测试：`scripts/within-regression.mjs › a library that Zotero loads later is counted as well`
 
+### 数字和标点多的中文引文被当成外文，不去知网查，还没核对就加入文库
+
+- 原因：是不是中文，看的是整条引文，卷期、页码和标点也算在内。现在只看题名。
+- 发现：2.2.0 及更早。取 100 篇论文里的 633 条中文期刊文献来试，有 107 条认不出来。
+- 测试：`scripts/chinese-regression.mjs › an entry that is mostly numbers is looked up as the Chinese paper it is`、`scripts/chinese-regression.mjs › such an entry is not added to the library unless somebody knows it`
+
+### 知网有几篇同名论文时，显示、打开和加入的是别人写的那一篇
+
+- 原因：取了第一篇题名相同的。现在第一作者和年份也要对得上，分不清就不取；以前存下的错误回答也不再用。
+- 发现：2.2.0 及更早。用另一个网站的结果核对 11 个短题名，有 3 个的第一篇是别人写的。
+- 测试：`scripts/chinese-regression.mjs › of several papers with one title the card shows the cited one`、`scripts/chinese-regression.mjs › of several papers with one title the cited one gets into the library`、`scripts/chinese-regression.mjs › of several papers with one title the page of the cited one opens`、`scripts/chinese-regression.mjs › the reference list is that of the paper in view, not of a namesake`、`scripts/chinese-regression.mjs › a namesake by others is not the cited paper`、`scripts/chinese-regression.mjs › a namesake that an earlier version saved as the cited paper is forgotten`
+
+### 中文引文带上了另一篇论文的 DOI
+
+- 原因：出版社没给 DOI 时，Crossref 会猜一个，并注明是自己猜的。Refs 没看这个注明。现在中文引文不用猜的，印在引文里的和出版社给的照用。
+- 发现：2.2.0 及更早。核对 51 个猜给中文文献的 DOI，有 44 个是别的论文。以前存下的列表要重新读取才会去掉。
+- 测试：`scripts/chinese-regression.mjs › a DOI that Crossref guessed for a Chinese entry is not believed`
+
+### 有 DOI 的中文文献，没有来源认得它，也不去知网查
+
+- 原因：有 DOI 就只按 DOI 问，而中文 DOI 大多不在这些来源登记。现在它们给不全时，再按题名、第一作者和年份问知网。
+- 发现：2.2.0 及更早。试了 9 个已登记的中文 DOI，OpenAlex 一个也不认识。
+- 测试：`scripts/chinese-regression.mjs › a Chinese paper is found by its title if nobody knows its DOI`
+
 ## 读 PDF
 
 - 都查：`scripts/parser-regression.mjs › table cells never become references: ${name}`、`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`

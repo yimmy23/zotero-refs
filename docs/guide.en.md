@@ -123,6 +123,8 @@ Right-click one paper or several:
 
 **More → Add all to library** first says how many papers there are and where they go. You can stop it, and what was added stays. Retracted papers are marked in red and ask again before they are added.
 
+Most Chinese papers have no DOI. Refs looks for them in CNKI by title, first author and year, and adds none that it can't tell for sure.
+
 <a id="correct"></a>
 
 ## 8. Correcting a citation

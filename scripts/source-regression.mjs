@@ -399,9 +399,9 @@ async function importerFixture(overrides = {}) {
         "export const libraryIndex={match:async()=>undefined,updateItem:()=>{}}; export const isRelated=()=>false;",
       "../utils/locale": "export const getString=(key)=>key;",
       "../sources":
-        "export const sources={cnki:{getInfoByTitle:(...args)=>mocks.cnkiInfo(...args)}}; export const resolveDOIByTitle=(...args)=>mocks.resolveDOI(...args);",
+        "export const sources={cnki:{getInfoByReference:(...args)=>mocks.cnkiInfo(...args)}}; export const resolveDOIByTitle=(...args)=>mocks.resolveDOI(...args);",
       "../sources/cnki":
-        "export const searchCNKI=(...args)=>mocks.search(...args); export const importCNKIItem=(...args)=>mocks.cnkiImport(...args);",
+        "export const findInCNKI=(...args)=>mocks.search(...args); export const importCNKIItem=(...args)=>mocks.cnkiImport(...args);",
     },
     { mocks },
   );
@@ -449,9 +449,10 @@ test("Chinese no-identifier misses and failed translators do not create weak met
 test("A successful exact-title CNKI translator remains preferred", async () => {
   const imported = { id: 456 };
   const { calls, importReference } = await importerFixture({
-    search: async () => [
-      { title: chineseTitle, url: "https://cnki.test/work" },
-    ],
+    search: async () => ({
+      title: chineseTitle,
+      url: "https://cnki.test/work",
+    }),
     cnkiImport: async () => imported,
   });
   assert.equal(

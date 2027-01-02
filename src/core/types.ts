@@ -1,3 +1,5 @@
+import type { PaperQuery } from "./subject";
+
 /**
  * Shared data contracts for the whole plugin.
  * Every module (sources, pdf parser, UI) speaks RefItem.
@@ -163,11 +165,17 @@ export interface MetaSource {
     refText?: string,
     options?: SourceRequestOptions,
   ): Promise<RefItem | null>;
-  /** full reference list of a work */
+  /** the paper that a citation means, by its title, authors and year */
+  getInfoByReference?(
+    ref: RefItem,
+    options?: SourceRequestOptions,
+  ): Promise<RefItem | null>;
+  /** full reference list of a work; `paper` tells it from its namesakes */
   getReferences?(
     ids: Identifiers,
     title?: string,
     options?: SourceRequestOptions,
+    paper?: PaperQuery,
   ): Promise<RefItem[] | null>;
   /** Optional completeness-aware list; legacy array callers remain supported. */
   getReferencesResult?(

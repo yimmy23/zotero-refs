@@ -4,14 +4,16 @@ import type {
   RefItem,
   SourceRequestOptions,
 } from "../core/types";
+import type { PaperQuery } from "../core/subject";
 import {
-  isChinese,
   isHttpUrl,
   parseCNKIURL,
   refTextToInfo,
   titlesMatch,
 } from "../core/text";
 import { http } from "../core/http";
+import { canBeTold, citedAmong } from "../core/workKeys";
+import type { Cited } from "../core/workKeys";
 import { getPref, setPref } from "../utils/prefs";
 import { getSecret } from "../utils/credentials";
 import { searchForms } from "./cnkiForms";
@@ -54,7 +56,7 @@ export interface CNKISearchRow {
   title: string;
   authors: string[];
   venue?: string;
-  date?: string;
+  year?: string;
   /** how often it is cited, as printed */
   citation?: string;
   /** the record's place in the databases, for the export */
@@ -81,7 +83,7 @@ function readRow(line: Element, site: string): CNKISearchRow | null {
     title: textOf(line, ".name a"),
     authors: textOf(line, ".author").match(/[^;,\s]+/g) ?? [],
     venue: textOf(line, ".source"),
-    date: textOf(line, ".date"),
+    year: textOf(line, ".date").match(/\d{4}/)?.[0],
     citation: textOf(line, ".quote"),
     dbname: record?.getAttribute("data-dbname") || undefined,
     filename: record?.getAttribute("data-filename") || undefined,
@@ -90,7 +92,7 @@ function readRow(line: Element, site: string): CNKISearchRow | null {
 }
 
 /** Papers for a title; null when neither site finds or answers anything. */
-export async function searchCNKI(
+async function searchCNKI(
   title: string,
   author?: string,
   options: SourceRequestOptions = {},
@@ -124,6 +126,20 @@ export async function searchCNKI(
     if (found.length) return found;
   }
   return null;
+}
+
+/**
+ * The cited paper among those with its title. Too many searches get the
+ * address blocked: ask for Chinese papers only, and for none that could not be
+ * told from its namesakes.
+ */
+export async function findInCNKI(
+  ref: Cited,
+  options?: SourceRequestOptions,
+): Promise<CNKISearchRow | undefined> {
+  if (!canBeTold(ref)) return undefined;
+  const rows = await searchCNKI(ref.title ?? "", undefined, options);
+  return citedAmong(ref, rows ?? []);
 }
 
 /* ---------------------------------------------------------------- import */
@@ -240,15 +256,11 @@ function addDetails(info: RefItem, page: Document) {
   info.abstract = textOf(page, "#ChDivSummary") || undefined;
 }
 
-async function getInfoByTitle(
-  title: string,
-  refText = title,
+async function getInfoByReference(
+  ref: RefItem,
   options: SourceRequestOptions = {},
 ): Promise<RefItem | null> {
-  // Too many searches get the address blocked, so ask for Chinese papers only.
-  if (!isChinese(refText || title)) return null;
-  const hits = await searchCNKI(title, undefined, options);
-  const hit = hits?.find((row) => titlesMatch(row.title, title));
+  const hit = await findInCNKI(ref, options);
   if (!hit) return null;
 
   const cited = hit.citation?.trim() ?? "";
@@ -257,10 +269,10 @@ async function getInfoByTitle(
     type: "journalArticle",
     identifiers: { CNKI: hit.url },
     url: hit.url,
-    title: hit.title || title,
+    title: hit.title,
     authors: hit.authors,
     primaryVenue: hit.venue,
-    year: hit.date?.match(/\d{4}/)?.[0],
+    year: hit.year,
     citationCount: /^\d+$/.test(cited) ? Number(cited) : undefined,
   };
   const page = await http.getText(hit.url, {
@@ -454,12 +466,13 @@ async function fetchReaderList(
 async function recordName(
   address: string | undefined,
   title: string | undefined,
+  paper: PaperQuery | undefined,
   options: SourceRequestOptions,
 ): Promise<string | undefined> {
   const known = parseCNKIURL(address)?.fileName;
   if (known || !title) return known;
-  const hits = await searchCNKI(title, undefined, options);
-  const hit = hits?.find((row) => titlesMatch(row.title, title));
+  const authors = paper?.authors() ?? [];
+  const hit = await findInCNKI({ title, authors, year: paper?.year }, options);
   return hit?.filename || parseCNKIURL(hit?.url)?.fileName;
 }
 
@@ -467,13 +480,14 @@ async function getReferences(
   ids: Identifiers,
   title?: string,
   options: SourceRequestOptions = {},
+  paper?: PaperQuery,
 ): Promise<RefItem[] | null> {
   // Without an account the panel explains how to enter one.
   const username = (getPref("CNKI.username") || "").trim();
   if (!username) return null;
   const password = await getSecret("CNKI");
   if (!password) return null;
-  const name = await recordName(ids.CNKI, title, options);
+  const name = await recordName(ids.CNKI, title, paper, options);
   if (!name) return null;
   try {
     return await fetchReaderList(name, username, password, options);
@@ -483,4 +497,8 @@ async function getReferences(
   }
 }
 
-export const cnki: MetaSource = { id: "cnki", getInfoByTitle, getReferences };
+export const cnki: MetaSource = {
+  id: "cnki",
+  getInfoByReference,
+  getReferences,
+};
