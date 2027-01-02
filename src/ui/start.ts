@@ -1,4 +1,3 @@
-import { clearPopupTranslations } from "../core/popupTranslation";
 import { closeCards } from "./card";
 import { removeMenu } from "./menu";
 import { forgetPanes, registerPane } from "./pane";
@@ -27,5 +26,4 @@ export function stopUI() {
   closeCards();
   closePages();
   forgetPanes();
-  clearPopupTranslations();
 }

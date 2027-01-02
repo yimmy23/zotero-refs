@@ -318,6 +318,7 @@ export class Trail {
       chosen: chosen && (drawn.get(chosen) ?? chosen),
       busy: coming || asking,
     });
+    this.details?.update();
     this.explain(lists, { view, size: scene.size, asks: open && !asking });
   }
 

@@ -26,6 +26,8 @@ export interface Notice {
   passing?: boolean;
   /** What stays until it was read can be put away. */
   closable?: boolean;
+  /** The user put it away. */
+  closed?(): void;
 }
 
 const ICONS: Record<Notice["kind"], IconName> = {
@@ -173,7 +175,11 @@ export class NoticeStack {
         button(doc, {
           icon: "close",
           name: getString("close"),
-          run: () => this.hide(key),
+          run: () => {
+            const closed = this.shown.get(key)?.notice.closed;
+            this.hide(key);
+            closed?.();
+          },
         }),
       );
     // Nobody loses a notice while pointing at it.
