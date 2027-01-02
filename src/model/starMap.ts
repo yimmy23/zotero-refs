@@ -1,4 +1,4 @@
-import { clamp, GAP, HALO, px, reachOf, writtenYears } from "./chart";
+import { clamp, GAP, HALO, reachOf, writtenYears } from "./chart";
 import type { Chart, Dot, Page, Spot, YearRoom } from "./chart";
 
 /**
@@ -114,8 +114,13 @@ export function starMap(
       levels,
       uncounted: counted && lane ? floor + lane / 2 : undefined,
       curve: (a, b) => {
-        const middle = px((a.x + b.x) / 2);
-        return `M${px(a.x)} ${px(a.y)}C${middle} ${px(a.y)} ${middle} ${px(b.y)} ${px(b.x)} ${px(b.y)}`;
+        const middle = (a.x + b.x) / 2;
+        return [
+          [a.x, a.y],
+          [middle, a.y],
+          [middle, b.y],
+          [b.x, b.y],
+        ];
       },
     };
   }

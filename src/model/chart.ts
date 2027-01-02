@@ -48,6 +48,11 @@ export interface Lettering {
   width(text: string): number;
 }
 
+type Point = readonly [x: number, y: number];
+
+/** Where a line begins, two points that bend it, and where it ends. */
+export type Curve = readonly [Point, Point, Point, Point];
+
 export interface Chart {
   width: number;
   height: number;
@@ -61,8 +66,8 @@ export interface Chart {
   levels: Array<{ count: number; y: number }>;
   /** Papers that nobody has counted the citations of are around here. */
   uncounted?: number;
-  /** A line between two papers, as an SVG path. */
-  curve(a: Spot, b: Spot): string;
+  /** The line between two papers. */
+  curve(a: Spot, b: Spot): Curve;
 }
 
 export interface Page {
@@ -85,6 +90,12 @@ export const reachOf = ({ dot, r }: Spot) => r + (dot.relation ? 0 : HALO);
 /** One decimal is enough on any screen. */
 export const px = (value: number) => String(Math.round(value * 10) / 10);
 
+/** A line as SVG has it. */
+export function pathOf(curve: Curve): string {
+  const [start, ...rest] = curve.map(([x, y]) => `${px(x)} ${px(y)}`);
+  return `M${start}C${rest.join(" ")}`;
+}
+
 /** From left to right, but never so close that two of them touch. */
 export function writtenYears(
   rooms: readonly YearRoom[],
@@ -95,7 +106,7 @@ export function writtenYears(
   const first = rooms.filter(({ year }) => year === own);
   for (const { year, left, right } of [...first, ...rooms]) {
     const x = (left + right) / 2;
-    if (marks.every((mark) => Math.abs(mark.x - x) >= 2.8 * size))
+    if (marks.every((mark) => Math.abs(mark.x - x) >= 3.2 * size))
       marks.push({ year, x });
   }
   return marks;
@@ -140,12 +151,13 @@ export function namesOf(
     const high = size * 1.15;
     const reach = reachOf(spot) + 2;
     const { x, y } = spot;
-    const after = [x + reach, y - high / 2] as const;
-    const before = [x - reach - wide, y - high / 2] as const;
+    const beside = [x + reach, x - reach - wide].map((a) => [a, y - high / 2]);
+    if (x < own) beside.reverse();
+    const aligned = [x - wide / 2, x - reach, x + reach - wide];
     const box = [
-      ...(x < own ? [before, after] : [after, before]),
-      [x - wide / 2, y - reach - high] as const,
-      [x - wide / 2, y + reach] as const,
+      ...beside,
+      ...aligned.map((a) => [a, y - reach - high]),
+      ...aligned.map((a) => [a, y + reach]),
     ]
       .map(([a, b]): Box => [a, b, a + wide, b + high])
       .find(
@@ -161,4 +173,53 @@ export function namesOf(
     names.push({ spot, text, x: box[0] + 1, y: box[3] - size * 0.28 });
   }
   return names;
+}
+
+const POINTS = 10;
+
+/** Some points of a line. */
+const pointsOf = ([a, b, c, d]: Curve) =>
+  Array.from({ length: POINTS }, (_, at): Point => {
+    const to = (at + 0.5) / POINTS;
+    const from = 1 - to;
+    const on = (axis: 0 | 1) =>
+      from ** 3 * a[axis] +
+      3 * from * from * to * b[axis] +
+      3 * from * to * to * c[axis] +
+      to ** 3 * d[axis];
+    return [on(0), on(1)];
+  });
+
+/** Where a card about a paper hides the least of the lines that are about it. */
+export function cardBeside(
+  { x, y, r }: Spot,
+  { wide, high }: { wide: number; high: number },
+  [left, top, right, bottom]: Box,
+  curves: readonly Curve[],
+): Point {
+  const away = r + 9;
+  const level = clamp(y - high / 2, top, Math.max(top, bottom - high));
+  const [middle, ...aligned] = [x - wide / 2, x + away - wide, x - away].map(
+    (a) => clamp(a, left, Math.max(left, right - wide)),
+  );
+  const rows = [y - away - high, y + away];
+  const places: Point[] = [
+    ...rows.map((b): Point => [middle, b]),
+    ...rows.flatMap((b) => aligned.map((a): Point => [a, b])),
+    [x - away - wide, level],
+    [x + away, level],
+  ];
+  const points = curves.flatMap(pointsOf);
+  let best = places[1];
+  let least = Infinity;
+  for (const place of places) {
+    const [a, b] = place;
+    if (a < left || b < top || a + wide > right || b + high > bottom) continue;
+    const card: Box = [a, b, a + wide, b + high];
+    const hidden = points.filter(([x, y]) => meet(card, [x, y, x, y])).length;
+    if (hidden >= least) continue;
+    least = hidden;
+    best = place;
+  }
+  return best;
 }

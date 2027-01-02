@@ -1,4 +1,4 @@
-import { clamp, HALO, px, writtenYears } from "./chart";
+import { clamp, HALO, writtenYears } from "./chart";
 import type { Chart, Dot, Page, Spot, YearRoom } from "./chart";
 
 /**
@@ -100,8 +100,14 @@ export function arcs(
       const [from, to] = a.x < b.x ? [a, b] : [b, a];
       const wide = to.x - from.x;
       // The top of such a curve is at three quarters of its height.
-      const high = (wide / widest) ** 0.72 * ((row - 8) / 0.75);
-      return `M${px(from.x)} ${px(from.y)}C${px(from.x + wide * 0.12)} ${px(row - high)} ${px(to.x - wide * 0.12)} ${px(row - high)} ${px(to.x)} ${px(to.y)}`;
+      const top = row - (wide / widest) ** 0.72 * ((row - 8) / 0.75);
+      const bend = wide * 0.12;
+      return [
+        [from.x, from.y],
+        [from.x + bend, top],
+        [to.x - bend, top],
+        [to.x, to.y],
+      ];
     },
   };
 }

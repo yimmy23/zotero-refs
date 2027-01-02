@@ -170,6 +170,20 @@ runPanes([
       );
       assert.ok(high < low && low < never && never < unknown);
       assert.ok(Math.abs(made.uncounted - unknown) < 1);
+
+      // The card about a paper keeps off the paper, and off its lines where
+      // it can: here they go down and to the right.
+      const spot = { dot: few[0], x: 400, y: 60, r: 8 };
+      const ends = [90, 150, 210].map((y) => ({ dot: own, x: 620, y, r: 4 }));
+      const curves = ends.map((end) => made.curve(spot, end));
+      const size = { wide: 300, high: 90 };
+      const page = [0, -44, 860, 350];
+      const beside = (...given) => [...chart.cardBeside(...given)];
+      assert.deepEqual(beside(spot, size, page, curves), [400 + 17 - 300, 77]);
+      assert.deepEqual(beside(spot, size, page, []), [250, 77]);
+      assert.deepEqual(beside({ ...spot, y: 200 }, size, page, []), [250, 93]);
+      const corner = { ...spot, x: 5, y: 5 };
+      assert.deepEqual(beside(corner, size, page, curves), [0, 22]);
     },
   ],
   [
@@ -350,6 +364,11 @@ runPanes([
       const tip = page.it.element.querySelector(".refs-picture-tip");
       assert.ok(!tip.hidden && text(tip).includes(R2));
       assert.match(text(tip), /未在文库/);
+      assert.ok(page.mark(R2).classList.contains("is-near"));
+      // The list only says that the pointer left it when it is here already.
+      page.it.pane.hover(page.star(R1).dot.ref);
+      assert.ok(page.mark(R2).classList.contains("is-near"));
+      page.it.pane.hover(undefined);
       assert.ok(page.mark(R2).classList.contains("is-near"));
       const [line] = page.all(".refs-picture-lines path");
       click(page.star(R2));

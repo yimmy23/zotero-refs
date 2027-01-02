@@ -1,8 +1,16 @@
 import type { RefItem } from "../core/types";
 import { keysOf, workOf } from "../core/workKeys";
 import { arcs } from "../model/arcs";
-import { clamp, HALO, namesOf, px } from "../model/chart";
-import type { Chart, Dot, Lettering, Link, Name, Spot } from "../model/chart";
+import { cardBeside, clamp, HALO, namesOf, pathOf, px } from "../model/chart";
+import type {
+  Chart,
+  Curve,
+  Dot,
+  Lettering,
+  Link,
+  Name,
+  Spot,
+} from "../model/chart";
 import { mentionsOf } from "../model/mentions";
 import type { Scene } from "../model/scene";
 import { levelsFor, starMap } from "../model/starMap";
@@ -25,6 +33,8 @@ const NEAR = 7;
 const MOST_ARCS = 1200;
 /** With more papers than this nothing flies about. */
 const MANY = 300;
+/** The lines of more papers than this get fainter, or they are a surface. */
+const FEW = 100;
 /** The line of the disc that stands for the paper itself. */
 const OWN_LINE = 6;
 const LONGEST_NAME = 24;
@@ -95,8 +105,8 @@ export class TrailPicture {
   private height = 0;
   private timer?: number;
   private readonly room?: ResizeObserver;
-  /** The paper the pointer is on, here or in the table. */
-  private under?: RefItem;
+  /** The paper the pointer is on in the table. */
+  private beside?: RefItem;
   private drag?: {
     from: number;
     to: number;
@@ -106,8 +116,8 @@ export class TrailPicture {
   };
   /** The click that ends a drag means nothing else. */
   private dragged = false;
-  /** The paper the tip is about. */
-  private told?: Star;
+  /** The paper the pointer is on here. The tip is about it. */
+  private under?: Star;
 
   constructor(
     private readonly doc: Document,
@@ -185,8 +195,8 @@ export class TrailPicture {
 
   /** Light up a paper, and everything that cites it or that it cites. */
   light(ref?: RefItem) {
-    if (ref === this.under) return;
-    this.under = ref;
+    if (ref === this.beside) return;
+    this.beside = ref;
     this.shine();
   }
 
@@ -358,7 +368,10 @@ export class TrailPicture {
             gutter: axis + Math.max(letters.width("?"), ...numbers) + 7,
           })
         : arcs(own, dots, page));
-    this.element.style.height = `${height}px`;
+    const { style } = this.element;
+    style.height = `${height}px`;
+    const faint = Math.min(1, Math.sqrt(FEW / dots.length));
+    style.setProperty("--refs-faint", faint.toFixed(2));
     this.element.classList.toggle("is-many", dots.length > MANY);
     this.element.classList.toggle("is-arcs", view === "arcs");
     this.connect(links);
@@ -605,8 +618,8 @@ export class TrailPicture {
     const lines: Element[] = [];
     const draw = (a: Dot, b: Dot, paint: object) => {
       if (this.isAside(a) || this.isAside(b)) return;
-      const path = this.curve(a, b, paint);
-      if (path) lines.push(path);
+      for (const curve of this.curves(a, b))
+        lines.push(this.node("path", { ...paint, d: pathOf(curve) }));
     };
     if (view === "arcs") {
       const others = [...new Set([...links.values()].flat())]
@@ -636,10 +649,10 @@ export class TrailPicture {
     this.lines.replaceChildren(...lines);
   }
 
-  private curve(a: Dot, b: Dot, paint: object) {
+  /** One line, or none to a paper that isn't drawn. */
+  private curves(a: Dot, b: Dot): Curve[] {
     const [from, to] = [this.spots.get(a), this.spots.get(b)];
-    if (!from || !to) return undefined;
-    return this.node("path", { ...paint, d: this.chart!.curve(from, to) });
+    return from && to ? [this.chart!.curve(from, to)] : [];
   }
 
   /** The lines of one paper, in the colours of what it cites and who cites it. */
@@ -650,7 +663,7 @@ export class TrailPicture {
       ref && chart.spots.find(({ dot }) => dot.ref === ref);
     const star = drag?.moved
       ? undefined
-      : (find(this.under) ?? find(state.chosen));
+      : (find(this.under?.dot.ref ?? this.beside) ?? find(state.chosen));
     const chosen = find(state.chosen);
     const near = new Set<Dot>();
     const lines: Element[] = [];
@@ -662,12 +675,11 @@ export class TrailPicture {
       if (related && state.view === "stars") near.add(related);
       for (const { from, to } of this.links.get(dot) ?? []) {
         near.add(from).add(to);
-        const line = this.curve(from, to, {
-          class: hueClass(
-            RELATION_HUE[from === dot ? "references" : "citations"],
-          ),
-        });
-        if (line) lines.push(line);
+        const hue = RELATION_HUE[from === dot ? "references" : "citations"];
+        for (const curve of this.curves(from, to))
+          lines.push(
+            this.node("path", { class: hueClass(hue), d: pathOf(curve) }),
+          );
       }
     }
     this.lit.replaceChildren(...lines);
@@ -771,18 +783,19 @@ export class TrailPicture {
 
   private point(star?: Star) {
     const { tip } = this;
-    if (star && star === this.told && !tip.hidden) return;
-    this.told = star;
+    if (star === this.under) return;
+    this.under = star;
     this.element.classList.toggle("is-pointed", !!star);
-    this.light(star?.dot.ref);
+    this.shine();
     if (!star) {
       tip.hidden = true;
       return;
     }
-    const { dot, x, y } = star;
+    const { dot } = star;
     const { ref, relation, cited, held } = dot;
     const mentions = relation === "references" && mentionsOf(ref);
-    const citing = (this.links.get(dot) ?? []).filter(({ to }) => to === dot);
+    const links = this.links.get(dot) ?? [];
+    const citing = links.filter(({ to }) => to === dot);
     const facts = [
       authorYear(ref),
       journalOf(ref),
@@ -813,11 +826,15 @@ export class TrailPicture {
       ),
     );
     tip.hidden = false;
-    const wide = this.element.clientWidth;
-    const { offsetWidth, offsetHeight } = tip;
-    const above = y - star.r - 9 - offsetHeight;
-    tip.style.left = `${Math.round(clamp(x - offsetWidth / 2, 0, Math.max(0, wide - offsetWidth)))}px`;
-    tip.style.top = `${Math.round(above > -44 ? above : y + star.r + 9)}px`;
+    const [left, top] = cardBeside(
+      star,
+      { wide: tip.offsetWidth, high: tip.offsetHeight },
+      // It may cover the bar above and the list below.
+      [0, -44, this.element.clientWidth, this.height + 150],
+      links.flatMap(({ from, to }) => this.curves(from, to)),
+    );
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
   }
 }
 
@@ -835,9 +852,9 @@ export const trailPictureCSS = `
 .refs-picture path { fill: none; stroke: var(--refs-mark); }
 .refs-picture-lines.is-new > path { animation: refs-drawn .35s .15s backwards; }
 .refs-picture-lines { transition: opacity .15s; }
-.refs-picture-ray { opacity: .36; }
-.refs-picture-arc { opacity: .5; stroke-width: 1.15; }
-.refs-picture-weave { opacity: .2; stroke-width: .9; }
+.refs-picture-ray { opacity: calc(.36 * var(--refs-faint)); }
+.refs-picture-arc { opacity: calc(.5 * var(--refs-faint)); stroke-width: 1.15; }
+.refs-picture-weave { opacity: calc(.2 * var(--refs-faint)); stroke-width: .9; }
 .refs-picture.is-lit .refs-picture-lines { opacity: .22; }
 .refs-picture .refs-picture-lit path { opacity: .9; stroke-width: 1.4; }
 .refs-star { transition: transform .4s cubic-bezier(.3, .7, .3, 1), opacity .15s; animation: refs-star .5s cubic-bezier(.2, .8, .2, 1) backwards; }
