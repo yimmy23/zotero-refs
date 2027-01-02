@@ -40,6 +40,10 @@ async function trail(options) {
       Object.defineProperty(event, "pointerId", { value: 1 });
       it.picture.element.dispatchEvent(event);
     },
+    /** Every paper is drawn, and nobody is asked anything any more. */
+    quiet: () =>
+      it.picture.marks?.size > 30 &&
+      !it.picture.element.classList.contains("is-busy"),
     legend: () => all(".refs-trail-legend > *").map(text).filter(Boolean),
     detail: () => text(it.element.querySelector(".refs-details-title")),
     citers: () => all(".refs-trail-citer").map(text),
@@ -354,7 +358,8 @@ await runPanes([
     async () => {
       const page = await trail();
       await page.it.open(page.host);
-      await until(() => page.dots() >= 3, "the dots");
+      // What comes later draws the lines again, and rightly so.
+      await until(page.quiet, "all there is to show");
       await until(() => page.star(R2), "the one that is meant");
       const click = (at) => {
         for (const type of ["pointerdown", "pointerup", "click"])
@@ -407,7 +412,7 @@ await runPanes([
           .lists()
           .find(({ relation }) => relation === "related")
           .refs.find(({ title }) => title === R1);
-      await until(() => page.dots() >= 3 && row(), "both lists");
+      await until(() => page.quiet() && row(), "both lists");
       const named = () =>
         page.spots().filter(({ dot }) => dot.ref.title === R1);
       await setTimeout(80);
