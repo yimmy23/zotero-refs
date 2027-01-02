@@ -188,7 +188,9 @@ export async function createItemFromInfo(
   // (bookTitle, proceedingsTitle), which Zotero maps from this base field.
   const venueField =
     Zotero.ItemFields.getFieldIDFromTypeAndBase(typeID, "publicationTitle") ||
-    (validField("publicationTitle") && "publicationTitle");
+    (validField("publicationTitle") && "publicationTitle") ||
+    // What a thesis has in its place.
+    (validField("university") && "university");
   if (info.primaryVenue && venueField)
     item.setField(venueField as any, info.primaryVenue);
   for (const field of ["volume", "issue", "pages"] as const)

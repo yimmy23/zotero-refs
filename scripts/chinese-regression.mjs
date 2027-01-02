@@ -46,11 +46,14 @@ const NAMESAKES = [
 const resultPage = (papers) =>
   `<table class="result-table-list"><tbody>${papers
     .map(
-      ({ title = TITLE, authors, venue = "", year, cited = "" }, at) =>
+      (
+        { title = TITLE, authors, venue = "", year, cited = "", db = "CJFD" },
+        at,
+      ) =>
         `<tr><td class="name"><a class="fz14" href="/paper?v=${at}">${title}</a></td>
          <td class="author">${authors}</td><td class="source">${venue}</td>
          <td class="date">${year}-06-01</td><td class="quote">${cited}</td>
-         <td class="operat"><a data-dbname="CJFD" data-filename="PAPER${at}"></a></td></tr>`,
+         <td class="operat"><a data-dbname="${db}" data-filename="PAPER${at}"></a></td></tr>`,
     )
     .join("")}</tbody></table>`;
 
@@ -616,6 +619,59 @@ const tests = [
       assert.equal(collapseText(title), `${title.slice(0, 15)}…`);
       const short = { title: "肺癌の症例", authors: ["市村秀夫"], year: 1999 };
       assert.equal(other.keys.keysOf(short).length, 1);
+    },
+  ],
+  [
+    "an entry that prints another kind of document isn't sought among journals",
+    async () => {
+      const asked = async (mark) => {
+        const app = await open({ cnki: [], ncpssd: found(record()) });
+        const text = `张三. ${TITLE}${mark}. 北京: 某某出版社, 2015.`;
+        await answers(app, cited({ text }));
+        await openPage(app, cited({ text }));
+        await add(app, cited({ text }));
+        return app.http.asked(NCPSSD).length;
+      };
+      for (const kind of "M D N C S P R A G Z EB/OL DB/OL CP/DK M/OL".split(
+        " ",
+      ))
+        assert.equal(await asked(`[${kind}]`), 0, kind);
+      for (const mark of [
+        "［M］",
+        "【D】",
+        "[ EB / OL ]",
+        "［Ｍ］",
+        "[M]//文集[C]",
+      ])
+        assert.equal(await asked(mark), 0, mark);
+      for (const mark of ["[J]", "［J］", "[J/OL]", "", "[CT]影像", "[2]"])
+        assert.equal(await asked(mark), 1, mark);
+    },
+  ],
+  [
+    "a paper of another kind in CNKI is not the cited book or thesis",
+    async () => {
+      const look = async (kind, db) => {
+        const text = `张三. ${TITLE}${kind}. 北京, 2015.`;
+        const app = await open({ cnki: [{ authors: "张三", year: 2015, db }] });
+        const [info] = await answers(app, cited({ text }));
+        const added = await add(app, cited({ text }));
+        assert.equal(added.length, info ? 1 : 0);
+        return info?.type;
+      };
+      for (const kind of ["[M]", "[D]", "[N]", "[R]", "[EB/OL]"])
+        assert.equal(await look(kind, "CJFDLAST2015"), undefined, kind);
+      assert.equal(await look("[J]", "CJFDLAST2015"), "journalArticle");
+      assert.equal(await look("[J]", "CAPJLAST"), "journalArticle");
+      assert.equal(await look("[J]", "CMFD2015"), undefined);
+      assert.equal(await look("[D]", "CMFD2015"), "thesis");
+      assert.equal(await look("[D]", "CDFDLAST2015"), "thesis");
+      assert.equal(await look("[C]", "CPFD2015"), "conferencePaper");
+      assert.equal(await look("[N]", "CCNDLAST2015"), "newspaperArticle");
+      // Who doesn't say what it is isn't contradicted.
+      assert.equal(await look("", "CMFD2015"), "thesis");
+      assert.equal(await look("[M]", "WXYZ"), "journalArticle");
+      assert.equal(await look("[M]", ""), "journalArticle");
     },
   ],
   [

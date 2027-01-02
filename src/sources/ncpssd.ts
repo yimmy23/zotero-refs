@@ -1,6 +1,6 @@
 import { normalizeAbstractText } from "../core/abstractText";
 import { http } from "../core/http";
-import { cleanText } from "../core/text";
+import { cleanText, documentKind } from "../core/text";
 import type { MetaSource, RefItem, SourceRequestOptions } from "../core/types";
 import { canBeTold, citedAmong } from "../core/workKeys";
 
@@ -8,7 +8,8 @@ import { canBeTold, citedAmong } from "../core/workKeys";
  * 国家哲学社会科学文献中心, the open library of Chinese journals in the social
  * sciences. It knows the abstract, volume, issue and pages of a paper, but no
  * citations. Its terms forbid reading in bulk: it is asked once for a paper
- * that the reader looks at, opens or adds, and never for a whole list.
+ * that the reader looks at, opens or adds, and never for a whole list. It is
+ * asked for articles only: a book can share its title with a review of it.
  */
 
 const SITE = "https://www.ncpssd.cn";
@@ -67,7 +68,7 @@ async function getInfoByReference(
   ref: RefItem,
   options: SourceRequestOptions = {},
 ): Promise<RefItem | null> {
-  if (!canBeTold(ref)) return null;
+  if (!canBeTold(ref) || (documentKind(ref.text) ?? "J") !== "J") return null;
   // IKTE is the title. Quotation marks would end the words that are sought.
   const words = (ref.title ?? "").replace(/["\\]/g, " ");
   const query = `(IKTE="${words}")`;

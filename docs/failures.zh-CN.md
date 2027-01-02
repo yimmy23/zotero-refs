@@ -180,6 +180,12 @@
 - 发现：2.2.0 及更早。试了 9 个已登记的中文 DOI，OpenAlex 一个也不认识。
 - 测试：`scripts/chinese-regression.mjs › a Chinese paper is found by its title if nobody knows its DOI`
 
+### 引文是图书或学位论文，加入文库的却是同名的期刊论文
+
+- 原因：没有看引文里的 [M]、[D] 等标识。知网的结果注明了类型的，现在要和引文一致才算。
+- 发现：2.2.0 及更早，审阅时用替身重现。
+- 测试：`scripts/chinese-regression.mjs › a paper of another kind in CNKI is not the cited book or thesis`
+
 ## 读 PDF
 
 - 都查：`scripts/parser-regression.mjs › table cells never become references: ${name}`、`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`

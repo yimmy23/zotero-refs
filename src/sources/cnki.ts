@@ -6,6 +6,7 @@ import type {
 } from "../core/types";
 import type { PaperQuery } from "../core/subject";
 import {
+  documentKind,
   isHttpUrl,
   parseCNKIURL,
   refTextToInfo,
@@ -128,18 +129,41 @@ async function searchCNKI(
   return null;
 }
 
+/** What is in which of its databases, by how their names begin. */
+const DATABASES: Record<string, [kind: string, type: string]> = {
+  CJF: ["J", "journalArticle"],
+  CAPJ: ["J", "journalArticle"],
+  CDFD: ["D", "thesis"],
+  CMFD: ["D", "thesis"],
+  CPFD: ["C", "conferencePaper"],
+  IPFD: ["C", "conferencePaper"],
+  CCND: ["N", "newspaperArticle"],
+};
+
+/** What a paper is, as far as its record says so. */
+const databaseOf = ({ dbname = "" }: CNKISearchRow) =>
+  Object.entries(DATABASES).find(([name]) => dbname.startsWith(name))?.[1];
+
 /**
- * The cited paper among those with its title. Too many searches get the
+ * The cited paper among those with its title. An article that shares it with
+ * the cited book or thesis is another work. Too many searches get the
  * address blocked: ask for Chinese papers only, and for none that could not be
  * told from its namesakes.
  */
 export async function findInCNKI(
-  ref: Cited,
+  ref: Cited & Pick<RefItem, "text">,
   options?: SourceRequestOptions,
 ): Promise<CNKISearchRow | undefined> {
   if (!canBeTold(ref)) return undefined;
   const rows = await searchCNKI(ref.title ?? "", undefined, options);
-  return citedAmong(ref, rows ?? []);
+  const printed = documentKind(ref.text);
+  return citedAmong(
+    ref,
+    (rows ?? []).filter((row) => {
+      const [kind] = databaseOf(row) ?? [];
+      return !kind || !printed || kind === printed;
+    }),
+  );
 }
 
 /* ---------------------------------------------------------------- import */
@@ -266,7 +290,7 @@ async function getInfoByReference(
   const cited = hit.citation?.trim() ?? "";
   const info: RefItem = {
     source: "cnki",
-    type: "journalArticle",
+    type: databaseOf(hit)?.[1] ?? "journalArticle",
     identifiers: { CNKI: hit.url },
     url: hit.url,
     title: hit.title,
