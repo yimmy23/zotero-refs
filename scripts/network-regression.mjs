@@ -1295,6 +1295,20 @@ test("requests leave only from the files that keep the limits", async () => {
   assert.deepEqual(found.sort(), may);
 });
 
+test("nothing that has to outlive a window is made by one", async () => {
+  const src = path.join(root, "src");
+  const name = String.raw`(?:XMLHttpRequest|AbortController|fetch)\b`;
+  const byWindow = new RegExp(
+    String.raw`\b(?:\w*[wW]in(?:dow)?|main|view|defaultView)\)?[!?]?\.${name}|getMainWindow\(\)[^;]{0,20}\.${name}|${name}[^;]{0,40}getMainWindow\(\)`,
+  );
+  const found = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .filter((file) =>
+      byWindow.test(readFileSync(path.join(src, file), "utf8")),
+    );
+  assert.deepEqual(found, []);
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

@@ -74,10 +74,12 @@ function environment(engine = boundaries) {
   };
   const session = compile(
     "src/pdf/parserSession.ts",
-    { "../utils/window": timerAPI },
+    {
+      "../kit/lasting": { lasting: () => ({ AbortController }) },
+      "../utils/window": timerAPI,
+    },
     {
       Date: { now: () => now },
-      Zotero: { getMainWindow: () => ({ AbortController }) },
     },
   );
   const parser = compile(

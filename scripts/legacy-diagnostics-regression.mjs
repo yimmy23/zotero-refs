@@ -48,6 +48,7 @@ const text = compile("src/core/text.ts");
 const grouped = compile("src/pdf/groupedReferences.ts");
 const groupedStudy = compile("src/pdf/groupedStudyReferences.ts");
 const session = compile("src/pdf/parserSession.ts", {
+  "../kit/lasting": {},
   "../utils/window": { setTimeout, clearTimeout },
 });
 const parser = compile(

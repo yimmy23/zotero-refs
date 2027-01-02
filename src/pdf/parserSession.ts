@@ -1,3 +1,4 @@
+import { lasting } from "../kit/lasting";
 import { setTimeout, clearTimeout } from "../utils/window";
 
 export interface PDFReadOptions {
@@ -168,7 +169,7 @@ export class PDFReadSession {
     let timer: number | undefined;
     let controller: AbortController | undefined;
     try {
-      controller = new (Zotero.getMainWindow().AbortController)();
+      controller = new (lasting().AbortController)();
       const timeout = new Promise<undefined>((resolve) => {
         timer = setTimeout(() => resolve(undefined), budget);
       });
