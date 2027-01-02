@@ -130,6 +130,8 @@ export function namesOf(
     return [spot.x - reach, spot.y - reach, spot.x + reach, spot.y + reach];
   });
   const left = Math.min(...chart.years.map((room) => room.left));
+  // A name is on the side that the line to the paper itself doesn't leave from.
+  const own = chart.spots.find(({ dot }) => !dot.relation)?.x ?? left;
   const names: Array<Name> = [];
   for (const { spot, text, ...name } of wanted) {
     if (names.length >= most) break;
@@ -138,14 +140,13 @@ export function namesOf(
     const high = size * 1.15;
     const reach = reachOf(spot) + 2;
     const { x, y } = spot;
-    const box = (
-      [
-        [x + reach, y - high / 2],
-        [x - reach - wide, y - high / 2],
-        [x - wide / 2, y - reach - high],
-        [x - wide / 2, y + reach],
-      ] as const
-    )
+    const after = [x + reach, y - high / 2] as const;
+    const before = [x - reach - wide, y - high / 2] as const;
+    const box = [
+      ...(x < own ? [before, after] : [after, before]),
+      [x - wide / 2, y - reach - high] as const,
+      [x - wide / 2, y + reach] as const,
+    ]
       .map(([a, b]): Box => [a, b, a + wide, b + high])
       .find(
         (one) =>
