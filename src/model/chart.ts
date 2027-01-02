@@ -169,7 +169,8 @@ export function namesOf(
           !taken.some((other) => meet(one, other)),
       );
     if (!box) continue;
-    taken.push(box);
+    // Two names in a row are not one name.
+    taken.push([box[0] - size / 2, box[1], box[2] + size / 2, box[3]]);
     names.push({ spot, text, x: box[0] + 1, y: box[3] - size * 0.28 });
   }
   return names;

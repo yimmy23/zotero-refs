@@ -360,12 +360,16 @@ export class Pane implements SheetHost {
   }
 
   private help() {
+    const { scroller } = this;
+    const atStart = !scroller.scrollTop;
     setPref("rowHelpSeen", true);
     this.notices.show("help", {
       kind: "info",
       text: getString("how-to-text"),
       closable: true,
     });
+    // It comes with the first rows, and those are to be read along with it.
+    if (atStart) scroller.scrollTop = 0;
   }
 
   // ---------- the card ----------

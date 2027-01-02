@@ -560,8 +560,15 @@ await runPanes([
       const app = await pane({ prefs: { [seen]: false } });
       await app.side.show(app.host);
       assert.deepEqual(app.notices(), []);
+      // The pointer is on the list, which a notice moves down.
+      const scroller = app.part(".refs-scroller");
+      scroller.matches = (selector) => selector === ":hover";
+      scroller.getBoundingClientRect = () => ({
+        top: app.notices().length * 45,
+      });
       await until(() => app.notices().length === 1);
       assert.match(app.notices()[0], /^单击查看详情/);
+      assert.equal(scroller.scrollTop, 0, "the first row is still in sight");
       assert.equal(app.Zotero.Prefs.get(seen, true), true);
       app.click(app.part(".refs-notice button"));
       await app.side.show(app.other);
