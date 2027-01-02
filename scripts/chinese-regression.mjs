@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
-import { URL } from "node:url";
+import { URL, URLSearchParams } from "node:url";
 import { runAll, screen } from "./lib/screen.mjs";
 
 /**
  * Chinese papers, most of which have no DOI: who is asked about them, and
  * which of several papers with one title is the cited one. The papers are
- * made up; the result page has the form of CNKI's. No network.
+ * made up; their records have the form of CNKI and NCPSSD. No network.
  */
 const MODULES = {
   actions: "ui/actions",
   importer: "core/importer",
   info: "model/paperInfo",
   library: "core/libmatch",
+  limits: "kit/limits",
+  popup: "core/popupMetadata",
   registry: "sources/index",
   saved: "model/answers",
   printed: "core/text",
+  words: "ui/paperText",
 };
 
 const TITLE = "教育公平视角下的高等教育资源配置研究";
@@ -50,20 +53,62 @@ const resultPage = (papers) =>
     )
     .join("")}</tbody></table>`;
 
+const ABSTRACT =
+  "本文以2003—2013年的省级数据为样本，讨论了教育公平与高等教育资源配置的关系（P<0.05）。";
+
+/** One record of NCPSSD with what Refs reads and some of the rest. */
+const record = (more = {}) => ({
+  id: "JYYJ2015012012",
+  title: TITLE,
+  ik_title: `<font color='red'><b>${TITLE}</b></font>`,
+  creator: "张三[1,2];李四[2]",
+  creator_auto: ["张三[1,2];李四[2]", "ZHANG San;LI Si"],
+  cbw_name: "某某大学学报：教育科学版",
+  issn: "1000-0000",
+  years: "2015",
+  vol: "036",
+  num: "12",
+  beginpage: "101",
+  endpage: "108",
+  remark: ABSTRACT,
+  type: "中文期刊文章",
+  tab_name: "journalArticle",
+  doi: "10.13000/j.cnki.made.up",
+  pdfurl: null,
+  ...more,
+});
+
+const PAGE =
+  "https://www.ncpssd.cn/Literature/articleinfo?id=JYYJ2015012012&type=journalArticle&typename=%E4%B8%AD%E6%96%87%E6%9C%9F%E5%88%8A%E6%96%87%E7%AB%A0";
+
+const found = (...rows) => ({
+  result: true,
+  code: 200,
+  succee: true,
+  data: { total: rows.length, pages: 1, currentPage: 0, rows },
+});
+
 /**
  * The web. `cnki`: the papers on its result page, or the status with which it
- * refuses; without either it answers with a captcha, as it likes to. `rest`:
- * all other addresses, which know nothing unless a test says so.
+ * refuses; without either it answers with a captcha, as it likes to. `ncpssd`:
+ * its whole answer. `rest`: all other addresses, which know nothing unless a
+ * test says so.
  */
-function web({ cnki, rest } = {}) {
+function web({ cnki, ncpssd = found(), abstract, rest } = {}) {
   const calls = [];
   const http = async (address, settings = {}) => {
     const url = new URL(address);
     calls.push({ host: url.hostname, address, settings });
+    if (url.hostname === "www.ncpssd.cn")
+      return typeof ncpssd === "function"
+        ? ncpssd()
+        : { status: 200, response: ncpssd };
     if (!url.hostname.endsWith(".cnki.net"))
       return (await rest?.(url)) ?? { status: 404 };
     if (typeof cnki === "number") return { status: cnki };
-    const answer = /brief/i.test(url.pathname) && cnki && resultPage(cnki);
+    const answer = !/brief/i.test(url.pathname)
+      ? abstract && `<div id="ChDivSummary">${abstract}</div>`
+      : cnki && resultPage(cnki);
     return { status: 200, response: answer || "<title>captcha</title>" };
   };
   const hosts = () => [...new Set(calls.map(({ host }) => host))];
@@ -116,6 +161,7 @@ const openPage = async (app, ref) => {
 };
 
 const CNKI = ["kns.cnki.net", "chn.oversea.cnki.net"];
+const NCPSSD = "www.ncpssd.cn";
 
 const tests = [
   [
@@ -125,7 +171,7 @@ const tests = [
       const ref = app.printed.refTextToInfo(SHORT);
       assert.equal(ref.title, "教育公平研究");
       await answers(app, ref);
-      assert.deepEqual(app.http.hosts(), CNKI);
+      assert.deepEqual(app.http.hosts(), [...CNKI, NCPSSD]);
     },
   ],
   [
@@ -137,7 +183,7 @@ const tests = [
       // Each of them once: another try brings the captcha closer.
       assert.deepEqual(
         app.http.calls.map(({ host }) => host),
-        CNKI,
+        [...CNKI, NCPSSD],
       );
     },
   ],
@@ -208,8 +254,14 @@ const tests = [
         { authors: "张三", year: 2018 },
         { authors: "张三", year: 2015, title: `${TITLE}综述` },
       ];
-      const app = await open({ cnki: others });
+      const ncpssd = found(
+        ...others.map(({ authors: creator, year: years, title = TITLE }) =>
+          record({ creator, years: `${years}`, title }),
+        ),
+      );
+      const app = await open({ cnki: others, ncpssd });
       assert.deepEqual(await answers(app, cited()), []);
+      assert.equal(app.http.asked(NCPSSD).length, 1);
       assert.deepEqual(await add(app, cited()), []);
       assert.deepEqual(await openPage(app, cited()), []);
     },
@@ -312,12 +364,15 @@ const tests = [
   [
     "a Chinese paper is found by its title if nobody knows its DOI",
     async () => {
-      const app = await open({ cnki: NAMESAKES });
+      const app = await open({ cnki: NAMESAKES, ncpssd: found(record()) });
       const ref = cited({ identifiers: { DOI: "10.13000/j.cnki.unknown" } });
-      assert.deepEqual(authorsOf(await answers(app, ref)), ["张三 李四"]);
+      assert.deepEqual(authorsOf(await answers(app, ref)), [
+        "张三 李四",
+        "张三 李四",
+      ]);
       const hosts = app.http.hosts();
       assert.equal(hosts[0], "api.openalex.org");
-      assert.equal(hosts.at(-1), CNKI[0]);
+      assert.deepEqual(hosts.slice(-2), [CNKI[0], NCPSSD]);
       // The card keeps what CNKI says, though that names no DOI.
       const { info } = await look(await open({ cnki: NAMESAKES }), ref);
       assert.equal(info.citationCount, 3);
@@ -327,6 +382,204 @@ const tests = [
       const english = await open();
       await answers(english, other);
       assert.ok(!english.http.hosts().some((host) => /cn/.test(host)));
+    },
+  ],
+  [
+    "NCPSSD is asked once, in its own words and as nobody in particular",
+    async () => {
+      const app = await open({ ncpssd: () => ({ status: 503 }) });
+      const title = `“双减”与"教育\\公平"的关系研究（2020年）`;
+      await answers(app, cited({ title }));
+      const calls = app.http.asked(NCPSSD);
+      assert.equal(calls.length, 1, "and not again when it is out of order");
+      const [{ address, settings }] = calls;
+      assert.equal(address, "https://www.ncpssd.cn/searchHandler/search");
+      assert.deepEqual(Object.fromEntries(new URLSearchParams(settings.body)), {
+        search: `(IKTE="“双减”与 教育 公平 的关系研究（2020年）")`,
+        pageNum: "1",
+        pageSize: "10",
+        sType: "0",
+      });
+      assert.equal(settings.credentials, undefined);
+      assert.deepEqual(Object.keys(settings.headers), ["Content-Type"]);
+      const { atOnce, every } = app.limits.limitOf(address);
+      assert.deepEqual([atOnce, every], [1, 1000]);
+    },
+  ],
+  [
+    "a record of NCPSSD becomes a paper with everything it says",
+    async () => {
+      const read = async (more) =>
+        (
+          await answers(await open({ ncpssd: found(record(more)) }), cited())
+        )[0];
+      assert.deepEqual(await read(), {
+        source: "ncpssd",
+        type: "journalArticle",
+        // One of ten was never registered, and nobody else knows the others.
+        identifiers: {},
+        url: PAGE,
+        title: TITLE,
+        authors: ["张三", "李四"],
+        primaryVenue: "某某大学学报(教育科学版)",
+        issn: "1000-0000",
+        year: "2015",
+        volume: "36",
+        issue: "12",
+        pages: "101-108",
+        abstract: ABSTRACT,
+      });
+      const bare = await read({
+        creator: "张三 李四",
+        cbw_name: "课程．教材．教法",
+        issn: null,
+        vol: "000",
+        num: "Z2",
+        endpage: null,
+        remark: null,
+      });
+      assert.deepEqual(bare.authors, ["张三", "李四"]);
+      assert.equal(bare.primaryVenue, "课程·教材·教法");
+      assert.deepEqual(
+        [bare.volume, bare.issue, bare.pages, bare.abstract, bare.issn],
+        [undefined, "Z2", "101", undefined, undefined],
+      );
+      const short = await read({
+        creator: "张三[1];John Smith[2]",
+        beginpage: "29",
+        endpage: "29",
+      });
+      assert.deepEqual(short.authors, ["张三", "John Smith"]);
+      assert.equal(short.pages, "29");
+      // One of its records has "杨 静 杨静" for one person.
+      const spaced = await read({ creator: "张 三 张三 李小四" });
+      assert.deepEqual(spaced.authors, ["张三", "李小四"]);
+      assert.deepEqual((await read({ creator: "张 三;李 四" })).authors, [
+        "张三",
+        "李四",
+      ]);
+    },
+  ],
+  [
+    "whatever else NCPSSD sends is no paper and no error",
+    async () => {
+      for (const ncpssd of [
+        null,
+        {},
+        [],
+        "<html>维护中</html>",
+        { code: 500, data: null },
+        { data: { rows: {} } },
+        found(null, 7, "x", {}, { title: TITLE }),
+        found(record({ type: "学位论文" })),
+        found(record({ id: "1&type=x#" })),
+        found(record({ id: undefined })),
+        found(record({ title: { text: TITLE } })),
+      ]) {
+        const app = await open({ ncpssd });
+        assert.deepEqual(await answers(app, cited()), []);
+        assert.equal(app.http.asked(NCPSSD).length, 1);
+      }
+    },
+  ],
+  [
+    "the card asks NCPSSD for what CNKI left out, and says so",
+    async () => {
+      const cnki = NAMESAKES.slice(1, 2);
+      const card = async (options) => {
+        const app = await open({ ncpssd: found(record()), ...options });
+        const { info, abstractSource } = await look(app);
+        return {
+          info: plain(info),
+          from: abstractSource && app.words.sourceName(abstractSource),
+          asked: app.http.asked(NCPSSD).length,
+        };
+      };
+      // A captcha in place of the page that has the abstract.
+      const both = await card({ cnki });
+      assert.equal(both.info.abstract, ABSTRACT);
+      assert.equal(both.from, "国家哲学社会科学文献中心");
+      assert.equal(both.asked, 1);
+      assert.equal(both.info.citationCount, 3);
+      assert.equal(both.info.primaryVenue, "教育研究");
+      assert.equal(both.info.url, "https://kns.cnki.net/paper?v=0");
+
+      const alone = await card({});
+      assert.equal(alone.info.abstract, ABSTRACT);
+      assert.equal(alone.info.url, PAGE);
+
+      const enough = await card({ cnki, abstract: "摘要来自知网。" });
+      assert.equal(enough.info.abstract, "摘要来自知网。");
+      assert.equal(enough.asked, 0);
+
+      // Many papers have no number there, and NCPSSD has none of anybody.
+      const [{ cited: _, ...uncounted }] = cnki;
+      const described = { cnki: [uncounted], abstract: "摘要来自知网。" };
+      const uncited = await card(described);
+      assert.equal(uncited.info.citationCount, undefined);
+      assert.equal(uncited.asked, 0);
+
+      // Its Chinese record comes before what others made of it.
+      const { popup } = await open();
+      const info = (source, authors) => ({
+        kind: "remote",
+        info: { ...cited({ authors }), source, abstract: source },
+      });
+      const merged = popup.mergePopupMetadata(cited({ authors: [] }), [
+        info("openalex", ["Zhang San"]),
+        info("ncpssd", ["张三"]),
+      ]);
+      assert.equal(merged.abstractSource, "ncpssd");
+      assert.deepEqual(plain(merged.info.authors), ["张三"]);
+    },
+  ],
+  [
+    "the library gets volume, issue and pages where CNKI can't be read",
+    async () => {
+      const app = await open({ cnki: NAMESAKES, ncpssd: found(record()) });
+      const [item, ...more] = await add(app, cited());
+      assert.deepEqual(more, []);
+      assert.deepEqual(plain(item.fields), {
+        title: TITLE,
+        date: "2015",
+        publicationTitle: "某某大学学报(教育科学版)",
+        volume: "36",
+        issue: "12",
+        pages: "101-108",
+        abstractNote: ABSTRACT,
+        url: PAGE,
+      });
+      assert.deepEqual(
+        plain(item.creators).map(({ lastName }) => lastName),
+        ["张三", "李四"],
+      );
+    },
+  ],
+  [
+    "a whole list is added without NCPSSD, which forbids reading in bulk",
+    async () => {
+      const added = async (...refs) => {
+        const app = await open({ ncpssd: found(record()) });
+        const host = app.paper({ title: "Host" }, { pdf: false });
+        const target = { libraryID: 1, host };
+        const { added } = await app.importer.importPapers(target, refs);
+        return [added.length, app.http.asked(NCPSSD).length];
+      };
+      assert.deepEqual(await added(cited()), [1, 1]);
+      const other = cited({ title: `${TITLE}综述` });
+      assert.deepEqual(await added(cited(), other), [0, 0]);
+
+      const app = await open({ ncpssd: found(record()) });
+      const host = app.paper({ title: "Host" }, { pdf: false });
+      await app.importer.importAll(host, [cited()], undefined, () => {});
+      assert.equal(app.http.asked(NCPSSD).length, 0);
+    },
+  ],
+  [
+    "the page at NCPSSD opens if CNKI has none",
+    async () => {
+      const app = await open({ ncpssd: found(record()) });
+      assert.deepEqual(await openPage(app, cited()), [PAGE]);
     },
   ],
 ];

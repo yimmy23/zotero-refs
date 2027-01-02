@@ -399,7 +399,7 @@ async function importerFixture(overrides = {}) {
         "export const libraryIndex={match:async()=>undefined,updateItem:()=>{}}; export const isRelated=()=>false;",
       "../utils/locale": "export const getString=(key)=>key;",
       "../sources":
-        "export const sources={cnki:{getInfoByReference:(...args)=>mocks.cnkiInfo(...args)}}; export const resolveDOIByTitle=(...args)=>mocks.resolveDOI(...args);",
+        "export const sources={cnki:{getInfoByReference:(...args)=>mocks.cnkiInfo(...args)},ncpssd:{getInfoByReference:async()=>null}}; export const resolveDOIByTitle=(...args)=>mocks.resolveDOI(...args);",
       "../sources/cnki":
         "export const findInCNKI=(...args)=>mocks.search(...args); export const importCNKIItem=(...args)=>mocks.cnkiImport(...args);",
     },

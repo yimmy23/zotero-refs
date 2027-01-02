@@ -99,14 +99,17 @@ export function watchPaper(ref: RefItem, watcher: Watcher): () => void {
   };
 }
 
-/** What the card and the row show. Who knows it all isn't asked again. */
-function isEnough(ref: RefItem): boolean {
+/**
+ * What the card and the row show. Who knows it all isn't asked again.
+ * Without `counts` it is enough if only the number of citations is missing.
+ */
+function isEnough(ref: RefItem, counts = true): boolean {
   const { info } = infoOf(ref);
   return !!(
     info.title &&
     info.authors.length &&
     info.abstract &&
-    info.citationCount !== undefined
+    (!counts || info.citationCount !== undefined)
   );
 }
 
@@ -140,7 +143,8 @@ async function ask(ref: RefItem, known: Known) {
     known.sought.clear();
     let first = !fresh;
     for (const question of infoCandidates(ref).thunks) {
-      if (!known.watchers.size || (!first && isEnough(ref))) break;
+      if (!known.watchers.size) break;
+      if (!first && isEnough(ref, question.counts)) break;
       first = false;
       await Promise.race([hear(ref, known, question), patience()]);
     }

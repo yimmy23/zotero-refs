@@ -14,6 +14,8 @@ export type SourceID =
   | "pubmed"
   | "europepmc"
   | "cnki"
+  /** 国家哲学社会科学文献中心, www.ncpssd.cn */
+  | "ncpssd"
   /** answers 410 since 2026 and is not asked; saved answers still name it */
   | "readpaper"
   | "connectedpapers"
@@ -64,6 +66,10 @@ export interface RefItem {
   primaryVenue?: string;
   /** The journal as it abbreviates itself. */
   venueShort?: string;
+  volume?: string;
+  issue?: string;
+  /** As printed, "101-108"; `page` below is one of the PDF. */
+  pages?: string;
   issn?: string;
   /** which source produced this metadata */
   source?: SourceID;
@@ -209,6 +215,7 @@ export const SOURCE_NAME: Record<string, string> = {
   connectedpapers: "Connected Papers",
   cnki: "CNKI",
   CNKI: "CNKI",
+  ncpssd: "国家哲学社会科学文献中心",
   arxiv: "arXiv",
   arXiv: "arXiv",
   zotero: "Zotero",

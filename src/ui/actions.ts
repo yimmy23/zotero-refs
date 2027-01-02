@@ -19,7 +19,7 @@ import { beginWork, holdingOf, isWorking, takeStock } from "../model/holdings";
 import { isCurrent } from "../model/list";
 import type { PaperList } from "../model/list";
 import { showInPDF } from "../pdf/locate";
-import { resolveDOIByTitle } from "../sources";
+import { resolveDOIByTitle, sources } from "../sources";
 import { findInCNKI } from "../sources/cnki";
 import { getString } from "../utils/locale";
 import {
@@ -158,7 +158,13 @@ function pageOf(ref: RefItem, item?: Zotero.Item): string | undefined {
 
 async function searchPage(ref: RefItem): Promise<string | undefined> {
   const title = ref.title || ref.text || "";
-  if (isChinese(title)) return (await findInCNKI({ ...ref, title }))?.url;
+  if (isChinese(title)) {
+    const cited = { ...ref, title };
+    const found =
+      (await findInCNKI(cited)) ??
+      (await sources.ncpssd.getInfoByReference!(cited));
+    return found?.url;
+  }
   const DOI = ref.title && (await resolveDOIByTitle(ref));
   return DOI ? identifiersToURL({ DOI }) : undefined;
 }

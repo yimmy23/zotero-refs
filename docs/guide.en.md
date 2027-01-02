@@ -123,7 +123,7 @@ Right-click one paper or several:
 
 **More → Add all to library** first says how many papers there are and where they go. You can stop it, and what was added stays. Retracted papers are marked in red and ask again before they are added.
 
-Most Chinese papers have no DOI. Refs looks for them in CNKI by title, first author and year, and adds none that it can't tell for sure.
+Most Chinese papers have no DOI. Refs looks for them by title, first author and year, and adds none that it can't tell for sure. It asks CNKI first. Where CNKI leaves something out, the one paper that you look at, open or add is also looked up at [NCPSSD (国家哲学社会科学文献中心)](https://www.ncpssd.cn/), which adds the abstract, issue and pages. NCPSSD mostly holds journals of the social sciences, and its full texts need an account there. It isn't asked when you add several papers at once.
 
 <a id="correct"></a>
 

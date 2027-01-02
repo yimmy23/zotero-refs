@@ -22,6 +22,7 @@ import { arxiv } from "./arxiv";
 import { cnki } from "./cnki";
 import { connectedpapers } from "./connectedpapers";
 import { crossref } from "./crossref";
+import { ncpssd } from "./ncpssd";
 import { openalex } from "./openalex";
 import { pubmed } from "./pubmed";
 import { semanticscholar } from "./semanticscholar";
@@ -33,6 +34,7 @@ export const sources = {
   arxiv,
   pubmed,
   cnki,
+  ncpssd,
   connectedpapers,
 } satisfies Record<string, MetaSource>;
 
@@ -46,13 +48,16 @@ export type { CitedWorks } from "./openalex";
 
 export type According = "arXiv" | "DOI" | "PMID" | "Title";
 
+/** One of those who can be asked. `counts`: false if it knows no citations. */
+export type Question = (() => Promise<RefItem | null>) & { counts?: false };
+
 /**
  * Who can be asked about a paper, in the order in which to ask: who knows
  * most and costs least comes first.
  */
 export function infoCandidates(ref: RefItem): {
   according: According;
-  thunks: Array<() => Promise<RefItem | null>>;
+  thunks: Question[];
 } {
   const ids = ref.identifiers;
   const title = ref.title || ref.text || "";
@@ -60,8 +65,16 @@ export function infoCandidates(ref: RefItem): {
     const info = await lookup();
     return info && titlesMatch(info.title, title) ? info : null;
   };
-  const chinese = isChinese(title)
-    ? [exact(() => cnki.getInfoByReference!({ ...ref, title }))]
+  const cited = { ...ref, title };
+  // CNKI goes first: it has most of them, and says how often they are cited.
+  const chinese: Question[] = isChinese(title)
+    ? [
+        exact(() => cnki.getInfoByReference!(cited)),
+        Object.assign(
+          exact(() => ncpssd.getInfoByReference!(cited)),
+          { counts: false as const },
+        ),
+      ]
     : [];
   if (ids.arXiv) {
     const arXiv = ids.arXiv;

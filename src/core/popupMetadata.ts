@@ -58,6 +58,7 @@ const ORDER: SourceID[] = [
   "crossref",
   "arxiv",
   "cnki",
+  "ncpssd",
   "semanticscholar",
   "openalex",
   "readpaper",
