@@ -198,7 +198,7 @@ const tests = [
       assert.equal(question.title, "把 8 篇加入文库？");
       assert.equal(question.yes, "加入 8 篇");
       assert.deepEqual(question.text.split("\n"), [
-        "会放进“免疫治疗”，并与本文关联。",
+        "将加入“免疫治疗”，并与本文关联。",
         "PDF 按 Zotero 的设置下载。可以中途停止，已加入的会保留。",
         "其中 1 篇已撤稿。",
       ]);
