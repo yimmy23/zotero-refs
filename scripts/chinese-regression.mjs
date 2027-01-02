@@ -513,7 +513,7 @@ const tests = [
       assert.equal(enough.asked, 0);
 
       // Many papers have no number there, and NCPSSD has none of anybody.
-      const [{ cited: _, ...uncounted }] = cnki;
+      const uncounted = { ...cnki[0], cited: "" };
       const described = { cnki: [uncounted], abstract: "摘要来自知网。" };
       const uncited = await card(described);
       assert.equal(uncited.info.citationCount, undefined);
