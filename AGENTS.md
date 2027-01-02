@@ -8,7 +8,7 @@ Contract for any change: `npm run check` and `npm run lint:check` pass, the plug
 
 ```bash
 npm run build     # production xpi -> .scaffold/build/refs.xpi (also runs tsc)
-npm run check     # the shared kit, the build and every offline test
+npm run check     # the shared kit, the record of failures, the build and every offline test
 npm start         # dev build + hot reload in an ISOLATED Zotero profile
 ```
 
@@ -80,13 +80,22 @@ npm start         # dev build + hot reload in an ISOLATED Zotero profile
 
 1. bump `version` in `package.json` (semver) → `npm run build` (emits `refs.xpi` + `update.json` with the hash)
    Versions from 2.0 need Zotero 10. `zotero-plugin.config.ts` therefore keeps the entry of 1.5.1 in the feed: without it, Zotero 7 to 9 users of an older version are offered nothing.
-2. `gh release create vX.Y.Z .scaffold/build/refs.xpi --title "Refs X.Y.Z" --notes "…"`
-3. `gh release upload release .scaffold/build/update.json .scaffold/build/update-beta.json --clobber`
-4. verify: `curl -sL <update_url>` shows the new version; in the dev profile install the previous xpi and run `AddonManager` `findUpdates` → `updateAvailable` (see session notes for the probe).
+2. `npm run eyes` writes the short list of what has to be looked at in this version. Go through it in Zotero 10 and 11, tick it off, and don't release before `npm run eyes -- --check` passes.
+3. `gh release create vX.Y.Z .scaffold/build/refs.xpi --title "Refs X.Y.Z" --notes "…"`
+4. `gh release upload release .scaffold/build/update.json .scaffold/build/update-beta.json --clobber`
+5. verify: `curl -sL <update_url>` shows the new version; in the dev profile install the previous xpi and run `AddonManager` `findUpdates` → `updateAvailable` (see session notes for the probe).
 
-## Testing checklist for non-trivial changes
+## Failures, and how the next one is caught
 
-Run in the dev instance via the eval endpoint: select a DOI-bearing item → the section fills; click a row → details appear with links; `+` imports the CORRECT item and relates it bidirectionally; Cited by pages without duplicates; the trail page opens both with and without Zest and follows the selection; `Zotero.getErrors(true)` shows nothing from the plugin. Look at it in both themes and in a pane 300 px wide. For new strings, restart and verify that no raw message id leaks into the UI.
+[docs/failures.zh-CN.md](docs/failures.zh-CN.md) has every failure so far by its kind: what it looked like, why, how it was noticed and which test holds it. Read the kind you are about to touch. `npm run failures`, part of `npm run check`, refuses a case without a test that exists and runs. Zest has the same file and the same check.
+
+When something was wrong:
+
+1. Write the test first and see it fail on the old code by an **assertion**. A missing file or export proves nothing. For code that is already fixed: `git worktree add /tmp/old <commit>^`, link `node_modules`, copy today's `scripts/*-regression.mjs` and `scripts/lib` over it and run that one file.
+2. Look for the same mistake elsewhere, in this plugin and in Zest. If the check of its kind (都查) would not have caught it, widen that check: it should go through all sections, columns, sources or languages, not through the one that failed.
+3. Add the case. What only eyes can judge goes into 发布前看 of its kind, in one line. What a test holds does not.
+
+A new feature is looked at by itself, in a library of some thousand papers with real answers from the sources. After a change to what is shown, look at it in the dev instance in both themes and in a pane 300 px wide; `Zotero.getErrors(true)` shows nothing from the plugin.
 
 ## Review repair contracts
 

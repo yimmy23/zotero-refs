@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import console from "node:console";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout, clearTimeout, setImmediate } from "node:timers";
@@ -1106,6 +1107,28 @@ test("Zest's requests and back-offs count as well, and no e-mail is made up", as
   );
   assert.equal(quiet.ok, false);
   assert.equal(f.calls.length, 0);
+});
+
+test("requests leave only from the files that keep the limits", async () => {
+  // The first has the queues and pauses of every source. The others ask
+  // one service each, for a click: the sign-in of CNKI, the test of a key
+  // and the AI review.
+  const may = [
+    "core/http.ts",
+    "modules/apiTest.ts",
+    "pdf/reviewProvider.ts",
+    "sources/cnki.ts",
+  ];
+  const src = path.join(root, "src");
+  const found = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .filter((file) =>
+      /HTTP\.request\(|\bfetch\(|new XMLHttpRequest|sendBeacon/.test(
+        readFileSync(path.join(src, file), "utf8"),
+      ),
+    )
+    .map((file) => file.replaceAll(path.sep, "/"));
+  assert.deepEqual(found.sort(), may);
 });
 
 let failed = 0;

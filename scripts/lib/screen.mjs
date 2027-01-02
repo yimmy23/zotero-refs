@@ -29,6 +29,8 @@ export const defaultPrefs = () =>
   );
 
 const bundles = new Map();
+/** Their timers would keep a finished test file waiting for a minute. */
+const windows = new Set();
 
 async function compile(modules) {
   const key = JSON.stringify(modules);
@@ -60,6 +62,7 @@ export async function screen(modules, options = {}) {
     runScripts: "outside-only",
     pretendToBeVisual: true,
   });
+  windows.add(window);
   const set = stage(window, {
     ...options,
     prefs: { ...defaultPrefs(), ...options.prefs },
@@ -142,15 +145,20 @@ export async function screen(modules, options = {}) {
 
 /** A small runner: one line for each check, and the first failure ends it. */
 export async function runAll(tests, only = process.argv[2]) {
-  for (const [name, run] of tests) {
-    if (only && !name.includes(only)) continue;
-    try {
-      await run();
-      console.log(`ok - ${name}`);
-    } catch (error) {
-      console.error(`not ok - ${name}`);
-      throw error;
+  try {
+    for (const [name, run] of tests) {
+      if (only && !name.includes(only)) continue;
+      try {
+        await run();
+        console.log(`ok - ${name}`);
+      } catch (error) {
+        console.error(`not ok - ${name}`);
+        throw error;
+      }
     }
+  } finally {
+    for (const window of windows) window.close();
+    windows.clear();
   }
 }
 

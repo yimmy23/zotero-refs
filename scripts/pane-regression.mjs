@@ -158,13 +158,7 @@ await runPanes([
       const app = await loaded();
       const { body, box } = app.section;
       const details = body.closest("item-details");
-      // as Zotero nests them: what scrolls, the section, its foldable part
-      const holder = body.ownerDocument.createElement(
-        "item-pane-custom-section",
-      );
-      box.replaceWith(holder);
-      holder.append(box);
-      const scroller = holder.parentElement;
+      const scroller = box.parentElement.parentElement;
       details._minScrollHeight = 0;
       for (const [name, value] of [
         ["scrollTop", 1500],
@@ -177,6 +171,45 @@ await runPanes([
       box.removeAttribute("open");
       await app.section.toggle(false);
       assert.equal(details._minScrollHeight, 2200);
+    },
+  ],
+  [
+    "a list that comes late moves nothing below its section, in any of them",
+    async () => {
+      const app = await pane();
+      const watched = new Map();
+      // Before the side pane is made, as in Zotero.
+      app.window.ResizeObserver = class {
+        constructor(run) {
+          this.run = run;
+        }
+        observe(element) {
+          watched.set(element, this.run);
+        }
+        disconnect() {}
+      };
+      const { side } = app.open();
+      assert.ok(side.sections.length);
+      for (const { paneID, box } of side.sections) {
+        const holder = box.parentElement;
+        const scroller = holder.parentElement;
+        let height = 100;
+        let scrolled = 0;
+        Object.defineProperty(scroller, "clientHeight", { value: 700 });
+        scroller.getBoundingClientRect = () => ({ top: 0, bottom: 700 });
+        scroller.scrollBy = ({ top }) => (scrolled += top);
+        // It begins above what is in view, and ends there, too.
+        holder.getBoundingClientRect = () => ({
+          top: -500,
+          bottom: height - 500,
+          height,
+        });
+        assert.ok(watched.has(holder), `${paneID} is watched`);
+        watched.get(holder)();
+        height = 900;
+        watched.get(holder)();
+        assert.equal(scrolled, 800, paneID);
+      }
     },
   ],
   [
