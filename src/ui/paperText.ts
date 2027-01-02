@@ -33,9 +33,12 @@ export const printedOf = (ref: RefItem) => formatCitationText(rawOf(ref));
 export const authorYear = ({ authors, year }: RefItem) =>
   [authorFamilyName(authors?.[0]), year].filter(Boolean).join(" ");
 
-/** As short as it is known: the item, the journal itself, another item. */
-export function journalOf(ref: RefItem): string {
-  const { primaryVenue = "", venueShort } = ref;
+/**
+ * As short as it is known: the item, the journal itself, another item.
+ * `known` is what the sources say about the paper.
+ */
+export function journalOf(ref: RefItem, known = ref): string {
+  const { primaryVenue = "", venueShort } = known;
   const own = holdingOf(ref)?.item?.getField("journalAbbreviation");
   return (
     String(own || "") ||

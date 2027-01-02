@@ -83,7 +83,6 @@ export function keepBelow(body: Element): () => void {
     if (pressed === section || section.contains(doc.activeElement))
       return false;
     const view = scroller.getBoundingClientRect();
-    const own = section.getBoundingClientRect();
     if (pressed && pressed.parentElement === scroller) {
       const { top, bottom } = pressed.getBoundingClientRect();
       const all = [...scroller.children];
@@ -91,12 +90,42 @@ export function keepBelow(body: Element): () => void {
       if (below && top - grown < view.bottom && bottom - grown > view.top)
         return true;
     }
+    const own = section.getBoundingClientRect();
     return own.top < view.top && own.bottom - grown < view.bottom;
+  };
+  /** Scrolls on by what was added. */
+  const follow = (grown: number) => {
+    // Room kept free at the end took up what was added: there has to be more.
+    keepRoom(scroller.scrollTop + grown + scroller.clientHeight);
+    scroller.scrollBy({ top: grown, behavior: "instant" });
+  };
+  /** The pane has to be at least this long. */
+  const keepRoom = (room: number) => {
+    const { _minScrollHeight: kept } = details;
+    if (typeof kept === "number" && kept < room && scroller.scrollHeight < room)
+      details._minScrollHeight = room;
+  };
+  /**
+   * On the way to a section below this one: Zotero scrolls to where that was
+   * when the button was pressed. What follows this section stays in its place
+   * on screen, and the way goes on to where the section is now.
+   */
+  const steer = () => {
+    const all = [...scroller.children];
+    const target = all.find((one) => one.getAttribute("data-pane") === wanted);
+    if (!target || all.indexOf(target) < all.indexOf(section)) return;
+    const grown = owed;
+    owed = 0;
+    const view = scroller.getBoundingClientRect();
+    if (section.getBoundingClientRect().bottom - grown < view.bottom)
+      follow(grown);
+    const away = target.getBoundingClientRect().top - view.top;
+    keepRoom(scroller.scrollTop + away + scroller.clientHeight);
+    scroller.scrollBy({ top: away, behavior: "smooth" });
   };
   const settle = () => {
     frame = undefined;
-    // On the way to a section: to move now would stop it halfway. Once it is
-    // there, the section may be elsewhere.
+    // On the way to a section. Once it is there, the section may be elsewhere.
     if (details._disableScrollHandler) {
       travelled = true;
       frame = win.requestAnimationFrame(settle);
@@ -110,12 +139,7 @@ export function keepBelow(body: Element): () => void {
       return;
     }
     if (!grown || !scroller.clientHeight || !moved(grown)) return;
-    // Room kept free at the end took up what was added: there has to be more.
-    const room = scroller.scrollTop + grown + scroller.clientHeight;
-    const { _minScrollHeight: kept } = details;
-    if (typeof kept === "number" && kept < room && scroller.scrollHeight < room)
-      details._minScrollHeight = room;
-    scroller.scrollBy({ top: grown, behavior: "instant" });
+    follow(grown);
   };
   const watcher = new win.ResizeObserver(() => {
     const now = section.getBoundingClientRect().height;
@@ -123,7 +147,9 @@ export function keepBelow(body: Element): () => void {
     if (!now) return;
     if (height) owed += now - height;
     height = now;
-    if (owed && frame === undefined) settle();
+    if (owed && wanted && details._disableScrollHandler) steer();
+    if ((owed || details._disableScrollHandler) && frame === undefined)
+      settle();
   });
   watcher.observe(section);
   scroller.addEventListener("mousedown", press, true);

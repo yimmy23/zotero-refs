@@ -67,6 +67,13 @@ function onMainWindowUnload(win: Window) {
   refs.closeWindow(win as unknown as _ZoteroTypes.MainWindow);
 }
 
+/** Zotero closes: only what isn't saved yet matters. */
+async function onQuit() {
+  addon.data.alive = false;
+  plugins()?.removeObserver(sweep);
+  await refs.quit(Zotero.Promise.delay(PATIENCE));
+}
+
 async function onShutdown() {
   addon.data.alive = false;
   plugins()?.removeObserver(sweep);
@@ -83,6 +90,7 @@ export default {
   onPageLoad: guard("trail.open", openPage),
   onStartup,
   onShutdown,
+  onQuit,
   onMainWindowLoad,
   onMainWindowUnload,
   /** called by addon/content/preferences.xhtml when it is shown */
