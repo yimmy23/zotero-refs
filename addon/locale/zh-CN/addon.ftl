@@ -337,6 +337,7 @@ translate-failed = 没有译成。请检查网络，或换一个翻译服务。
 translate-stop = 停止
 translate-switch = 换微软翻译
 translate-again = 重译
+translate-with = 用 { $source } 翻译
 card-notes = { $count } 条标注
 card-asking = 正在查询摘要…
 card-from = 来自 { $source }

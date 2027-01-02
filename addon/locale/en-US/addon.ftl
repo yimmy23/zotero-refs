@@ -346,6 +346,7 @@ translate-failed = Not translated. Check the connection, or choose another servi
 translate-stop = Stop
 translate-switch = Use Microsoft Translator
 translate-again = Translate again
+translate-with = Translate with { $source }
 card-notes =
     { $count ->
         [one] 1 annotation

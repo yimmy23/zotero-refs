@@ -334,6 +334,7 @@ translate-failed = 翻訳できませんでした。接続を確認するか、�
 translate-stop = 停止
 translate-switch = Microsoft 翻訳を使う
 translate-again = 翻訳し直す
+translate-with = { $source } で翻訳
 card-notes = { $count } 件の注釈
 card-asking = 抄録を検索中…
 card-from = 出典：{ $source }

@@ -334,6 +334,7 @@ translate-failed = Nije prevedeno. Proverite vezu ili izaberite drugu uslugu.
 translate-stop = Zaustavi
 translate-switch = Koristi Microsoft Translator
 translate-again = Prevedi ponovo
+translate-with = Prevedi uz { $source }
 card-notes =
     { $count ->
         [one] { $count } beleška

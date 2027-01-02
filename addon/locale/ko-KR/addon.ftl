@@ -334,6 +334,7 @@ translate-failed = 번역하지 못했습니다. 연결을 확인하거나 다�
 translate-stop = 중지
 translate-switch = Microsoft 번역기 사용
 translate-again = 다시 번역
+translate-with = { $source }(으)로 번역
 card-notes = 주석 { $count }개
 card-asking = 초록을 찾는 중…
 card-from = 출처: { $source }

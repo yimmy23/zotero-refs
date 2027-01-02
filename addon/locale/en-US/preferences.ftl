@@ -23,7 +23,7 @@ pref-translateService = Translation service
 pref-translate-auto = Automatic
 pref-translate-plugin = Translate for Zotero only
 pref-translate-microsoft = Microsoft Translator only
-pref-translate-hint = Automatic: titles go to Microsoft Translator first, which is fast and needs no key, and to that service if Microsoft fails. Abstracts go to the service you chose in Translate for Zotero, or to Microsoft if that is missing or fails. Titles are translated by themselves if Translate for Zotero is installed or Zotero runs in Chinese, Japanese or Korean. Then the one in view and up to 24 that follow in the list are sent to the service. Abstracts are sent only when you click. Translations are kept on this computer.
+pref-translate-hint = Automatic: titles go to Microsoft Translator, and to Google in Translate for Zotero if that fails. Both are free; a service that can cost money is used only when you click. Abstracts go to the service you chose in Translate for Zotero; if that is missing or fails, to Microsoft and then Google. Titles are translated by themselves if Translate for Zotero is installed or Zotero runs in Chinese, Japanese or Korean. Then the one in view and up to 24 that follow in the list are sent to Microsoft, and the one in view to Google if that fails. Abstracts are sent only when you click. Translations are kept on this computer.
 
 pref-group-reader = PDF Reader Links
 pref-clickLink =
