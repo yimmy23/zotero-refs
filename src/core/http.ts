@@ -28,6 +28,8 @@ export interface RequestOptions extends SourceRequestOptions {
   credentials?: boolean;
   /** Whether an answer may be given to others; a captcha may not. */
   keep?: (data: any) => boolean;
+  /** Gets the text that came with a 403: it can be the way to a captcha. */
+  onRefusal?: (text: string) => void;
   /** Legacy alias for cachePolicy: "no-store". */
   noCache?: boolean;
   /** max bytes of the request body Zotero.HTTP may write to debug logs (0 = none) */
@@ -455,6 +457,8 @@ class Http {
           }
         }
         ztoolkit.log(`[http] ${method} ${url} -> ${status}`);
+        if (status === 403 && options.responseType === "text")
+          options.onRefusal?.(String(xhr.response ?? ""));
       } catch (error) {
         // An XHR started before a longer subscriber joined still has its old
         // timeout. Continue under the extension without charging a network

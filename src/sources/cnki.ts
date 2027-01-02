@@ -48,7 +48,7 @@ const CAPTCHA_PAGES = new Set(["知网节超时验证", "安全验证", "captcha
 const isCaptcha = (page: string) =>
   CAPTCHA_PAGES.has(/<title[^>]*>([^<]*)/i.exec(page)?.[1].trim() ?? "");
 
-/** A search can also answer with the way to such a page. */
+/** A search can also answer with the way to such a page, mostly as a 403. */
 const isCaptchaSearch = (page: string) =>
   isCaptcha(page) ||
   (/安全验证|验证码|captcha|\/verify\//i.test(page) &&
@@ -131,6 +131,7 @@ async function searchCNKI(
       if (!again) continue;
       again = false;
     }
+    let captcha = false;
     const page = await http.postForm<string>(url, body, {
       ...options,
       responseType: "text",
@@ -138,18 +139,19 @@ async function searchCNKI(
       // A second try at once only brings the captcha closer.
       retries: 0,
       keep: (page) => !isCaptchaSearch(String(page)),
+      onRefusal: (text) => (captcha = isCaptchaSearch(text)),
       headers: {
         ...headers,
         "User-Agent": BROWSER,
         "X-Requested-With": "XMLHttpRequest",
       },
     });
-    if (!page) continue;
-    if (isCaptchaSearch(page)) {
+    if (captcha || (page && isCaptchaSearch(page))) {
       pause(site);
       if (options.bulk) return null;
       continue;
     }
+    if (!page) continue;
     pauses.delete(site);
     const found: CNKISearchRow[] = [];
     try {
@@ -345,13 +347,15 @@ async function getInfoByReference(
     citationCount: /^\d+$/.test(cited) ? Number(cited) : undefined,
   };
   if (options.bulk && isPaused("pages")) return info;
+  let captcha = false;
   const page = await http.getText(hit.url, {
     ...options,
     credentials: true,
     keep: (text) => !isCaptcha(String(text)),
+    onRefusal: (text) => (captcha = isCaptchaSearch(text)),
     headers: { "User-Agent": BROWSER },
   });
-  if (page && isCaptcha(page)) pause("pages");
+  if (captcha || (page && isCaptcha(page))) pause("pages");
   else if (page)
     try {
       addDetails(info, parseHTML(page));

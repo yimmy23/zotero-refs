@@ -98,7 +98,8 @@ const found = (...rows) => ({
 /**
  * The web. `cnki`: the papers on its result page, or the status with which it
  * refuses, or a function that says so for a host; without either it answers
- * with a captcha, as it likes to. `verify`: that page in another form. `ncpssd`:
+ * with a captcha, as it likes to. `verify`: that page in another form, or the
+ * whole answer. `ncpssd`:
  * its whole answer. `rest`: all other addresses, which know nothing unless a
  * test says so.
  */
@@ -126,6 +127,7 @@ function web({
       : cnki && resultPage(cnki);
     if (!answer && settings.responseType === "document")
       return { status: 200, response: { title: "captcha" } };
+    if (!answer && typeof verify === "object") return verify;
     return { status: 200, response: answer || verify };
   };
   const hosts = () => [...new Set(calls.map(({ host }) => host))];
@@ -770,6 +772,15 @@ const tests = [
         "<title>captcha</title>",
         "<html><head><title>\n安全验证</title></head></html>",
         '<script>location.href="/verify/home?captchaType=blockPuzzle"</script>',
+        // what chn.oversea.cnki.net said on 2027-01-02
+        {
+          status: 403,
+          response: JSON.stringify({
+            code: -403,
+            message:
+              "https://oversea.cnki.net/verify/home?captchaType=blockPuzzle&ident=0",
+          }),
+        },
       ]) {
         let solved = false;
         const app = await open({
