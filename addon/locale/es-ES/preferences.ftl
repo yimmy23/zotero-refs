@@ -1,6 +1,3 @@
-pref-title = Configuración de Refs
-
-pref-group-refresh = Lista de referencias
 pref-autoRefresh =
     .label = Obtener referencias automáticamente al mostrar un elemento
 pref-notAutoRefreshItemTypes = Omitir estos tipos de elemento
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Guardar en caché las referencias obtenidas de API web
 
-pref-group-popup = Tarjeta emergente
 pref-showPopup =
     .label = Mostrar una tarjeta flotante al pasar el ratón sobre una referencia
 pref-popupDelay = Retardo al mostrar (ms)
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = Vertical
 
-pref-group-sections = Descubrimiento de bibliografía
 pref-citationsPageSize = Citas por página
 
-pref-group-network = Red
 pref-email = Correo de contacto
 pref-s2ApiKey = Clave API de Semantic Scholar (opcional)
 pref-cacheTTLHours = Duración de la caché de red (horas)
@@ -46,31 +40,22 @@ pref-group-cnki = CNKI 知网研学 (solo para listas de referencias de CNKI)
 pref-cnki-username = Nombre de usuario
 pref-cnki-password = Contraseña
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = Configura cómo descubres, previsualizas y reúnes artículos.
 pref-navigation =
     .aria-label = Categorías de configuración
 pref-nav-list = Referencias
 pref-nav-review = Revisión con IA
 pref-nav-popup = Tarjetas emergentes
-pref-nav-reader = Lector de PDF
-pref-nav-discovery = Descubrimiento
-pref-nav-cache = Caché
 pref-nav-accounts = Cuentas
-pref-list-intro = Controla la carga automática y la legibilidad de la lista.
 pref-types-hint = Usa los nombres de tipo de Zotero, por ejemplo: book, letter, note, thesis.
-pref-popup-intro = Previsualiza metadatos desde las filas de referencias. Los retardos están en milisegundos.
 pref-reader-intro = Un clic normal salta dentro del PDF. Mantén pulsada Alt / Option al hacer clic para conservar tu posición y abrir el destino en vista dividida. La vista previa de citas al pasar el ratón sigue siendo la de Zotero.
-pref-discovery-intro = Elige cuántos artículos citantes se cargan cada vez.
 pref-group-cache = Caché local
-pref-cache-intro = Reutiliza los resultados guardados para cargar artículos más rápido y reducir solicitudes repetidas.
 pref-cache-hint = Se aplica a las respuestas de red de esta sesión. 0 desactiva esa caché; las listas de referencias guardadas son independientes.
-pref-network-intro = Configura los datos de contacto y las credenciales opcionales de las fuentes de metadatos.
 pref-email-hint = Solo se envía a Crossref, que responde más rápido si conoce una dirección. Déjalo vacío para no enviar ninguna.
 pref-key-hint = Opcional. Una clave de Semantic Scholar puede aumentar el límite de solicitudes.
 pref-cnki-hint = Solo para listas de referencias de CNKI. La contraseña se guarda en el almacén de credenciales de Zotero, no en el archivo de configuración. Cambiar cualquiera de los campos cierra la sesión en caché.
-pref-autosave = Los cambios se guardan automáticamente.
 
 pref-openAlexApiKey = Clave API de OpenAlex (opcional)
 pref-openalex-hint = Sin clave, la cuota diaria es pequeña. Una clave gratuita la aumenta.
@@ -84,7 +69,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = API compatible con OpenAI
-pref-review-guide = Cómo usar la revisión con IA
 pref-review-setup-off = Si las entradas son correctas, deja la revisión desactivada. Para probarla, elige una CLI en la que hayas iniciado sesión o usa tu propia clave API.
 pref-review-setup-codex = Ejecuta codex login en un terminal. Empieza dejando el modelo y la ruta en blanco. No necesitas introducir una clave API aquí.
 pref-review-setup-claude = Ejecuta claude auth login en un terminal. Empieza dejando el modelo y la ruta en blanco. No necesitas introducir una clave API aquí.
@@ -106,6 +90,7 @@ pref-review-key-hint = Se guarda por separado para cada servicio o punto de acce
 pref-review-key-error = Zotero no pudo guardar este cambio. Comprueba la clave e inténtalo de nuevo.
 pref-review-hint = La revisión solo envía posiciones codificadas, formas de palabras y puntuación. El PDF y el texto de las citas permanecen en tu dispositivo. Cada actualización puede hacer hasta dos solicitudes que consumen cuota o generan cargos. Si la revisión falla, Refs conserva los resultados locales.
 pref-review-help = Solución de problemas y preguntas frecuentes
+pref-review-how-question = ¿Cómo se usa?
 pref-review-start-question = ¿Por qué no vi ningún mensaje de revisión?
 pref-review-start-answer = Las listas que se cargan solas omiten la revisión con IA; solo «Volver a leer» la inicia. Aun así, una lista claramente numerada puede no necesitarla.
 pref-review-cli-question = ¿Cómo encuentro el ejecutable?

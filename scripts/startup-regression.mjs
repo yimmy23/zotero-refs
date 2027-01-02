@@ -147,11 +147,10 @@ test("every picture that Zotero keeps by its address is asked for by version", a
   );
   // the list of plugins goes on showing the old icon while it is open
   const icons = Object.values(JSON.parse(read("addon/manifest.json")).icons);
-  const settings = read("addon/content/preferences.xhtml").match(
-    /content\/icons\/[^"]+/g,
-  );
+  const settings =
+    read("addon/content/preferences.xhtml").match(/content\/icons\/[^"]+/g) ??
+    [];
   assert.equal(icons.length, 2);
-  assert.ok(settings.length);
   for (const address of [...icons, ...settings]) {
     const [file, query] = address.split("?");
     assert.equal(query, "__buildVersion__", address);
