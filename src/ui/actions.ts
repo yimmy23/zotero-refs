@@ -20,7 +20,7 @@ import { isCurrent } from "../model/list";
 import type { PaperList } from "../model/list";
 import { showInPDF } from "../pdf/locate";
 import { resolveDOIByTitle, sources } from "../sources";
-import { findInCNKI } from "../sources/cnki";
+import { findInCNKI, isUnverified } from "../sources/cnki";
 import { getString } from "../utils/locale";
 import {
   captureLibrarySelection,
@@ -140,6 +140,14 @@ const passed = (
   },
 });
 
+/** What failed, and why, if that is the captcha of CNKI. */
+const failure = (text: string, refs: readonly RefItem[]) =>
+  refs.some(isUnverified)
+    ? getString("failed-because", {
+        args: { text, reason: getString("failed-verification") },
+      })
+    : text;
+
 /** The name of one paper, or how many there are. */
 const about = (refs: readonly RefItem[]) => ({
   args: { count: refs.length, name: refs[0] ? nameOf(refs[0]) : "" },
@@ -199,7 +207,7 @@ export async function openPage(place: Place, ref: RefItem) {
   const words = titleOf(ref) ?? ref.text ?? "";
   report(place, "done", {
     kind: "info",
-    text: getString("failed-page", about([ref])),
+    text: failure(getString("failed-page", about([ref])), [ref]),
     passing: true,
     action: {
       label: getString("search-scholar"),
@@ -338,7 +346,11 @@ export const isAdding = (list: PaperList) => adding.has(list);
 export async function addPapers(
   place: Place,
   wanted: readonly RefItem[],
-  { collections, all = false }: { collections?: number[]; all?: boolean } = {},
+  {
+    collections,
+    all = false,
+    again,
+  }: { collections?: number[]; all?: boolean; again?: boolean } = {},
 ) {
   const { list } = place;
   const { item: host, libraryID } = list.subject;
@@ -384,6 +396,7 @@ export async function addPapers(
     result = await importPapers({ libraryID, host }, refs, {
       collections: filing,
       retractionAccepted: true,
+      again,
       onProgress: (count) => {
         void finish?.();
         finish = refs[count] && beginWork(list, refs[count]);
@@ -438,11 +451,14 @@ function reportAdded(
   if (failed.length)
     return report(place, key, {
       kind: added.length ? "info" : "error",
-      text: added.length
-        ? getString("done-partly", {
-            args: { added: added.length, failed: failed.length },
-          })
-        : getString("failed-add", about(failed)),
+      text: failure(
+        added.length
+          ? getString("done-partly", {
+              args: { added: added.length, failed: failed.length },
+            })
+          : getString("failed-add", about(failed)),
+        failed,
+      ),
       closable: true,
       action:
         failed.length > 1
@@ -455,7 +471,11 @@ function reportAdded(
           : {
               label: getString("retry"),
               icon: "refresh",
-              run: () => run(place, addPapers(place, failed, { collections })),
+              run: () =>
+                run(
+                  place,
+                  addPapers(place, failed, { collections, again: true }),
+                ),
             },
     });
   report(place, key, {

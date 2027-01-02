@@ -26,6 +26,8 @@ export interface RequestOptions extends SourceRequestOptions {
   retries?: number;
   /** include credentials (cookies) */
   credentials?: boolean;
+  /** Whether an answer may be given to others; a captcha may not. */
+  keep?: (data: any) => boolean;
   /** Legacy alias for cachePolicy: "no-store". */
   noCache?: boolean;
   /** max bytes of the request body Zotero.HTTP may write to debug logs (0 = none) */
@@ -359,8 +361,10 @@ class Http {
       shared.promise = this.doRequest(method, url, options, shared)
         .then((result) => {
           if (policy !== "no-store") {
-            if (result.ok) this.cacheSet(key, result, ttl);
-            else if (result.error.kind === "not_found") {
+            if (result.ok) {
+              if (options.keep?.(result.data) ?? true)
+                this.cacheSet(key, result, ttl);
+            } else if (result.error.kind === "not_found") {
               this.cacheSet(key, result, Math.min(ttl, NOT_FOUND_TTL));
             }
             // Transient failures never become ordinary ten-minute null entries.

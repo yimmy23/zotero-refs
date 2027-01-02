@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = 找不到 { $name } 的網頁
 failed-action = 操作未成功，請再試一次
+failed-because = { $text }：{ $reason }
+failed-verification = 知網要求驗證，請幾分鐘後再試。
 
 # asked before many papers are added at once
 confirm-add-title = 將 { $count } 篇加入文獻庫？

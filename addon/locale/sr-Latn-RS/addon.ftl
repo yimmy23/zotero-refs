@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = Nije nađena veb-stranica: { $name }
 failed-action = Nije uspelo. Pokušajte ponovo.
+failed-because = { $text }: { $reason }
+failed-verification = CNKI traži proveru. Pokušajte ponovo za nekoliko minuta.
 
 # asked before many papers are added at once
 confirm-add-title = Dodati radove u biblioteku ({ $count })?

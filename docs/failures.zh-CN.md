@@ -114,6 +114,12 @@
 - 发现：1.5.0 及更早。断网后看施引文献的数量。
 - 测试：`scripts/pane-lists-regression.mjs › a zero is only shown where someone counted`、`scripts/pane-lists-regression.mjs › no answer is not the same as nobody, and can be asked for again`
 
+### 知网要求验证以后，仍一篇接一篇去查，也不告诉用户
+
+- 原因：验证页当成了“没有结果”，还存进内存，通过验证以后也查不到。现在认出验证页，不存；那个网站停 10 分钟，单篇点“重试”可以再问一次；一次加入多篇时，遇到验证就不再问知网。
+- 发现：2.2.0 及更早，审阅时用替身重现。没有向知网发过请求，它以后换了验证页的样子，要再补。
+- 测试：`scripts/chinese-regression.mjs › a captcha of CNKI is no answer, and CNKI is left alone for a while`、`scripts/chinese-regression.mjs › of many papers only the first one runs into the captcha of CNKI`、`scripts/chinese-regression.mjs › who adds a paper hears of the captcha, and can try once more`、`scripts/chinese-regression.mjs › a page or a card that CNKI's captcha keeps empty says so`、`scripts/chinese-regression.mjs › an empty list of references says that CNKI wants a captcha`
+
 ### OpenAlex 当天的额度用完后，免费的单篇查询也停到第二天
 
 - 原因：单篇和列表共用一条“先别问”的记录。现在分开，只有列表等到第二天；旁边旧版 Zest 记在整个主机名下的停顿也不再挡住单篇。

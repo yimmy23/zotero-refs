@@ -175,6 +175,14 @@ export class ReferencesSheet extends Sheet<ReferenceList> {
             step: this.retry(),
           }),
         };
+      case "unverified":
+        return {
+          title: getString("blank-no-id-references"),
+          ...(closed || {
+            hint: getString("failed-verification"),
+            step: this.retry(),
+          }),
+        };
       case "nowhere":
         return {
           title: getString("blank-nowhere"),

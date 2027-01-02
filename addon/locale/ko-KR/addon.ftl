@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = 웹페이지를 찾지 못함: { $name }
 failed-action = 작업에 실패했습니다. 다시 시도하세요.
+failed-because = { $text }: { $reason }
+failed-verification = CNKI에서 인증을 요구합니다. 몇 분 후 다시 시도하세요.
 
 # asked before many papers are added at once
 confirm-add-title = 논문 { $count }편을 라이브러리에 추가할까요?

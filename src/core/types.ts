@@ -100,6 +100,8 @@ export interface SourceRequestOptions {
   cachePolicy?: "default" | "refresh" | "no-store";
   /** Absolute deadline in milliseconds; includes queueing and retry waits. */
   deadline?: number;
+  /** One of many papers: who asks for a captcha is not asked any further. */
+  bulk?: boolean;
 }
 
 export interface RequestFailure {

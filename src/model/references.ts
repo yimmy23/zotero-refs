@@ -16,6 +16,7 @@ import {
   itemSubject,
   subjectIdentifiers,
   subjectQuery,
+  subjectTitle,
 } from "../core/subject";
 import type { Subject } from "../core/subject";
 import {
@@ -25,6 +26,7 @@ import {
   lookUpWorks,
   sources,
 } from "../sources";
+import { isUnverified } from "../sources/cnki";
 import { readClosedPDF } from "../pdf/closedPDF";
 import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
@@ -69,10 +71,12 @@ import type { ListView, PaperList } from "./list";
 /**
  * Why a list is empty. "offline": the online sources could not be reached.
  * "nowhere": neither they nor the PDF have it. "unlisted": they don't have
- * it, and no PDF was read. "unknown": the paper has nothing to ask them by,
+ * it, and no PDF was read. "unverified": CNKI, which may have it, wanted a
+ * captcha, and no PDF was read. "unknown": the paper has nothing to ask them by,
  * and no PDF was read.
  */
-export type Absence = "offline" | "nowhere" | "unlisted" | "unknown";
+export type Absence =
+  "offline" | "nowhere" | "unlisted" | "unverified" | "unknown";
 
 /**
  * What is worth knowing about the way the shown list was read.
@@ -487,6 +491,15 @@ const markTail = ({ refs, tailStart }: FuseResult) =>
     index < tailStart ? ref : { ...ref, onlineOnly: true },
   );
 
+/** Without an account CNKI isn't asked for a list. */
+const isCNKIUnverified = (subject: Subject) =>
+  !!getPref("CNKI.username") &&
+  isUnverified({
+    identifiers: {},
+    authors: [],
+    title: subjectTitle(subject),
+  });
+
 async function fetchReferences(
   list: ReferenceList,
   options: LoadOptions & {
@@ -690,9 +703,11 @@ async function fetchReferences(
       ? "offline"
       : hadPDF
         ? "nowhere"
-        : Object.values(subjectIdentifiers(list.subject)).some(Boolean)
-          ? "unlisted"
-          : "unknown";
+        : isCNKIUnverified(list.subject)
+          ? "unverified"
+          : Object.values(subjectIdentifiers(list.subject)).some(Boolean)
+            ? "unlisted"
+            : "unknown";
     return [];
   }
 

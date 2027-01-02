@@ -7,6 +7,7 @@ import type {
 import type { PaperQuery } from "../core/subject";
 import {
   documentKind,
+  isChinese,
   isHttpUrl,
   parseCNKIURL,
   refTextToInfo,
@@ -32,6 +33,7 @@ const BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
 const SITE = "https://kns.cnki.net";
+const SITES = [SITE, "https://chn.oversea.cnki.net"];
 const READER = "https://x.cnki.net/readApi/api/v1";
 const ACCOUNTS =
   "https://apix.cnki.net/databusapi/api/v1.0/credential/namepasswithcleartext/personalaccount";
@@ -41,7 +43,27 @@ const CNKI_PAGE = "5c95b67b-41c5-4f55-b71a-48d5d7183063";
 const ENDNOTE_TEXT = "7b6b135a-ed39-4d90-8e38-65516671c5bc";
 
 /** Titles of the pages that ask for a captcha instead of showing a paper. */
-const CAPTCHA_PAGES = new Set(["知网节超时验证", "captcha"]);
+const CAPTCHA_PAGES = new Set(["知网节超时验证", "安全验证", "captcha"]);
+
+const isCaptcha = (page: string) =>
+  CAPTCHA_PAGES.has(/<title[^>]*>([^<]*)/i.exec(page)?.[1].trim() ?? "");
+
+/** A search can also answer with the way to such a page. */
+const isCaptchaSearch = (page: string) =>
+  isCaptcha(page) ||
+  (/安全验证|验证码|captcha|\/verify\//i.test(page) &&
+    !page.includes("result-table-list"));
+
+/** Who asked for a captcha is left alone for so long, in ms. */
+const PAUSE = 10 * 60_000;
+/** Until when: each of the sites for searches, and "pages" for papers. */
+const pauses = new Map<string, number>();
+const isPaused = (what: string) => (pauses.get(what) ?? 0) > Date.now();
+const pause = (what: string) => pauses.set(what, Date.now() + PAUSE);
+
+/** Whether a captcha may be why nothing is known about a Chinese paper. */
+export const isUnverified = ({ title, text }: RefItem) =>
+  isChinese(title || text || "") && SITES.some(isPaused);
 
 const textOf = (within: ParentNode, selector: string) =>
   within.querySelector(selector)?.textContent?.trim() ?? "";
@@ -92,19 +114,30 @@ function readRow(line: Element, site: string): CNKISearchRow | null {
   };
 }
 
-/** Papers for a title; null when neither site finds or answers anything. */
+/**
+ * Papers for a title; null when neither site finds or answers anything. One
+ * that wants a captcha is only asked again by a reader who tries again, and
+ * then with one request. For one of many papers that is the end of it.
+ */
 async function searchCNKI(
   title: string,
   author?: string,
   options: SourceRequestOptions = {},
 ): Promise<CNKISearchRow[] | null> {
+  if (options.bulk && SITES.some(isPaused)) return null;
+  let again = options.cachePolicy === "refresh";
   for (const { site, url, headers, body } of searchForms(title, author)) {
+    if (isPaused(site)) {
+      if (!again) continue;
+      again = false;
+    }
     const page = await http.postForm<string>(url, body, {
       ...options,
       responseType: "text",
       credentials: true,
       // A second try at once only brings the captcha closer.
       retries: 0,
+      keep: (page) => !isCaptchaSearch(String(page)),
       headers: {
         ...headers,
         "User-Agent": BROWSER,
@@ -112,6 +145,12 @@ async function searchCNKI(
       },
     });
     if (!page) continue;
+    if (isCaptchaSearch(page)) {
+      pause(site);
+      if (options.bulk) return null;
+      continue;
+    }
+    pauses.delete(site);
     const found: CNKISearchRow[] = [];
     try {
       const lines = parseHTML(page).querySelectorAll(
@@ -189,7 +228,11 @@ async function importFromPage(
     },
   });
   let page = answer.response as Document | null;
-  if (!page || CAPTCHA_PAGES.has(page.title)) return undefined;
+  if (!page) return undefined;
+  if (CAPTCHA_PAGES.has(page.title)) {
+    pause("pages");
+    return undefined;
+  }
   // Translators resolve links against the location, which a fetched page lacks.
   if (!page.location)
     page = (Zotero.HTTP as any).wrapDocument(page, answer.responseURL || url);
@@ -254,11 +297,13 @@ export async function importCNKIItem(
   row: CNKISearchRow,
   libraryID: number,
   collections: number[] = [],
+  bulk = false,
 ): Promise<Zotero.Item | null> {
   if (!isHttpUrl(row.url)) return null;
   const options = newItemOptions(libraryID, collections);
   const ways = {
-    page: () => importFromPage(row.url, options),
+    page: async () =>
+      bulk && isPaused("pages") ? undefined : importFromPage(row.url, options),
     export: () => importFromExport(row, options),
   };
   for (const [name, run] of Object.entries(ways)) {
@@ -299,12 +344,15 @@ async function getInfoByReference(
     year: hit.year,
     citationCount: /^\d+$/.test(cited) ? Number(cited) : undefined,
   };
+  if (options.bulk && isPaused("pages")) return info;
   const page = await http.getText(hit.url, {
     ...options,
     credentials: true,
+    keep: (text) => !isCaptcha(String(text)),
     headers: { "User-Agent": BROWSER },
   });
-  if (page)
+  if (page && isCaptcha(page)) pause("pages");
+  else if (page)
     try {
       addDetails(info, parseHTML(page));
     } catch (e) {

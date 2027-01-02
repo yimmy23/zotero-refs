@@ -9,6 +9,7 @@ import { runAll, screen } from "./lib/screen.mjs";
  * made up; their records have the form of CNKI and NCPSSD. No network.
  */
 const MODULES = {
+  abstract: "ui/abstractView",
   actions: "ui/actions",
   importer: "core/importer",
   info: "model/paperInfo",
@@ -16,9 +17,11 @@ const MODULES = {
   library: "core/libmatch",
   limits: "kit/limits",
   popup: "core/popupMetadata",
+  references: "model/references",
   registry: "sources/index",
   saved: "model/answers",
   printed: "core/text",
+  subject: "core/subject",
   words: "ui/paperText",
 };
 
@@ -94,11 +97,18 @@ const found = (...rows) => ({
 
 /**
  * The web. `cnki`: the papers on its result page, or the status with which it
- * refuses; without either it answers with a captcha, as it likes to. `ncpssd`:
+ * refuses, or a function that says so for a host; without either it answers
+ * with a captcha, as it likes to. `verify`: that page in another form. `ncpssd`:
  * its whole answer. `rest`: all other addresses, which know nothing unless a
  * test says so.
  */
-function web({ cnki, ncpssd = found(), abstract, rest } = {}) {
+function web({
+  cnki: known,
+  ncpssd = found(),
+  abstract,
+  rest,
+  verify = "<title>captcha</title>",
+} = {}) {
   const calls = [];
   const http = async (address, settings = {}) => {
     const url = new URL(address);
@@ -109,11 +119,14 @@ function web({ cnki, ncpssd = found(), abstract, rest } = {}) {
         : { status: 200, response: ncpssd };
     if (!url.hostname.endsWith(".cnki.net"))
       return (await rest?.(url)) ?? { status: 404 };
+    const cnki = typeof known === "function" ? known(url.hostname) : known;
     if (typeof cnki === "number") return { status: cnki };
     const answer = !/brief/i.test(url.pathname)
       ? abstract && `<div id="ChDivSummary">${abstract}</div>`
       : cnki && resultPage(cnki);
-    return { status: 200, response: answer || "<title>captcha</title>" };
+    if (!answer && settings.responseType === "document")
+      return { status: 200, response: { title: "captcha" } };
+    return { status: 200, response: answer || verify };
   };
   const hosts = () => [...new Set(calls.map(({ host }) => host))];
   const asked = (host) => calls.filter((call) => call.host === host);
@@ -748,6 +761,187 @@ const tests = [
       assert.deepEqual(await ask("十二个字长的教育公平研究"), [1, true]);
       const named = { authors: ["王五"] };
       assert.deepEqual(await ask("教育公平", named), [1, true]);
+    },
+  ],
+  [
+    "a captcha of CNKI is no answer, and CNKI is left alone for a while",
+    async () => {
+      for (const verify of [
+        "<title>captcha</title>",
+        "<html><head><title>\n安全验证</title></head></html>",
+        '<script>location.href="/verify/home?captchaType=blockPuzzle"</script>',
+      ]) {
+        let solved = false;
+        const app = await open({
+          cnki: () => (solved ? NAMESAKES : undefined),
+          verify,
+        });
+        const count = () => app.http.calls.length;
+        assert.deepEqual(await answers(app, cited()), []);
+        assert.deepEqual(app.http.hosts(), [...CNKI, NCPSSD]);
+        const before = count();
+        const other = cited({ title: `${TITLE}综述` });
+        assert.deepEqual(await answers(app, other), []);
+        assert.equal(count(), before + 1, "only NCPSSD");
+
+        // Later it is asked again, for the same paper as well.
+        solved = true;
+        const { now } = app.window.Date;
+        app.window.Date.now = () => now() + 9 * 60_000;
+        assert.deepEqual(await answers(app, cited()), []);
+        app.window.Date.now = () => now() + 11 * 60_000;
+        assert.equal((await answers(app, cited())).length, 1);
+      }
+    },
+  ],
+  [
+    "nothing found in CNKI is no captcha",
+    async () => {
+      const verify = '<div class="no-content"><p>抱歉，暂无数据。</p></div>';
+      const app = await open({ verify });
+      await answers(app, cited());
+      await answers(app, cited({ title: `${TITLE}综述` }));
+      assert.equal(app.http.asked(CNKI[0]).length, 2);
+    },
+  ],
+  [
+    "where only one site of CNKI wants a captcha the other one is asked",
+    async () => {
+      const cnki = (host) => (host === CNKI[0] ? undefined : NAMESAKES);
+      const app = await open({ cnki });
+      assert.equal((await answers(app, cited())).length, 1);
+      const more = cited({ title: `${TITLE}综述` });
+      await answers(app, more);
+      assert.equal(app.http.asked(CNKI[0]).length, 1);
+    },
+  ],
+  [
+    "of many papers only the first one runs into the captcha of CNKI",
+    async () => {
+      const refs = ["甲", "乙", "丙"].map((mark) =>
+        cited({ title: `${TITLE}${mark}` }),
+      );
+      const app = await open();
+      const host = app.paper({ title: "Host" }, { pdf: false });
+      const target = { libraryID: 1, host };
+      const { failed } = await app.importer.importPapers(target, refs);
+      assert.equal(failed.length, 3);
+      assert.deepEqual(app.http.hosts(), CNKI.slice(0, 1));
+      assert.equal(app.http.calls.length, 1);
+      const again = await open();
+      const item = again.paper({ title: "Host" }, { pdf: false });
+      await again.importer.importAll(item, refs, undefined, () => {});
+      assert.equal(again.http.calls.length, 1);
+    },
+  ],
+  [
+    "the pages of CNKI are left alone, too, once one of many wants a captcha",
+    async () => {
+      const refs = ["甲", "乙", "丙"].map((mark) =>
+        cited({ title: `${TITLE}${mark}` }),
+      );
+      const cnki = refs.map(({ title }) => ({
+        ...{ title, authors: "张三", year: 2015 },
+      }));
+      const app = await open({ cnki });
+      const host = app.paper({ title: "Host" }, { pdf: false });
+      const target = { libraryID: 1, host };
+      const { added } = await app.importer.importPapers(target, refs);
+      assert.equal(added.length, 3);
+      const pages = app.http.calls.filter(({ address }) =>
+        address.includes("/paper?v="),
+      );
+      assert.equal(pages.length, 1);
+    },
+  ],
+  [
+    "who adds a paper hears of the captcha, and can try once more",
+    async () => {
+      let solved = false;
+      const app = await open({ cnki: () => (solved ? NAMESAKES : undefined) });
+      const shown = [];
+      const notices = {
+        show: (key, notice) => shown.push(notice),
+        hide() {},
+        inSight: () => true,
+      };
+      const host = app.paper({ title: "Host" }, { pdf: false });
+      const list = {
+        subject: app.subject.itemSubject(host),
+        refs: [cited()],
+        views: new Set(),
+      };
+      const place = { list, notices, current: () => true, point() {} };
+      await app.actions.addPapers(place, list.refs);
+      const last = () => shown.at(-1);
+      assert.match(last().text, /知网要求验证/);
+      const before = app.http.asked(CNKI[0]).length;
+      await app.actions.addPapers(place, list.refs);
+      assert.equal(app.http.asked(CNKI[0]).length, before, "not by itself");
+      const retry = async () => {
+        const count = shown.length;
+        last().action.run();
+        for (let turn = 0; turn < 200 && shown.length === count; turn++)
+          await wait(10);
+      };
+      assert.equal(last().action.label, "重试");
+      await retry();
+      assert.match(last().text, /知网要求验证/);
+      const asked = CNKI.map((host) => app.http.asked(host).length);
+      assert.deepEqual(asked, [before + 1, 1], "one request");
+      solved = true;
+      await retry();
+      assert.equal(last().kind, "done");
+
+      await app.actions.addPapers(place, [cited({ title: "Equity" })]);
+      assert.doesNotMatch(last().text, /知网/);
+    },
+  ],
+  [
+    "an empty list of references says that CNKI wants a captcha",
+    async () => {
+      const account = {
+        "extensions.zotero.refs.CNKI.username": "someone",
+        "extensions.zotero.refs.CNKI.password": "synthetic",
+      };
+      for (const [prefs, absence, asked] of [
+        [account, "unverified", 2],
+        [{}, "unknown", 0],
+      ]) {
+        const app = await open({ prefs });
+        const fields = { title: TITLE, date: "2015" };
+        const item = app.paper(fields, { pdf: false, authors: ["张三"] });
+        const list = app.references.referencesOf(app.subject.itemSubject(item));
+        const load = { useCache: false, fromCurrentPage: false };
+        await app.references.loadReferences(list, load);
+        assert.equal(list.absence, absence);
+        assert.equal(app.http.calls.length, asked);
+      }
+    },
+  ],
+  [
+    "a page or a card that CNKI's captcha keeps empty says so",
+    async () => {
+      const app = await open();
+      const shown = [];
+      const notices = {
+        show: (key, { text }) => shown.push(text),
+        hide() {},
+        inSight: () => true,
+      };
+      await app.actions.openPage({ notices, current: () => true }, cited());
+      assert.match(shown.at(-1), /未找到.+知网要求验证/);
+      assert.equal((await look(app)).unverified, true);
+      const known = await open({ cnki: NAMESAKES });
+      assert.equal((await look(known)).unverified, false);
+
+      const view = new app.abstract.AbstractView(app.document, () => {});
+      const reason = "知网要求验证";
+      view.use({ abstract: "", asking: false, reason });
+      assert.equal(view.element.hidden, false);
+      assert.equal(view.element.textContent.trim(), reason);
+      view.use({ abstract: "", asking: false });
+      assert.equal(view.element.hidden, true);
     },
   ],
   [

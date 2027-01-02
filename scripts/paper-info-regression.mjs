@@ -120,6 +120,7 @@ function environment() {
       cachedAbstract: (ref) => abstracts.cachedAbstract(ref),
       fetchAbstract: (ref) => abstracts.fetchAbstract(ref),
     },
+    "../sources/cnki": { isUnverified: () => false },
     "../sources/unpaywall": {
       getFreeCopy: (doi) => abstracts.getFreeCopy(doi),
     },

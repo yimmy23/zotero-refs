@@ -29,6 +29,8 @@ export interface Described {
   /** What the paper prints, where there is no abstract. */
   printed?: string;
   asking: boolean;
+  /** Why there is none, where that is known. */
+  reason?: string;
 }
 
 /**
@@ -115,7 +117,7 @@ export class AbstractView {
 
   private paint() {
     const { doc, job, shown, prose } = this;
-    const { abstract, printed, asking, source } = shown;
+    const { abstract, printed, asking, source, reason } = shown;
     const running = !!job && isRunning(job);
     const translated = job?.state === "done" && job.shown;
     const partial = running ? job.partial : "";
@@ -124,7 +126,7 @@ export class AbstractView {
     else if (!prose.style.minHeight)
       prose.style.minHeight = `${prose.getBoundingClientRect().height}px`;
     const any = !!(abstract || printed || asking);
-    this.element.hidden = !any;
+    this.element.hidden = !any && !reason;
     const link = (key: string, label: string, run: () => void) =>
       button(doc, { kind: "link", key, label, run });
     const service = translated ? serviceName(job.service) : "";
@@ -191,8 +193,8 @@ export class AbstractView {
     // A count that changes every second is not read out each time.
     if (running) this.note.element.removeAttribute("role");
     else this.note.element.setAttribute("role", "status");
-    this.note.show([!!words, other], () => [
-      words && this.words,
+    this.note.show([!!words, other, reason], () => [
+      words ? this.words : reason && el(doc, "span", "", reason),
       other && switchButton(doc, job!),
     ]);
     this.words.textContent = swapped ? `${swappedText(job)} ${words}` : words;

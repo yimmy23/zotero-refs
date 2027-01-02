@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = No se encontró ninguna página web de { $name }
 failed-action = No ha funcionado. Inténtalo de nuevo.
+failed-because = { $text }: { $reason }
+failed-verification = CNKI pide una verificación. Inténtalo de nuevo en unos minutos.
 
 # asked before many papers are added at once
 confirm-add-title = ¿Añadir { $count } artículos a tu biblioteca?

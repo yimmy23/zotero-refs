@@ -9,6 +9,7 @@ import { hostIdentifiers } from "../core/text";
 import type { RefItem } from "../core/types";
 import { infoCandidates } from "../sources";
 import { cachedAbstract, fetchAbstract } from "../sources/abstract";
+import { isUnverified } from "../sources/cnki";
 import { getFreeCopy } from "../sources/unpaywall";
 import { setTimeout } from "../utils/window";
 import { keepAnswers, savedAnswers } from "./answers";
@@ -27,6 +28,8 @@ export interface PaperInfo extends PopupMetadata {
   titleTranslation?: string;
   /** Someone was asked and has not answered yet. */
   asking: boolean;
+  /** CNKI wanted a captcha instead of saying what it knows. */
+  unverified: boolean;
 }
 
 export interface PaperTag {
@@ -75,6 +78,9 @@ export function infoOf(ref: RefItem): PaperInfo {
     tags: local ? ownTags(holdingOf(ref)!.item!) : [],
     titleTranslation: local && translatedTitle(holdingOf(ref)!.item!),
     asking: !!known?.open,
+    unverified:
+      !known?.answers.some(({ source }) => source === "cnki") &&
+      isUnverified(ref),
   };
 }
 

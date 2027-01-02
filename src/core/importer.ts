@@ -37,6 +37,8 @@ export interface ImportOptions {
   retractionAccepted?: boolean;
   /** One of a whole list: NCPSSD, which forbids reading in bulk, is left out. */
   bulk?: boolean;
+  /** Someone tries again: CNKI is asked although it wanted a captcha. */
+  again?: boolean;
 }
 
 /** What an import did, in enough detail to take it back. */
@@ -267,7 +269,7 @@ export async function importPaper(
       ref,
       onStatus,
       hasIdentity,
-      options.bulk,
+      options,
     );
     // A translator can resolve before the add notification reaches us.
     if (outcome?.created) libraryIndex.updateItem(outcome.item.id);
@@ -325,7 +327,7 @@ async function importReferenceItem(
   ref: RefItem,
   onStatus: ((msg: string) => void) | undefined,
   identityAlreadyShared: boolean,
-  bulk = false,
+  { bulk = false, again }: ImportOptions,
 ): Promise<Imported | null> {
   const cols: number[] = [];
   const created = (item: Zotero.Item | null | undefined) =>
@@ -345,12 +347,15 @@ async function importReferenceItem(
   //    pages, and last what the result page of CNKI says.
   if (chinese) {
     onStatus?.(`CNKI: ${cited.title}`);
-    const row = await findInCNKI(cited);
-    refItem = row && (await importCNKIItem(row, libraryID, cols));
+    const row = await findInCNKI(cited, {
+      bulk,
+      cachePolicy: again ? "refresh" : undefined,
+    });
+    refItem = row && (await importCNKIItem(row, libraryID, cols, bulk));
     if (refItem) return created(refItem);
     const info =
       (!bulk && (await sources.ncpssd.getInfoByReference!(cited))) ||
-      (row && (await sources.cnki.getInfoByReference!(cited)));
+      (row && (await sources.cnki.getInfoByReference!(cited, { bulk })));
     if (info) {
       refItem = await createItemFromInfo(
         {
@@ -557,7 +562,7 @@ export async function importPapers(
   refs: readonly RefItem[],
   options: Pick<
     ImportOptions,
-    "collections" | "retractionAccepted" | "bulk"
+    "collections" | "retractionAccepted" | "bulk" | "again"
   > & {
     /** Before each paper, and once more at the end. */
     onProgress?: (done: number) => void;

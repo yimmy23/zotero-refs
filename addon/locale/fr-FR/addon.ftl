@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = Aucune page web trouvée pour { $name }
 failed-action = L'opération a échoué. Veuillez réessayer.
+failed-because = { $text } : { $reason }
+failed-verification = CNKI demande une vérification. Réessayez dans quelques minutes.
 
 # asked before many papers are added at once
 confirm-add-title = Ajouter { $count } articles à votre bibliothèque ?

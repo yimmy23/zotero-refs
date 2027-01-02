@@ -161,6 +161,8 @@ failed-add =
     }
 failed-page = 未找到 { $name } 的网页
 failed-action = 操作未成功，请重试
+failed-because = { $text }：{ $reason }
+failed-verification = 知网要求验证，请几分钟后再试。
 
 # 一次加入很多篇之前先问
 confirm-add-title = 把 { $count } 篇加入文库？
