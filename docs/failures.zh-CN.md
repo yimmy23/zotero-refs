@@ -92,7 +92,7 @@
 
 ## 每一个在线来源
 
-- 都查：`scripts/network-regression.mjs › requests leave only from the files that keep the limits`
+- 都查：`scripts/network-regression.mjs › requests leave only from the files that keep the limits`、`scripts/network-regression.mjs › nothing that has to outlive a window is made by one`
 - 发布前看：用一篇各来源都有的论文，逐个来源看有没有回应；一直不回应的，查它是不是已经停用。再断网换几篇文献，不应反复重试。
 - 相关：`src/core/http.ts`、`src/sources`、`src/model`
 
@@ -137,6 +137,12 @@
 - 原因：两个插件共用一个密钥以后，登录管理器里已有的才是较新的。已有就留下，只清掉旧设置。
 - 发现：2.1.0 之后，发布前审阅时用替身重现。
 - 测试：`scripts/credentials-regression.mjs › a key for OpenAlex that Zest saved since is newer than the one in an old preference`、`scripts/credentials-regression.mjs › a key entered while an old one is being moved is the one that stays`
+
+### 开着两个主窗口，关掉其中一个后，翻译一直等不到结果
+
+- 原因：请求用的 `XMLHttpRequest` 和 `AbortController` 取自最近用过的主窗口。这个窗口关掉后，它的请求收不到结果、错误和超时，也停不下来。译文要等约 30 秒才报失败。改从 Zotero 运行期间一直在的全局对象取（`src/kit/lasting.ts`）。密钥测试和 AI 核对 PDF 里同样的写法一起改了。
+- 发现：2.2.0，由读代码发现，再在 Zotero 10 和 11 里重现。要在译文回来之前关掉后开的那个主窗口。
+- 测试：`scripts/network-regression.mjs › nothing that has to outlive a window is made by one`
 
 ## 匹配和合并
 

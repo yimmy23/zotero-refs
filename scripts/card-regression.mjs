@@ -97,7 +97,8 @@ function microsoft(window) {
     /** undefined: it can't be reached */
     answer: undefined,
   };
-  window.XMLHttpRequest = class {
+  const lasting = window.Components.utils.getGlobalForObject();
+  lasting.XMLHttpRequest = class {
     open() {}
     setRequestHeader() {}
     abort() {}
