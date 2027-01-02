@@ -1,5 +1,19 @@
 # Refs
 
+## 2.2.0
+
+重做了悬浮卡片：题名下面依次是译文、第一作者和通讯作者、期刊和年份，摘要可以展开。不装别的插件也能翻译，译文边收边显示，可以停止或换服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时，鼠标停在文献上会自动翻译题名，当前题名和接下来的最多 24 个题名会发给微软翻译，可以在设置里关掉；摘要只在点击后翻译。
+
+能认出两位作者的引文，以及出版社写在括号里的图书。设置从七页减为四页。关掉的提示不再重新出现，从文库回到阅读器时侧栏停在原处，关闭 Zotero 前刚读取的列表会保存下来。
+
+没有 DOI 的参考文献会到 OpenAlex 里查找，标题、年份和第一作者都对得上才补全。加回 Unpaywall，默认关闭，使用你自己填写的邮箱；去掉了已经停止服务的 ReadPaper。OpenAlex 密钥和 Zest 共用，填一次就可以。
+
+The hover card is new: below the title come its translation, the first and corresponding authors, then journal and year, and the abstract can be opened in full. Translation works without another plugin; the text appears as it arrives, and you can stop it or change the service. When Zotero is in Chinese, Japanese or Korean, or Translate for Zotero is installed, pointing at a paper translates its title by itself: that title and up to 24 that follow are sent to Microsoft Translator. You can turn this off in the settings. An abstract is translated only when you click.
+
+References with two authors, and books with the publisher in parentheses, are read correctly. The settings have four pages instead of seven. A message you closed stays closed, the side pane keeps its place when you return to the reader, and a list read right before Zotero closes is saved.
+
+References without a DOI are looked up in OpenAlex, and completed only when title, year and first author all agree. Unpaywall is back: it is off by default and uses the email address you enter. ReadPaper, which has shut down its service, is gone. The OpenAlex key is shared with Zest, so you enter it once.
+
 ## 2.1.0
 
 “引文脉络”页的年份线换成了星图：横向是年份，越往上被引次数越多，线条是文献之间真实的引用关系。右上角可以换成弧线图，会记住你的选择。鼠标停在圆点或列表的一行上，会亮出它引用了谁、被谁引用。圆点、作者名和数字不再互相重叠。界面用语逐条核对过，“还没有收”改为“未在文库”，“被引用”改为“施引文献”。四位数以上的被引次数不再被截断。更新后，插件列表里马上显示新图标。
