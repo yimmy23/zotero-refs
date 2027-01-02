@@ -5,18 +5,22 @@ import { keysOf, workOf } from "../core/workKeys";
 import { citingPapers, entryFor, papersRead } from "../model/citedWithin";
 import { itemRef } from "../model/citations";
 import { holdingOf, noteHolding } from "../model/holdings";
-import { knownReferences } from "../model/references";
-import type { Dot } from "../model/chart";
-import { askLinks, countOf, linksAmong, unasked } from "../model/links";
+import { askLinks, unasked } from "../model/links";
 import { mayAsk } from "../model/list";
-import { mentionsOf } from "../model/mentions";
+import { knownReferences } from "../model/references";
+import { dotsOf, sceneOf } from "../model/scene";
+import type { Listed, Scene } from "../model/scene";
 import { yearOfPaper } from "../model/years";
 import type { Years } from "../model/years";
 import { numberText } from "../utils/format";
 import { guard } from "../utils/guard";
 import { getString } from "../utils/locale";
 import { getPref, setPref } from "../utils/prefs";
-import { captureLibrarySelection } from "../utils/window";
+import {
+  captureLibrarySelection,
+  clearTimeout,
+  setTimeout,
+} from "../utils/window";
 import { button, tabs } from "./buttons";
 import { Details } from "./details";
 import { el, take } from "./dom";
@@ -25,7 +29,6 @@ import { hueClass } from "./hues";
 import { relationMark, statusMark } from "./marks";
 import { Pane } from "./pane";
 import { authorYear, journalOf, titleOf } from "./paperText";
-import type { Relation } from "./sheet";
 import { TrailPicture, trailPictureCSS, VIEWS } from "./trailPicture";
 import type { View } from "./trailPicture";
 import { readingOf } from "./zest";
@@ -48,6 +51,8 @@ export class Trail {
   private readonly title: HTMLElement;
   private readonly back: HTMLButtonElement;
   private readonly show: HTMLButtonElement;
+  /** The picture and what is said below it. */
+  private readonly figure: HTMLElement;
   private readonly legend: HTMLElement;
   private readonly aside: HTMLElement;
   private readonly empty: HTMLElement;
@@ -68,6 +73,7 @@ export class Trail {
   private asking?: Subject;
   /** It did not answer. Only a click asks it again. */
   private unanswered = false;
+  private timer?: number;
 
   constructor(
     private readonly doc: Document,
@@ -117,6 +123,13 @@ export class Trail {
       setPref("trailView", view);
       this.paint();
     });
+    this.figure = el(
+      doc,
+      "div",
+      "refs-trail-picture",
+      this.picture.element,
+      this.legend,
+    );
     this.pane = new Pane(doc, {
       main: host.main,
       follow: (ref) => this.follow(ref),
@@ -142,13 +155,7 @@ export class Trail {
         el(doc, "span", "refs-space"),
         this.views.element,
       ),
-      el(
-        doc,
-        "main",
-        "refs-trail-main",
-        el(doc, "div", "refs-trail-picture", this.picture.element, this.legend),
-        this.pane.element,
-      ),
+      el(doc, "main", "refs-trail-main", this.figure, this.pane.element),
       this.aside,
       this.empty,
     );
@@ -228,99 +235,8 @@ export class Trail {
     this.paint();
   }
 
-  /**
-   * One dot for a paper, whichever lists have it: a recommendation is often
-   * one of the references, too. The first list that has it gives the colour.
-   */
-  private dots() {
-    const dots: Array<Dot<Relation>> = [];
-    const drawn = new Map<RefItem, RefItem>();
-    const known = new Map<string, RefItem>();
-    for (const { relation, refs } of this.pane.lists()) {
-      const fresh: Array<[name: string, ref: RefItem]> = [];
-      for (const ref of refs) {
-        const year = yearOfPaper(ref);
-        const item = holdingOf(ref)?.item;
-        const names = keysOf(workOf(ref));
-        if (item) names.push(`item:${item.id}`);
-        const twin = names.map((name) => known.get(name)).find(Boolean);
-        if (twin) drawn.set(ref, twin);
-        else if (year === undefined) continue;
-        else
-          dots.push({
-            ref,
-            relation,
-            year,
-            held: !!item,
-            cited: ref.citationCount ?? countOf(ref),
-            weight: 0,
-          });
-        for (const name of names) fresh.push([name, twin ?? ref]);
-      }
-      // Rows of one list are all drawn, as the table shows them all.
-      for (const [name, ref] of fresh)
-        if (!known.has(name)) known.set(name, ref);
-    }
-    return { dots, drawn };
-  }
-
-  /** The papers of the picture, and who of them cites whom. */
-  private scene(subject: Subject, own: RefItem) {
-    const lists = this.pane.lists();
-    const { dots, drawn } = this.dots();
-    const total = lists.find((one) => one.relation === "citations")?.total;
-    const year = (pick: (...years: number[]) => number, relation: Relation) => {
-      const years = dots
-        .filter((dot) => dot.relation === relation)
-        .map((dot) => dot.year);
-      return years.length ? pick(...years) : undefined;
-    };
-    const self: Dot<Relation> = {
-      ref: own,
-      // Without a year it stands between what it cites and who cites it.
-      year:
-        yearOfPaper(own) ??
-        year(Math.max, "references") ??
-        year(Math.min, "citations") ??
-        new Date().getFullYear(),
-      held: !!subject.item,
-      cited: own.citationCount ?? countOf(own) ?? total,
-      weight: 0,
-    };
-    const all = [self, ...dots];
-    const links = linksAmong(
-      all.map(({ ref }) => ref),
-      subject.libraryID,
-    )
-      .map(([from, to]) => ({ from: all[from], to: all[to] }))
-      // What the lists say of the paper itself is said below.
-      .filter(({ from, to }) =>
-        [from, to].every(({ relation }) => !relation || relation === "related")
-          ? true
-          : from !== self && to !== self,
-      );
-    let linked = false;
-    for (const { from, to } of links) {
-      if (from === self || to === self) continue;
-      to.weight++;
-      linked = true;
-    }
-    let mentioned = false;
-    for (const dot of linked ? [] : dots) {
-      if (dot.relation !== "references") continue;
-      dot.weight = mentionsOf(dot.ref) ?? 0;
-      mentioned ||= dot.weight > 0;
-    }
-    for (const dot of dots)
-      if (dot.relation === "references") links.push({ from: self, to: dot });
-      else if (dot.relation === "citations")
-        links.push({ from: dot, to: self });
-    const size = linked ? "links" : mentioned ? "mentions" : undefined;
-    return { own: self, dots, drawn, links, size, lists } as const;
-  }
-
   /** Ask who cites whom, as far as nobody knows it yet. */
-  private async askLinks(subject: Subject) {
+  private async lookUpLinks(subject: Subject) {
     this.asking = subject;
     this.unanswered = false;
     const current = () => addon.data.alive && this.subject === subject;
@@ -335,15 +251,16 @@ export class Trail {
         this.pane.lists().some(({ coming }) => coming)
       );
       if (!current()) return;
-      const { dots } = this.dots();
+      const { dots } = dotsOf(this.pane.lists());
       complete = await askLinks([this.own!, ...dots.map(({ ref }) => ref)]);
     } catch (error) {
       ztoolkit.log("[trail] nobody says who cites whom", error);
     } finally {
-      if (this.asking === subject) {
-        this.asking = undefined;
+      // By now it may be about another paper, which is asked about anew.
+      if (this.asking === subject) this.asking = undefined;
+      if (current()) {
         this.unanswered = !complete;
-        if (current()) this.paint();
+        this.paint();
       }
     }
   }
@@ -351,94 +268,104 @@ export class Trail {
   private paint() {
     // The lists report while they are being made.
     if (!this.pane) return;
-    const { doc, subject, own, legend, element } = this;
+    const { subject, own, element } = this;
     element.classList.toggle("is-empty", !subject);
     this.back.hidden = !this.steps.length;
     this.show.hidden = !subject?.item;
-    if (!subject || !own) return;
+    if (!subject || !own) {
+      this.views.element.hidden = true;
+      return;
+    }
     this.title.textContent = [authorYear(own), journalOf(own)]
       .filter(Boolean)
       .join(" · ");
     this.title.title = titleOf(own) ?? "";
-    const scene = this.scene(subject, own);
-    const { dots, links, size, lists } = scene;
-    this.drawn = scene.drawn;
+    // The lists report every little thing. It is drawn once they are quiet.
+    this.timer ??= setTimeout(
+      guard("trail.draw", () => {
+        this.timer = undefined;
+        this.draw();
+      }),
+      30,
+    );
+  }
+
+  private draw() {
+    const { subject, own, years, chosen } = this;
+    if (!subject || !own) return;
+    const lists = this.pane.lists();
+    const { dots, drawn } = dotsOf(lists);
+    this.drawn = drawn;
+    const open =
+      dots.length > 0 &&
+      unasked([own, ...dots.map(({ ref }) => ref)]).length > 0;
+    if (open && this.asking !== subject && !this.unanswered && mayAsk(subject))
+      void this.lookUpLinks(subject);
+    const asking = this.asking === subject;
+    const coming = lists.some((list) => list.coming);
+    const scene = sceneOf(subject, own, lists, dots, asking);
     const view = viewNow();
     this.views.show(
       VIEWS.map((value) => ({ value, label: getString(`trail-${value}`) })),
       view,
     );
-    const open =
-      dots.length > 0 && unasked([own, ...dots.map(({ ref }) => ref)]).length;
-    if (
-      open &&
-      this.asking !== subject &&
-      !this.unanswered &&
-      mayAsk(subject) &&
-      this.element.getClientRects().length
-    )
-      void this.askLinks(subject);
-    const asks = !!open && this.asking !== subject;
-    const busy = lists.some(({ coming }) => coming);
-    this.views.element.hidden = this.picture.element.hidden =
-      !dots.length && !busy;
+    // Without a year there is no place for a paper.
+    this.views.element.hidden = this.figure.hidden = !dots.length && !coming;
     this.picture.show({
+      ...scene,
       view,
-      own: scene.own,
-      dots,
-      links,
-      busy,
-      years: this.years,
-      chosen: this.chosen && (this.drawn.get(this.chosen) ?? this.chosen),
+      years,
+      chosen: chosen && (drawn.get(chosen) ?? chosen),
+      busy: coming || asking,
     });
-    const counts = lists.map(({ relation, refs, total }) => {
+    this.explain(lists, { view, size: scene.size, asks: open && !asking });
+  }
+
+  /** The line below the picture. */
+  private explain(
+    lists: readonly Listed[],
+    { view, size, asks }: { view: View; size: Scene["size"]; asks: boolean },
+  ) {
+    const { doc, years, legend } = this;
+    const counts = lists.map(({ relation, refs, total = 0 }) => {
       const placed = refs.length;
       const dated = refs.filter((ref) => yearOfPaper(ref)).length;
       return { relation, placed, dated, total };
     });
-    const said = JSON.stringify([counts, this.years, view, size, asks]);
+    const said = JSON.stringify([counts, years, view, size, asks]);
     if (said === this.said) return;
     this.said = said;
-    const { years } = this;
-    const parts: Child[] = [
-      ...counts
-        .filter(({ placed }) => placed)
-        .map(({ relation, placed, dated, total = 0 }) => {
-          const mark = el(
-            doc,
-            "span",
-            "",
-            relationMark(doc, relation),
-            `${getString(`tab-${relation}`)} `,
-            el(
-              doc,
-              "b",
-              "",
-              total > placed
-                ? `${numberText(placed)} / ${numberText(total)}`
-                : numberText(placed),
-            ),
-          );
-          if (dated < placed)
-            mark.title = getString("trail-undated", {
-              args: { count: placed - dated },
-            });
-          return mark;
-        }),
-      el(
-        doc,
-        "span",
-        "",
-        el(doc, "span", `refs-dot ${hueClass("gray")}`),
-        getString("trail-held"),
-      ),
-      el(
-        doc,
-        "span",
-        "",
-        el(doc, "span", `refs-dot is-hollow ${hueClass("gray")}`),
-        getString("trail-absent"),
-      ),
+    const entry = (mark: HTMLElement, ...words: Child[]) =>
+      el(doc, "span", "", mark, ...words);
+    const gray = (name: string) =>
+      el(doc, "span", `refs-dot ${name} ${hueClass("gray")}`);
+    const parts: Child[] = counts
+      .filter(({ placed }) => placed)
+      .map(({ relation, placed, dated, total }) => {
+        const number =
+          total > placed
+            ? `${numberText(placed)} / ${numberText(total)}`
+            : numberText(placed);
+        const line = entry(
+          relationMark(doc, relation),
+          `${getString(`tab-${relation}`)} `,
+          el(doc, "b", "", number),
+        );
+        if (dated < placed)
+          line.title = getString("trail-undated", {
+            args: { count: placed - dated },
+          });
+        return line;
+      });
+    const hints = [
+      view === "arcs"
+        ? getString("trail-arc")
+        : size && getString(`trail-size-${size}`),
+      getString("trail-drag"),
+    ];
+    parts.push(
+      entry(gray(""), getString("trail-held")),
+      entry(gray("is-hollow"), getString("trail-absent")),
       el(doc, "span", "refs-space"),
       years
         ? button(doc, {
@@ -453,27 +380,17 @@ export class Trail {
             }),
             run: () => this.limit(undefined),
           })
-        : dots.length > 0 &&
-          el(
-            doc,
-            "span",
-            "refs-trail-hint",
-            [
-              view === "arcs"
-                ? getString("trail-arc")
-                : size && getString(`trail-size-${size}`),
-              getString("trail-drag"),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
+        : el(doc, "span", "refs-trail-hint", hints.filter(Boolean).join(" · ")),
       asks &&
         button(doc, {
           kind: "link",
           label: getString("trail-ask-links"),
-          run: () => void this.askLinks(subject),
+          run: () => {
+            if (this.subject) void this.lookUpLinks(this.subject);
+            this.paint();
+          },
         }),
-    ];
+    );
     legend.replaceChildren(...parts.flatMap((part) => part || []));
   }
 
@@ -592,9 +509,12 @@ export class Trail {
   }
 
   dispose() {
+    // What the lists still report is about nothing now.
+    this.subject = undefined;
+    clearTimeout(this.timer);
+    this.pane.dispose();
     this.details?.dispose();
     this.picture.dispose();
-    this.pane.dispose();
     this.element.remove();
   }
 }

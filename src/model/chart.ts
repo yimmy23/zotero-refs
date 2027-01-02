@@ -1,4 +1,5 @@
 import type { RefItem } from "../core/types";
+import type { Relation } from "./list";
 
 /**
  * Where the papers of a trail are drawn. This is geometry alone: a chart is
@@ -7,10 +8,10 @@ import type { RefItem } from "../core/types";
  */
 
 /** A paper in the picture. */
-export interface Dot<T extends string = string> {
+export interface Dot {
   ref: RefItem;
   /** The list it comes from. The paper that all of it is about has none. */
-  relation?: T;
+  relation?: Relation;
   year: number;
   /** The library has it. */
   held: boolean;
@@ -21,13 +22,13 @@ export interface Dot<T extends string = string> {
 }
 
 /** One paper cites another one. */
-export interface Link<T extends string = string> {
-  from: Dot<T>;
-  to: Dot<T>;
+export interface Link {
+  from: Dot;
+  to: Dot;
 }
 
-export interface Spot<T extends string = string> {
-  dot: Dot<T>;
+export interface Spot {
+  dot: Dot;
   x: number;
   y: number;
   r: number;
@@ -47,12 +48,12 @@ export interface Lettering {
   width(text: string): number;
 }
 
-export interface Chart<T extends string = string> {
+export interface Chart {
   width: number;
   height: number;
   /** Papers are above this line, years below it. */
   ground: number;
-  spots: Array<Spot<T>>;
+  spots: Array<Spot>;
   years: YearRoom[];
   /** The years that are written below, and where their middle is. */
   marks: Array<{ year: number; x: number }>;
@@ -61,7 +62,7 @@ export interface Chart<T extends string = string> {
   /** Papers that nobody has counted the citations of are around here. */
   uncounted?: number;
   /** A line between two papers, as an SVG path. */
-  curve(a: Spot<T>, b: Spot<T>): string;
+  curve(a: Spot, b: Spot): string;
 }
 
 export interface Page {
@@ -100,8 +101,8 @@ export function writtenYears(
   return marks;
 }
 
-export interface Name<T extends string = string> {
-  spot: Spot<T>;
+export interface Name {
+  spot: Spot;
   text: string;
   x: number;
   /** The line the letters stand on. */
@@ -117,23 +118,23 @@ const meet = (a: Box, b: Box) =>
  * Names beside papers, wherever one has room. Who comes first in `wanted` is
  * the first to get it.
  */
-export function namesOf<T extends string>(
-  chart: Chart<T>,
-  wanted: ReadonlyArray<{ spot: Spot<T>; text: string }>,
-  letters: Lettering,
+export function namesOf(
+  chart: Chart,
+  wanted: ReadonlyArray<{ spot: Spot; text: string; wide: number }>,
+  /** Of the letters, in px. */
+  size: number,
   most = Infinity,
-): Array<Name<T>> {
-  const { size } = letters;
+): Array<Name> {
   const taken = chart.spots.map((spot): Box => {
     const reach = reachOf(spot) + 1;
     return [spot.x - reach, spot.y - reach, spot.x + reach, spot.y + reach];
   });
   const left = Math.min(...chart.years.map((room) => room.left));
-  const names: Array<Name<T>> = [];
-  for (const { spot, text } of wanted) {
+  const names: Array<Name> = [];
+  for (const { spot, text, ...name } of wanted) {
     if (names.length >= most) break;
     if (!text) continue;
-    const wide = letters.width(text) + 2;
+    const wide = name.wide + 2;
     const high = size * 1.15;
     const reach = reachOf(spot) + 2;
     const { x, y } = spot;

@@ -8,6 +8,7 @@ import { runAll, screen, text } from "./screen.mjs";
 const MODULES = {
   arcs: "model/arcs",
   chart: "model/chart",
+  format: "utils/format",
   lists: "model/list",
   model: "model/references",
   plugin: "hooks",

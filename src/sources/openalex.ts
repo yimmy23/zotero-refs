@@ -329,10 +329,8 @@ async function askMany(
           `doi:${identifierKey("DOI", stripDOI(work.doi) || "")}`,
           `pmid:${extractPMID(work.ids?.pmid) || ""}`,
         ];
-        take(
-          work,
-          names.flatMap((name) => wanted.get(name) ?? []),
-        );
+        const rows = names.flatMap((name) => wanted.get(name) ?? []);
+        if (rows.length) take(work, rows);
       } catch (error) {
         ztoolkit.log("[openalex] invalid record in a lookup", error);
       }

@@ -1,3 +1,4 @@
+import type { Relation } from "../model/list";
 import { el } from "./dom";
 import { hueClass } from "./hues";
 import type { Hue } from "./hues";
@@ -11,17 +12,13 @@ export function statusMark(doc: Document, reading: Reading): HTMLElement {
   return mark;
 }
 
-/** One of the three relations a paper can have to the one in view. */
 export const RELATION_HUE = {
   references: "indigo",
   citations: "magenta",
   related: "yellow",
-} as const satisfies Record<string, Hue>;
+} as const satisfies Record<Relation, Hue>;
 
-export function relationMark(
-  doc: Document,
-  relation: keyof typeof RELATION_HUE,
-): HTMLElement {
+export function relationMark(doc: Document, relation: Relation): HTMLElement {
   return el(doc, "span", `refs-dot ${hueClass(RELATION_HUE[relation])}`);
 }
 

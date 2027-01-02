@@ -12,9 +12,10 @@ import {
 } from "../model/citedWithin";
 import { holdingOf, takeStock } from "../model/holdings";
 import { isDue } from "../model/list";
-import type { Change, ListView, PaperList } from "../model/list";
+import type { Change, ListView, PaperList, Relation } from "../model/list";
 import { isWithin } from "../model/years";
 import type { Years } from "../model/years";
+import { roughWidth } from "../utils/format";
 import { getString } from "../utils/locale";
 import {
   addPapers,
@@ -34,14 +35,13 @@ import { el, isCommand } from "./dom";
 import type { IconName } from "./icons";
 import { ListBox } from "./listbox";
 import type { Chooser, Position, RowView } from "./listbox";
-import type { RELATION_HUE } from "./marks";
 import { openMenu } from "./menu";
 import type { MenuEntry } from "./menu";
 import type { Notice, NoticeStack } from "./notices";
 import { flashCopied } from "./paperRow";
-import { searchText } from "./paperText";
+import { citedText, searchText } from "./paperText";
 
-export type Relation = keyof typeof RELATION_HUE;
+export type { Relation };
 
 export interface Step {
   label: string;
@@ -334,6 +334,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     element.style.setProperty(
       "--refs-number-width",
       `${Math.max(1.7, 0.6 + 0.53 * digits)}em`,
+    );
+    const cited = Math.max(0, ...rows.map((ref) => ref.citationCount ?? 0));
+    element.style.setProperty(
+      "--refs-cited-width",
+      roughWidth(citedText({ citationCount: cited })).toFixed(1),
     );
     this.box.show(rows, this.heads(rows), news);
   }

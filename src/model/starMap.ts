@@ -20,22 +20,26 @@ const LIFT = 1.7;
 const SIDEWAYS = 0.2;
 /** As much of the picture may be papers. */
 const FULL = 0.3;
+/** Among papers that are hardly cited at all, one more is not much. */
+const SHORTEST = 30;
 const LEVELS = [1e6, 1e5, 1e4, 1e3, 100, 10, 1, 3e5, 3e4, 3e3, 300, 30, 3];
 
-/** The levels a scale up to so many citations can have. */
-export const levelsUpTo = (most: number) =>
-  LEVELS.filter((count) => count <= most);
+/** The scale for these papers ends here. */
+const endOf = (dots: readonly Dot[]) =>
+  dots.reduce((most, { cited = 0 }) => Math.max(most, cited), SHORTEST);
 
-export function mostCited(dots: readonly Dot[]): number {
-  return dots.reduce((most, { cited = 0 }) => Math.max(most, cited), 0);
+/** The levels their scale can have. */
+export function levelsFor(dots: readonly Dot[]): number[] {
+  const end = endOf(dots);
+  return LEVELS.filter((count) => count <= end);
 }
 
-export function starMap<T extends string>(
-  own: Dot<T>,
-  dots: ReadonlyArray<Dot<T>>,
+export function starMap(
+  own: Dot,
+  dots: readonly Dot[],
   /** `gutter` is for the numbers on the left. */
   { width, height, letters, gutter }: Page & { gutter: number },
-): Chart<T> {
+): Chart {
   const all = [own, ...dots];
   const ground = height - 1.5 * letters.size;
   // The large ones first: the small ones find a place between them.
@@ -44,7 +48,7 @@ export function starMap<T extends string>(
   );
   const beside = spread(all);
   const counted = all.some(({ cited }) => cited !== undefined);
-  const top = Math.log10(1 + Math.max(30, mostCited(all)));
+  const top = Math.log10(1 + endOf(all));
   const area = (width - gutter) * ground * FULL;
   const needed = dots.reduce(
     (sum, dot) => sum + (2 * sizeOf(dot) + GAP) ** 2,
@@ -58,19 +62,19 @@ export function starMap<T extends string>(
     const room = new Map(years.map((one) => [one.year, one]));
     const smallest = scale * LARGE <= SMALLEST;
     const last = smallest && power === 1;
-    const radius = (dot: Dot<T>) =>
+    const radius = (dot: Dot) =>
       dot === own ? OWN : Math.max(SMALLEST, sizeOf(dot) * scale);
     const lane = counted ? laneFor(all, room, radius, ground) : ground;
     const floor = ground - lane;
     const ceiling = OWN + 5;
     const level = (count: number) =>
       floor - 2 - (Math.log10(1 + count) / top) ** LIFT * (floor - 2 - ceiling);
-    const spots: Array<Spot<T>> = [];
+    const spots: Spot[] = [];
     for (const dot of [own, ...order]) {
       const r = radius(dot);
       const { left, right } = room.get(dot.year)!;
       const known = dot.cited !== undefined;
-      const spot: Spot<T> = {
+      const spot: Spot = {
         dot,
         x: (left + right) / 2,
         y: known ? level(dot.cited!) : floor + lane / 2,
@@ -95,7 +99,7 @@ export function starMap<T extends string>(
       continue;
     }
     const levels: Chart["levels"] = [];
-    for (const count of counted ? levelsUpTo(10 ** top) : []) {
+    for (const count of counted ? levelsFor(all) : []) {
       const y = level(count);
       if (levels.every((one) => Math.abs(one.y - y) >= 2 * letters.size))
         levels.push({ count, y });
@@ -152,8 +156,8 @@ function roomsOf(
  * From -0.4 to 0.4, how far to the side each paper of a year would like to
  * be: neighbours in height go to different sides.
  */
-function spread<T extends string>(dots: ReadonlyArray<Dot<T>>) {
-  const beside = new Map<Dot<T>, number>();
+function spread(dots: readonly Dot[]) {
+  const beside = new Map<Dot, number>();
   const seen = new Map<number, number>();
   const own = dots[0];
   for (const dot of [...dots].sort(
@@ -168,10 +172,10 @@ function spread<T extends string>(dots: ReadonlyArray<Dot<T>>) {
 }
 
 /** How high the place for papers without a count has to be. */
-function laneFor<T extends string>(
-  dots: ReadonlyArray<Dot<T>>,
+function laneFor(
+  dots: readonly Dot[],
   room: Map<number, YearRoom>,
-  radius: (dot: Dot<T>) => number,
+  radius: (dot: Dot) => number,
   ground: number,
 ): number {
   const needed = new Map<number, { count: number; side: number }>();

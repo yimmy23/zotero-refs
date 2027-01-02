@@ -20,47 +20,47 @@ const BETWEEN = 5;
 /** On both sides of the paper itself. */
 const ASIDE = OWN + HALO + 3;
 
-export function arcs<T extends string>(
-  own: Dot<T>,
-  dots: ReadonlyArray<Dot<T>>,
+export function arcs(
+  own: Dot,
+  dots: readonly Dot[],
   { width, height, letters }: Page,
-  /** The list whose papers come before the paper itself in its own year. */
-  before: T,
-): Chart<T> {
-  const groups = groupsOf(own, dots, before);
+): Chart {
+  const groups = groupsOf(own, dots);
   const columnsIn = (rows: number) =>
     groups.reduce((sum, { dots }) => sum + Math.ceil(dots.length / rows), 0);
-  const longestGroup = Math.max(1, ...groups.map(({ dots }) => dots.length));
+  const most = Math.max(1, ...groups.map(({ dots }) => dots.length));
   const ground = height - 1.5 * letters.size;
-  // Where there are too many of them, everything gets closer.
-  let close = 1;
-  let fixed: number, rows: number, step: number, r: number, down: number;
-  let under: number;
-  for (;;) {
-    fixed =
-      2 * EDGE + 2 * ASIDE + close * BETWEEN * Math.max(0, groups.length - 1);
+  const planFor = (close: number) => {
+    const between = close * BETWEEN;
+    const fixed = 2 * EDGE + 2 * ASIDE + between * (groups.length - 1);
     const least = close * CLOSEST;
-    rows = 1;
-    while ((width - fixed) / columnsIn(rows) < least && rows < longestGroup)
-      rows++;
-    step = clamp((width - fixed) / Math.max(1, columnsIn(rows)), 0, WIDEST);
-    r = clamp(step / 2 - 1, SMALLEST, LARGE);
-    down = Math.max(least, 2 * r + 2);
-    under = r + 4 + (Math.min(rows, longestGroup) - 1) * down;
-    if (close < 0.45 || (step >= least && under <= DEEPEST * ground)) break;
-    close *= 0.9;
-  }
-  const row = ground - Math.max(OWN + HALO, under);
-  const between = close * BETWEEN;
+    let rows = 1;
+    while ((width - fixed) / columnsIn(rows) < least && rows < most) rows++;
+    const columns = Math.max(1, columnsIn(rows));
+    const step = clamp((width - fixed) / columns, 0, WIDEST);
+    const r = clamp(step / 2 - 1, SMALLEST, LARGE);
+    const down = Math.max(least, 2 * r + 2);
+    /** From the first row to the ground. */
+    const under = r + 4 + (Math.min(rows, most) - 1) * down;
+    const fits = step >= least && under <= DEEPEST * ground;
+    const left = (width - fixed - step * columns) / 2 + EDGE;
+    return { between, rows, step, r, down, under, fits, left };
+  };
+  // Where there are too many of them, everything gets closer.
+  let plan = planFor(1);
+  for (let close = 0.9; !plan.fits && close > 0.4; close *= 0.9)
+    plan = planFor(close);
+  const { between, rows, step, r, down } = plan;
+  const row = ground - Math.max(OWN + HALO, plan.under);
 
-  const spots: Array<Spot<T>> = [];
+  const spots: Spot[] = [];
   const rooms = new Map<number, YearRoom>();
   const widen = (year: number, left: number, right: number) => {
     const known = rooms.get(year);
     if (known) known.right = right;
     else rooms.set(year, { year, left, right });
   };
-  let x = (width - fixed - step * columnsIn(rows)) / 2 + EDGE;
+  let x = plan.left;
   const putOwn = () => {
     spots.push({ dot: own, x: x + ASIDE, y: row, r: OWN });
     widen(own.year, x, x + 2 * ASIDE);
@@ -87,7 +87,7 @@ export function arcs<T extends string>(
     ([least, most], { x }) => [Math.min(least, x), Math.max(most, x)],
     [Infinity, -Infinity],
   );
-  const longest = Math.max(1, reach[1] - reach[0]);
+  const widest = Math.max(1, reach[1] - reach[0]);
   return {
     width,
     height,
@@ -100,27 +100,24 @@ export function arcs<T extends string>(
       const [from, to] = a.x < b.x ? [a, b] : [b, a];
       const wide = to.x - from.x;
       // The top of such a curve is at three quarters of its height.
-      const high = (wide / longest) ** 0.72 * ((row - 8) / 0.75);
+      const high = (wide / widest) ** 0.72 * ((row - 8) / 0.75);
       return `M${px(from.x)} ${px(from.y)}C${px(from.x + wide * 0.12)} ${px(row - high)} ${px(to.x - wide * 0.12)} ${px(row - high)} ${px(to.x)} ${px(to.y)}`;
     },
   };
 }
 
-interface Group<T extends string> {
+interface Group {
   year: number;
-  dots: Array<Dot<T>>;
+  dots: Dot[];
   /** The paper itself comes first in it. */
   own?: boolean;
 }
 
 /** The papers of each year, and the paper itself between them. */
-function groupsOf<T extends string>(
-  own: Dot<T>,
-  dots: ReadonlyArray<Dot<T>>,
-  before: T,
-): Array<Group<T>> {
-  const later = (dot: Dot<T>) =>
-    dot.year > own.year || (dot.year === own.year && dot.relation !== before);
+function groupsOf(own: Dot, dots: readonly Dot[]): Group[] {
+  const later = (dot: Dot) =>
+    dot.year > own.year ||
+    (dot.year === own.year && dot.relation !== "references");
   const lists = [...new Set(dots.map(({ relation }) => relation))];
   const order = [...dots].sort(
     (a, b) =>
@@ -130,8 +127,8 @@ function groupsOf<T extends string>(
       b.weight - a.weight ||
       (b.cited ?? -1) - (a.cited ?? -1),
   );
-  const groups: Array<Group<T>> = [];
-  const middle: Group<T> = { year: own.year, dots: [], own: true };
+  const groups: Group[] = [];
+  const middle: Group = { year: own.year, dots: [], own: true };
   let passed = false;
   for (const dot of order) {
     if (!passed && later(dot)) {

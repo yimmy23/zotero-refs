@@ -12,8 +12,10 @@ import { holdingOf } from "./holdings";
  * paper to its neighbours, which mostly have the same papers around them.
  */
 const known = new Map<string, CitedWorks>();
-/** Each paper has two or three names. */
+/** Each paper has two or three names. The oldest ones go. */
 const MOST_NAMES = 6000;
+/** What was answered is not asked again, even if it was forgotten since. */
+const answered = new WeakSet<RefItem>();
 /** Papers that are asked about at once; a review can have a thousand. */
 const MOST = 400;
 
@@ -34,7 +36,9 @@ export const countOf = (ref: RefItem) => knownOf(ref)?.cited;
 
 /** The papers that OpenAlex could still be asked about. */
 export const unasked = (refs: readonly RefItem[]) =>
-  refs.filter((ref) => !knownOf(ref) && canLookUp(ref.identifiers));
+  refs.filter(
+    (ref) => !answered.has(ref) && !knownOf(ref) && canLookUp(ref.identifiers),
+  );
 
 /** Ask about those. False if it did not answer for all of them. */
 export async function askLinks(refs: readonly RefItem[]): Promise<boolean> {
@@ -42,12 +46,15 @@ export async function askLinks(refs: readonly RefItem[]): Promise<boolean> {
   if (!open.length) return true;
   const { works, complete } = await lookUpCited(
     open.map(({ identifiers }) => identifiers),
+    // It is kept here already.
+    { cachePolicy: "no-store" },
   );
   if (!addon.data.alive) return complete;
   open.forEach((ref, at) => {
     // It may not know a paper. Asking again wouldn't change that.
     const work = works[at] ?? (complete ? { cites: [] } : undefined);
     if (!work) return;
+    answered.add(ref);
     for (const name of namesOf(ref)) known.set(name, work);
   });
   while (known.size > MOST_NAMES) known.delete(known.keys().next().value!);

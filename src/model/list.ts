@@ -11,6 +11,9 @@ import type { RefItem } from "../core/types";
  * it paints what the list holds and is told when that changes.
  */
 
+/** How the papers of a list relate to the one in view. */
+export type Relation = "references" | "citations" | "related";
+
 /**
  * "rows": the papers changed. "facts": the same papers, but more is known
  * about them. "status": only what is said about the list as a whole.

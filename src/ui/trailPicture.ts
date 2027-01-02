@@ -1,18 +1,20 @@
 import type { RefItem } from "../core/types";
+import { keysOf, workOf } from "../core/workKeys";
 import { arcs } from "../model/arcs";
 import { clamp, HALO, namesOf, px } from "../model/chart";
 import type { Chart, Dot, Lettering, Link, Name, Spot } from "../model/chart";
 import { mentionsOf } from "../model/mentions";
-import { levelsUpTo, mostCited, starMap } from "../model/starMap";
+import type { Scene } from "../model/scene";
+import { levelsFor, starMap } from "../model/starMap";
 import type { Years } from "../model/years";
-import { shortNumber } from "../utils/format";
+import { roughWidth, shortNumber } from "../utils/format";
+import { guard } from "../utils/guard";
 import { getString } from "../utils/locale";
 import { clearTimeout, setTimeout } from "../utils/window";
 import { el, freshID, take } from "./dom";
 import { hueClass } from "./hues";
 import { RELATION_HUE } from "./marks";
 import { authorYear, journalOf, printedOf, titleOf } from "./paperText";
-import type { Relation } from "./sheet";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** A click that slips a little is not a drag. */
@@ -23,24 +25,23 @@ const NEAR = 7;
 const MOST_ARCS = 1200;
 /** With more papers than this nothing flies about. */
 const MANY = 300;
-/** An SVG element, which Gecko's types do not know has a style. */
-type Mark = Element & { style: CSSStyleDeclaration };
-
+/** The line of the disc that stands for the paper itself. */
 const OWN_LINE = 6;
 const LONGEST_NAME = 24;
+/** So much wider are bold letters. */
+const BOLD = 1.07;
 /** One name for so many square pixels. */
 const ROOM_FOR_NAME = 9000;
+/** The height without any papers. */
+const LOWEST = 120;
 /** Where nothing has a size, as in tests. */
 const USUAL = { width: 860, height: 700 };
 
 export const VIEWS = ["stars", "arcs"] as const;
 export type View = (typeof VIEWS)[number];
 
-export interface PictureState {
+export interface PictureState extends Scene {
   view: View;
-  own: Dot<Relation>;
-  dots: Array<Dot<Relation>>;
-  links: Array<Link<Relation>>;
   years?: Years;
   chosen?: RefItem;
   /** Some of it is still on its way. */
@@ -49,14 +50,19 @@ export interface PictureState {
 
 export interface PictureHost {
   /** Without a paper: nothing is chosen any more. */
-  pick(dot?: Dot<Relation>): void;
-  open(dot: Dot<Relation>): void;
-  menu(dot: Dot<Relation>, event: MouseEvent): void;
+  pick(dot?: Dot): void;
+  open(dot: Dot): void;
+  menu(dot: Dot, event: MouseEvent): void;
   /** Look at these years alone; at all of them without any. */
   limit(years?: Years): void;
 }
 
-type Star = Spot<Relation>;
+type Star = Spot;
+/** An SVG element, which Gecko's types do not know has a style. */
+type Mark = Element & { style: CSSStyleDeclaration };
+
+/** Lists are read in steps, each with new objects for the same papers. */
+const nameOf = (ref: RefItem) => keysOf(workOf(ref))[0] ?? printedOf(ref);
 
 /**
  * The papers around one paper as a picture, in one of two forms: 星图 and
@@ -80,11 +86,12 @@ export class TrailPicture {
   private readonly widths = new Map<string, number>();
   private readonly paint = freshID("star");
   private state?: PictureState;
-  private chart?: Chart<Relation>;
-  private spots = new Map<Dot<Relation>, Star>();
-  private links = new Map<Dot<Relation>, Array<Link<Relation>>>();
+  private chart?: Chart;
+  private spots = new Map<Dot, Star>();
+  private links = new Map<Dot, Link[]>();
   private laid = "";
-  private marked = "";
+  /** What the names and lines on screen were drawn for. */
+  private marked?: { at: number; years: string };
   private height = 0;
   private timer?: number;
   private readonly room?: ResizeObserver;
@@ -99,6 +106,8 @@ export class TrailPicture {
   };
   /** The click that ends a drag means nothing else. */
   private dragged = false;
+  /** The paper the tip is about. */
+  private told?: Star;
 
   constructor(
     private readonly doc: Document,
@@ -107,7 +116,7 @@ export class TrailPicture {
     const layer = (name: string, ...children: Element[]) =>
       this.node("svg", { class: `refs-picture-${name}` }, ...children);
     this.band = this.node("g", {});
-    this.names = this.node("g", {});
+    this.names = this.node("g", { class: "refs-picture-names" });
     this.probe = this.node("text", { visibility: "hidden" });
     this.back = this.node("g", {});
     this.lines = layer("lines");
@@ -146,6 +155,7 @@ export class TrailPicture {
     });
     on<MouseEvent>("contextmenu", (event) => {
       take(event);
+      this.stop();
       const star = this.near(event);
       if (star?.dot.relation) this.host.menu(star.dot, event);
     });
@@ -160,11 +170,10 @@ export class TrailPicture {
     // Another paper, another picture: it may be lower again.
     if (state.own.ref !== this.state?.own.ref) {
       this.height = 0;
-      this.under = undefined;
-      this.tip.hidden = true;
+      this.point(undefined);
     }
     this.state = state;
-    this.soon();
+    this.draw();
   }
 
   /** Zotero's letters have another size now. */
@@ -181,12 +190,15 @@ export class TrailPicture {
     this.shine();
   }
 
-  /** Lists report every little thing; it is drawn once they are quiet. */
+  /** However often its size changes, and however fast the pointer is. */
   private soon() {
-    this.timer ??= setTimeout(() => {
-      this.timer = undefined;
-      this.draw();
-    }, 30);
+    this.timer ??= setTimeout(
+      guard("trail.picture", () => {
+        this.timer = undefined;
+        this.draw();
+      }),
+      30,
+    );
   }
 
   // ---------- drawing ----------
@@ -248,11 +260,7 @@ export class TrailPicture {
           const measured = (
             probe as unknown as SVGTextContentElement
           ).getComputedTextLength?.();
-          // Chinese letters are as wide as high, others about half of that.
-          width =
-            measured ||
-            text.replace(/[^\x20-\u024f]/g, "xx").length * size * 0.56 ||
-            text.length * 7;
+          width = measured || roughWidth(text) * (size || 11.5);
           probe.textContent = "";
           if (widths.size > 2000) widths.clear();
           widths.set(text, width);
@@ -262,13 +270,14 @@ export class TrailPicture {
     };
   }
 
-  /** Enough for so many papers, and never more than a part of the page. */
-  private heightFor({ view, dots }: PictureState) {
+  /**
+   * Enough for so many papers, and never more than a part of the page. Both
+   * views have the same height: what is below stays where it is.
+   */
+  private heightFor({ dots }: PictureState) {
     const page = this.element.closest(".refs-trail")?.clientHeight;
-    const [few, each, share] =
-      view === "stars" ? [126, 17, 0.42] : [104, 14, 0.38];
-    const most = Math.max(few, (page || USUAL.height) * share);
-    const wanted = few + each * Math.sqrt(dots.length);
+    const most = Math.max(LOWEST, (page || USUAL.height) * 0.42);
+    const wanted = LOWEST + 17 * Math.sqrt(dots.length);
     // While lists arrive it only grows: what is below doesn't go up and down.
     this.height = Math.min(most, Math.max(this.height, wanted));
     return Math.round(this.height);
@@ -289,13 +298,12 @@ export class TrailPicture {
       height,
       letters.size,
       links.length,
-      [own, ...dots].map(({ ref, relation, year, held, cited, weight }) => [
+      [own, ...dots].map(({ ref, relation, year, cited, weight }) => [
         relation,
         year,
-        held,
         cited,
         weight,
-        ref.title,
+        ref.authors?.[0],
       ]),
     ]);
     const drawn = new Set(this.chart?.spots.map(({ dot }) => dot.ref));
@@ -303,9 +311,9 @@ export class TrailPicture {
       now !== this.laid ||
       [own, ...dots].some(({ ref }) => !drawn.has(ref))
     ) {
-      this.laid = now;
-      this.marked = "";
+      this.marked = undefined;
       this.arrange(state, { width, height, letters });
+      this.laid = now;
     } else this.adopt(state);
     this.mark(state, letters);
     this.shine();
@@ -316,8 +324,9 @@ export class TrailPicture {
     const spots = this.chart?.spots ?? [];
     const places = new Map(spots.map((spot) => [spot.dot.ref, spot]));
     for (const dot of [own, ...dots]) {
-      const spot = places.get(dot.ref);
-      if (spot) spot.dot = dot;
+      const spot = places.get(dot.ref)!;
+      spot.dot = dot;
+      this.marks.get(dot.ref)!.classList.toggle("is-held", dot.held);
     }
     this.connect(links);
   }
@@ -338,7 +347,7 @@ export class TrailPicture {
     page: { width: number; height: number; letters: Lettering },
   ) {
     const { width, height, letters } = page;
-    const numbers = levelsUpTo(mostCited([own, ...dots])).map((count) =>
+    const numbers = levelsFor([own, ...dots]).map((count) =>
       letters.width(shortNumber(count)),
     );
     const axis = letters.size + 5;
@@ -348,7 +357,7 @@ export class TrailPicture {
             ...page,
             gutter: axis + Math.max(letters.width("?"), ...numbers) + 7,
           })
-        : arcs(own, dots, page, "references"));
+        : arcs(own, dots, page));
     this.element.style.height = `${height}px`;
     this.element.classList.toggle("is-many", dots.length > MANY);
     this.element.classList.toggle("is-arcs", view === "arcs");
@@ -413,46 +422,61 @@ export class TrailPicture {
       ),
     );
 
-    const home = this.spots.get(own)!;
-    const gone = new Set(this.marks.keys());
-    for (const spot of chart.spots) {
-      const { ref } = spot.dot;
-      gone.delete(ref);
-      let star = this.marks.get(ref);
-      if (!star) {
+    this.place(chart.spots);
+    // It may have moved away from under the tip.
+    this.tip.hidden = true;
+  }
+
+  /** Papers that stay move to their new place, the others come and go. */
+  private place(spots: readonly Star[]) {
+    const { marks } = this;
+    const home = spots.find(({ dot }) => !dot.relation)!;
+    const shown = new Set(spots.map(({ dot }) => dot.ref));
+    const left = new Map<string, RefItem>();
+    for (const ref of marks.keys())
+      if (!shown.has(ref)) left.set(nameOf(ref), ref);
+    for (const spot of spots) {
+      const { ref, relation } = spot.dot;
+      const before = marks.has(ref) ? ref : left.size && left.get(nameOf(ref));
+      let star = before ? marks.get(before) : undefined;
+      if (before && star) {
+        left.delete(nameOf(before));
+        marks.delete(before);
+      } else {
         star = this.node("g", {}) as Mark;
         // It comes out of the paper itself.
         star.style.setProperty(
           "--refs-from",
           `${px(home.x)}px, ${px(home.y)}px`,
         );
-        star.append(...this.discs(spot));
-        this.marks.set(ref, star);
         // None covers another, so their order means nothing. One that is
         // put in again would jump to its place instead of moving there.
         this.front.insertBefore(star, this.names);
       }
+      marks.set(ref, star);
+      // The trail goes on from a paper that was one of many before.
+      if (!star.firstChild || star.classList.contains("is-own") === !!relation)
+        star.replaceChildren(...this.discs(spot));
       star.setAttribute("class", this.classOf(spot));
       star.style.transform = `translate(${px(spot.x)}px, ${px(spot.y)}px)`;
+      if (!relation)
+        star.firstElementChild!.setAttribute("r", px(spot.r + HALO));
       // Half of its line is outside.
-      const inner = spot.r - (spot.dot.relation ? 0.75 : OWN_LINE / 2);
+      const inner = spot.r - (relation ? 0.75 : OWN_LINE / 2);
       star.lastElementChild!.setAttribute("r", px(inner));
     }
-    for (const ref of gone) {
-      this.marks.get(ref)!.remove();
-      this.marks.delete(ref);
-    }
+    for (const [ref, star] of marks)
+      if (!shown.has(ref)) {
+        star.remove();
+        marks.delete(ref);
+      }
   }
 
-  private discs({ dot, r }: Star) {
+  private discs({ dot }: Star) {
     if (dot.relation) return [this.node("circle", { class: "refs-star-disc" })];
     const paint = `url(#${this.paint}-own)`;
     return [
-      this.node("circle", {
-        class: "refs-star-halo",
-        r: r + HALO,
-        fill: paint,
-      }),
+      this.node("circle", { class: "refs-star-halo", fill: paint }),
       this.node("circle", {
         class: "refs-star-disc",
         style: `stroke: ${paint}`,
@@ -470,7 +494,7 @@ export class TrailPicture {
       .join(" ");
   }
 
-  private isAside({ relation, year }: Dot<Relation>) {
+  private isAside({ relation, year }: Dot) {
     const { years } = this.state!;
     return !!years && !!relation && (year < years[0] || year > years[1]);
   }
@@ -495,21 +519,29 @@ export class TrailPicture {
         }),
       );
     const at = chart.spots.findIndex(({ dot }) => dot.ref === chosen);
-    const now = JSON.stringify([at, years]);
-    if (now === this.marked) return;
+    const last = this.marked;
+    const now = { at, years: String(years) };
+    if (last?.at === at && last.years === now.years) return;
     this.marked = now;
+    // They fade in with a new picture, and not with every click.
+    for (const layer of [this.lines, this.names])
+      layer.classList.toggle("is-new", !last);
+    this.drawNames(view, letters, chart.spots[at]);
+    if (last?.years === now.years) return;
     for (const { dot } of chart.spots)
       this.marks.get(dot.ref)!.classList.toggle("is-aside", this.isAside(dot));
-    this.drawNames(view, letters, chart.spots[at]);
     this.drawLines();
   }
 
   private drawNames(view: View, letters: Lettering, chosen?: Star) {
     const chart = this.chart!;
+    const isStrong = (spot: Star) => spot === chosen || !spot.dot.relation;
     const named = (spot: Star) => {
       const { authors, year } = spot.dot.ref;
-      const text = authors?.[0] && year ? authorYear(spot.dot.ref) : "";
-      return { spot, text: text.length > LONGEST_NAME ? "" : text };
+      const full = authors?.[0] && year ? authorYear(spot.dot.ref) : "";
+      const text = full.length > LONGEST_NAME ? "" : full;
+      const wide = letters.width(text) * (isStrong(spot) ? BOLD : 1);
+      return { spot, text, wide };
     };
     const first = chosen ? [chosen] : [];
     const names =
@@ -529,16 +561,15 @@ export class TrailPicture {
                     (a.dot.cited ?? 0) * (1 + a.dot.weight),
                 ),
             ].map(named),
-            letters,
+            letters.size,
             Math.round((chart.width * chart.height) / ROOM_FOR_NAME),
           );
     this.names.replaceChildren(
       ...names.map(({ spot, text, x, y }) => {
-        const strong = spot === chosen || !spot.dot.relation;
         const name = this.node(
           "text",
           {
-            class: `refs-picture-name${strong ? " is-strong" : ""}`,
+            class: `refs-picture-name${isStrong(spot) ? " is-strong" : ""}`,
             x: px(x),
             y: px(y),
           },
@@ -551,13 +582,10 @@ export class TrailPicture {
   }
 
   /** In a row there is only room for the name of the chosen paper. */
-  private nameAbove(
-    chosen: Star | undefined,
-    letters: Lettering,
-  ): Array<Name<Relation>> {
+  private nameAbove(chosen: Star | undefined, letters: Lettering): Name[] {
     const text = chosen?.dot.relation && authorYear(chosen.dot.ref);
     if (!chosen || !text) return [];
-    const wide = letters.width(text);
+    const wide = letters.width(text) * BOLD;
     const { width, spots } = this.chart!;
     const own = spots.find(({ dot }) => !dot.relation)!;
     return [
@@ -575,7 +603,7 @@ export class TrailPicture {
     const { state, links } = this;
     const { view, own } = state!;
     const lines: Element[] = [];
-    const draw = (a: Dot<Relation>, b: Dot<Relation>, paint: object) => {
+    const draw = (a: Dot, b: Dot, paint: object) => {
       if (this.isAside(a) || this.isAside(b)) return;
       const path = this.curve(a, b, paint);
       if (path) lines.push(path);
@@ -585,13 +613,15 @@ export class TrailPicture {
         .filter(({ from, to }) => from !== own && to !== own)
         .sort((a, b) => b.to.weight - a.to.weight)
         .slice(0, MOST_ARCS);
-      for (const { from, to } of others)
+      for (const { from, to } of others) {
+        // From what was before to what came of it, as on the paper itself.
+        const mixed =
+          from.relation === "citations" && to.relation === "references";
         draw(from, to, {
           class: `refs-picture-weave ${hueClass(RELATION_HUE[to.relation!])}`,
-          ...(from.relation !== to.relation && {
-            style: `stroke: url(#${this.paint}-mix)`,
-          }),
+          ...(mixed && { style: `stroke: url(#${this.paint}-mix)` }),
         });
+      }
       for (const { from, to } of links.get(own) ?? []) {
         const other = from === own ? to : from;
         draw(from, to, {
@@ -606,7 +636,7 @@ export class TrailPicture {
     this.lines.replaceChildren(...lines);
   }
 
-  private curve(a: Dot<Relation>, b: Dot<Relation>, paint: object) {
+  private curve(a: Dot, b: Dot, paint: object) {
     const [from, to] = [this.spots.get(a), this.spots.get(b)];
     if (!from || !to) return undefined;
     return this.node("path", { ...paint, d: this.chart!.curve(from, to) });
@@ -622,7 +652,7 @@ export class TrailPicture {
       ? undefined
       : (find(this.under) ?? find(state.chosen));
     const chosen = find(state.chosen);
-    const near = new Set<Dot<Relation>>();
+    const near = new Set<Dot>();
     const lines: Element[] = [];
     // Of the paper itself all lines are there already.
     const dot = star?.dot.relation ? star.dot : undefined;
@@ -697,6 +727,8 @@ export class TrailPicture {
   }
 
   private move(event: PointerEvent) {
+    // A menu can keep to itself that the button was let go.
+    if (this.drag && !(event.buttons & 1)) this.stop();
     const { drag } = this;
     if (!drag || drag.pointer !== event.pointerId)
       return this.point(this.near(event));
@@ -714,13 +746,14 @@ export class TrailPicture {
     const { drag } = this;
     if (!drag || drag.pointer !== event.pointerId) return;
     const years = drag.moved && this.between(drag.from, this.yearAt(event));
-    this.stop();
+    this.drag = undefined;
     if (!years) return;
     this.dragged = true;
     this.host.limit(years);
   }
 
   private stop() {
+    if (!this.drag) return;
     this.drag = undefined;
     this.soon();
   }
@@ -731,33 +764,35 @@ export class TrailPicture {
     const { state } = this;
     const star = this.near(event);
     if (!state) return;
-    if (star?.dot.relation && star.dot.ref !== state.chosen)
-      this.host.pick(star.dot);
+    if (star?.dot.relation) this.host.pick(star.dot);
     else if (star || state.chosen) this.host.pick();
     else if (state.years) this.host.limit();
   }
 
   private point(star?: Star) {
+    const { tip } = this;
+    if (star && star === this.told && !tip.hidden) return;
+    this.told = star;
     this.element.classList.toggle("is-pointed", !!star);
     this.light(star?.dot.ref);
-    const { tip } = this;
     if (!star) {
       tip.hidden = true;
       return;
     }
     const { dot, x, y } = star;
-    const { ref, relation, cited, held, weight } = dot;
+    const { ref, relation, cited, held } = dot;
     const mentions = relation === "references" && mentionsOf(ref);
+    const citing = (this.links.get(dot) ?? []).filter(({ to }) => to === dot);
     const facts = [
       authorYear(ref),
       journalOf(ref),
       cited === undefined
         ? getString("trail-uncounted")
         : getString("row-cited", { args: { count: cited } }),
+      // That the paper itself cites its references goes without saying.
       relation &&
-        weight > 0 &&
-        this.hasLinks &&
-        getString("trail-linked", { args: { count: weight } }),
+        citing.length > (relation === "references" ? 1 : 0) &&
+        getString("trail-linked", { args: { count: citing.length } }),
       mentions && getString("row-mentions", { args: { count: mentions } }),
       relation && getString(held ? "trail-held" : "trail-absent"),
     ];
@@ -784,16 +819,10 @@ export class TrailPicture {
     tip.style.left = `${Math.round(clamp(x - offsetWidth / 2, 0, Math.max(0, wide - offsetWidth)))}px`;
     tip.style.top = `${Math.round(above > -44 ? above : y + star.r + 9)}px`;
   }
-
-  /** Does the size of a paper say how many others here cite it? */
-  private get hasLinks() {
-    const { own, links = [] } = this.state ?? {};
-    return links.some(({ from, to }) => from !== own && to !== own);
-  }
 }
 
 export const trailPictureCSS = `
-.refs-picture { position: relative; z-index: 1; min-height: 104px; direction: ltr; touch-action: none; user-select: none; }
+.refs-picture { position: relative; z-index: 1; direction: ltr; touch-action: none; user-select: none; }
 .refs-picture.is-pointed { cursor: pointer; }
 .refs-picture > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .refs-picture text { fill: var(--refs-note); font-size: var(--refs-font-label); font-variant-numeric: tabular-nums; }
@@ -803,24 +832,26 @@ export const trailPictureCSS = `
 .refs-picture.is-arcs .refs-picture-grid { stroke: var(--fill-quarternary); stroke-width: 1.5; }
 .refs-picture .refs-picture-own-year { fill: var(--fill-primary); font-weight: 600; }
 .refs-picture-years { fill: var(--refs-accent-wash); }
-.refs-picture path { fill: none; stroke: var(--refs-mark); animation: refs-drawn .35s .15s backwards; }
+.refs-picture path { fill: none; stroke: var(--refs-mark); }
+.refs-picture-lines.is-new > path { animation: refs-drawn .35s .15s backwards; }
 .refs-picture-lines { transition: opacity .15s; }
 .refs-picture-ray { opacity: .36; }
 .refs-picture-arc { opacity: .5; stroke-width: 1.15; }
 .refs-picture-weave { opacity: .2; stroke-width: .9; }
 .refs-picture.is-lit .refs-picture-lines { opacity: .22; }
-.refs-picture .refs-picture-lit path { opacity: .9; stroke-width: 1.4; animation: none; }
+.refs-picture .refs-picture-lit path { opacity: .9; stroke-width: 1.4; }
 .refs-star { transition: transform .4s cubic-bezier(.3, .7, .3, 1), opacity .15s; animation: refs-star .5s cubic-bezier(.2, .8, .2, 1) backwards; }
 .refs-star-disc { fill: var(--refs-wash); stroke: var(--refs-mark); stroke-width: 1.5; transition: r .4s; }
 .refs-star.is-held > .refs-star-disc { fill: var(--refs-mark); }
 .refs-star.is-own > .refs-star-disc { fill: var(--material-background, Canvas); stroke-width: ${OWN_LINE}; }
 .refs-star-halo { opacity: .22; }
 .refs-star.is-chosen > .refs-star-disc { stroke: var(--fill-primary, CanvasText); stroke-width: 2; }
-.refs-picture.is-lit .refs-star:not(.is-near), .refs-picture.is-lit .refs-picture-name:not(.is-near), .refs-star.is-aside { opacity: .28; }
-.refs-picture .refs-picture-name { fill: var(--fill-primary, CanvasText); stroke: var(--material-background, Canvas); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; transition: opacity .15s; animation: refs-drawn .3s .25s backwards; }
+.refs-picture.is-lit .refs-star:not(.is-near), .refs-picture.is-lit .refs-picture-name:not(.is-near), .refs-star.is-aside:not(.is-near) { opacity: .28; }
+.refs-picture .refs-picture-name { fill: var(--fill-primary, CanvasText); stroke: var(--material-background, Canvas); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; transition: opacity .15s; }
+.refs-picture-names.is-new > text { animation: refs-drawn .3s .25s backwards; }
 .refs-picture .refs-picture-name.is-strong { font-weight: 600; }
 .refs-picture.is-busy .refs-star-halo { animation: refs-breathe 1.6s ease-in-out infinite alternate; }
-.refs-picture.is-many :is(.refs-star, .refs-star-disc, path) { transition: none; animation: none; }
+.refs-picture.is-many :is(.refs-star, .refs-star-disc, path, text) { transition: none; animation: none; }
 .refs-picture-tip {
   position: absolute;
   z-index: 1;

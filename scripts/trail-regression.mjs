@@ -15,6 +15,7 @@ async function trail(options) {
   });
   document.body.append(it.element);
   const all = (selector) => [...it.element.querySelectorAll(selector)];
+  const spots = () => it.picture.chart?.spots ?? [];
   return {
     ...app,
     it,
@@ -23,9 +24,8 @@ async function trail(options) {
     titles: () => all(".refs-row-title").map(text),
     dots: () => all(".refs-star").length,
     /** The papers of the picture. */
-    spots: () => it.picture.chart?.spots ?? [],
-    star: (title) =>
-      it.picture.chart.spots.find(({ dot }) => dot.ref.title === title),
+    spots,
+    star: (title) => spots().find(({ dot }) => dot.ref.title === title),
     mark: (title) =>
       [...it.picture.marks].find(([ref]) => ref.title === title)[1],
     /** Nothing has a place here, so the picture begins at 0, 0. */
@@ -112,11 +112,13 @@ runPanes([
         years.slice(1).forEach(({ year, left }, at) => {
           assert.ok(year > years[at].year && left >= years[at].right - 1e-6);
         });
-        const wanted = spots.map((spot) => ({ spot, text: "Someone 2018" }));
-        const names = chart.namesOf(made, wanted, letters, 30);
-        const boxes = names.map(({ text, x, y }) => ({
+        const text = "Someone 2018";
+        const wide = letters.width(text);
+        const wanted = spots.map((spot) => ({ spot, text, wide }));
+        const names = chart.namesOf(made, wanted, letters.size, 30);
+        const boxes = names.map(({ x, y }) => ({
           left: x,
-          right: x + letters.width(text),
+          right: x + wide,
           top: y - 8,
           bottom: y + 2,
         }));
@@ -148,11 +150,7 @@ runPanes([
           check(sky(), dots, `stars, ${where}`);
           const places = ({ spots }) => spots.map(({ x, y, r }) => [x, y, r]);
           assert.deepEqual(places(sky()), places(sky()));
-          check(
-            arcs.arcs(own, dots, page, "references"),
-            dots,
-            `arcs, ${where}`,
-          );
+          check(arcs.arcs(own, dots, page), dots, `arcs, ${where}`);
         }
       // The more a paper is cited, the higher it is. One that nobody has
       // counted is not among those that are cited never.
@@ -196,14 +194,14 @@ runPanes([
       const own = page.all(".refs-star.is-own");
       assert.equal(own.length, 1);
       assert.equal(text(page.all(".refs-picture-own-year")[0]), "2018");
-      // a few papers leave the height to the list
-      const heightOf = async (count) => {
+      const drawn = async (count, cited) => {
         const picture = new page.it.picture.constructor(page.document, {});
         const dot = (at) => ({
           ref: { identifiers: {}, authors: [], year: "2001", title: `x${at}` },
           relation: "references",
           year: 2001,
           held: false,
+          cited,
           weight: 0,
         });
         picture.show({
@@ -215,10 +213,23 @@ runPanes([
         });
         await until(() => picture.chart, "the picture");
         picture.dispose();
-        return picture.chart.height;
+        return picture;
       };
+      // a few papers leave the height to the list
+      const heightOf = async (count) => (await drawn(count)).chart.height;
       assert.ok((await heightOf(3)) < (await heightOf(20)));
       assert.equal(await heightOf(300), await heightOf(900));
+      // the numbers on the left have room, also where hardly anyone is cited
+      for (const cited of [0, 9, 99, 99999]) {
+        const { element, chart } = await drawn(3, cited);
+        const numbers = [...element.querySelectorAll("[text-anchor=end]")];
+        assert.equal(numbers.length, chart.levels.length);
+        assert.ok(numbers.length > 1);
+        for (const number of numbers) {
+          const wide = page.format.roughWidth(text(number)) * 11.5;
+          assert.ok(number.getAttribute("x") - wide > 11.5 * 1.2, text(number));
+        }
+      }
     },
   ],
   [
@@ -275,7 +286,7 @@ runPanes([
       assert.equal(page.all(".refs-picture-lit path").length, 3);
       assert.match(
         text(page.it.element.querySelector(".refs-picture-tip")),
-        /图中有 2 篇引用它/,
+        /图中有 3 篇引用它/,
       );
       await page.it.open(page.other);
       await until(() => page.dots() === 3, "another paper");
@@ -285,6 +296,13 @@ runPanes([
       await until(() => page.star(R1)?.dot.weight === 2, "at once");
       await setTimeout(700);
       assert.equal(asks(page), all, "no question twice");
+
+      // One that is left again before anyone was asked changes nothing for
+      // the next one.
+      const quick = await trail({ papers });
+      await quick.it.open(quick.other);
+      await quick.it.open(quick.host);
+      await until(() => quick.star(R1)?.dot.weight === 2, "the second one");
 
       const quiet = await trail({
         papers,
@@ -333,6 +351,7 @@ runPanes([
       assert.ok(!tip.hidden && text(tip).includes(R2));
       assert.match(text(tip), /未在文库/);
       assert.ok(page.mark(R2).classList.contains("is-near"));
+      const [line] = page.all(".refs-picture-lines path");
       click(page.star(R2));
       await until(() => page.detail() === R2, "the details of it");
       assert.equal(
@@ -349,6 +368,8 @@ runPanes([
         () => page.mark(R2).classList.contains("is-chosen"),
         "the mark on it",
       );
+      assert.equal(page.all(".refs-picture-lines path")[0], line, "it stays");
+      assert.equal(page.all(".refs-picture-lines.is-new").length, 0);
       // A click on the paper itself leads back to it.
       click(page.spots().find(({ dot }) => !dot.relation));
       await until(() => page.detail() === "Host paper about lung cancer");
@@ -389,15 +410,17 @@ runPanes([
       await until(() => page.star(R2) && page.dots() === 31, "the picture");
       const [from, to] = [page.star(R2), page.star(R2)];
       page.mouse("pointerdown", { x: from.x - 1, y: 3 });
-      page.mouse("pointermove", { x: to.x + 6, y: 3 });
+      page.mouse("pointermove", { x: to.x + 6, y: 3 }, { buttons: 1 });
       page.mouse("pointerup", { x: to.x + 1, y: 3 });
       page.mouse("click", { x: to.x + 1, y: 3 });
       await until(() => page.titles().length === 1, "one paper of 2012");
       assert.deepEqual(page.titles(), [R2]);
-      const clear = page
-        .all(".refs-trail-legend button")
-        .find((one) => text(one).includes("2012"));
-      page.click(clear);
+      const clear = () =>
+        page
+          .all(".refs-trail-legend button")
+          .find((one) => text(one).includes("2012"));
+      await until(clear, "the way back to all years");
+      page.click(clear());
       await until(() => page.titles().length === 3, "all of them");
       page.it.limit([1990, 1991]);
       await until(() => page.titles().length === 0, "none");
@@ -427,6 +450,36 @@ runPanes([
       page.click(back);
       await until(() => page.detail() === "Host paper about lung cancer");
       assert.ok(back.hidden);
+    },
+  ],
+  [
+    "the picture goes on from a paper that was one of many, and keeps the others",
+    async () => {
+      const cited = ["10.1000/host", "10.1000/c1"];
+      const page = await trail({
+        papers: PAPERS.map((paper) =>
+          paper.doi === "10.1000/r1" ? { ...paper, citedBy: cited } : paper,
+        ),
+      });
+      await page.it.open(page.host);
+      await until(() => page.dots() === 31, "the papers");
+      const ring = () => page.all(".refs-star.is-own > circle").length;
+      assert.equal(ring(), 2);
+      const next = page.mark(R1);
+      page.it.follow(page.star(R1).dot.ref);
+      await until(() => page.dots() === 3, "the papers around the next one");
+      assert.ok(page.mark(R1).classList.contains("is-own"));
+      assert.equal(page.mark(R1), next);
+      assert.equal(ring(), 2);
+      const title = "Host paper about lung cancer";
+      assert.equal(page.mark(title).querySelectorAll("circle").length, 1);
+      // On the way back the lists are there at once, with objects of their own.
+      const both = [page.mark(title), page.mark("Citing paper 1")];
+      page.click(page.it.element.querySelector(".refs-trail-bar > button"));
+      await until(() => page.dots() === 31, "the papers of the first one");
+      assert.ok(page.mark(title) === both[0], "it moved back");
+      assert.ok(page.mark("Citing paper 1") === both[1], "and so did this one");
+      assert.equal(ring(), 2);
     },
   ],
   [
