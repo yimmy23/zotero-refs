@@ -371,6 +371,35 @@ export async function lookUpWorks(
   return { works, complete };
 }
 
+/**
+ * What OpenAlex itself has on the list of a paper (`paper` is its id there),
+ * without the works that are `known`: one free request and, if anything is
+ * left, one batch. Undefined when a request failed.
+ */
+export async function lookUpReferences(
+  paper: string,
+  known: ReadonlySet<string | undefined>,
+  options: SourceRequestOptions = {},
+): Promise<RefItem[] | undefined> {
+  const own = await getJSON(
+    `${BASE}/works/${encodeURIComponent(paper)}?select=id,referenced_works`,
+    options,
+  );
+  if (!Array.isArray(own?.referenced_works)) return undefined;
+  const rest = (own.referenced_works as string[])
+    .map((id) => bareId(id))
+    .filter((id) => id && !known.has(id))
+    .slice(0, BATCH);
+  const works: RefItem[] = [];
+  const complete = await askMany(
+    rest.map((id) => `openalex_id:${id}`),
+    () => `${ROW_SELECT},authorships`,
+    (work) => void works.push(mapWork(work)),
+    options,
+  );
+  return complete ? works : undefined;
+}
+
 /** What a paper cites, by the ids of OpenAlex. */
 export interface CitedWorks {
   id?: string;

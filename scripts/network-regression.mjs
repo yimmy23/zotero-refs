@@ -452,6 +452,44 @@ test("a lookup asks for a hundred papers at a time and says when a part is missi
   assert.ok(f.calls.every(({ url }) => url.href.length < 7000));
 });
 
+test("OpenAlex's own list of a paper: one record, then what isn't known yet in one request", async () => {
+  let down = "";
+  const ids = Array.from({ length: 150 }, (_, i) => `W${i + 10}`);
+  const f = await fixture(({ url }) => {
+    if (url.pathname === down) return failure(404);
+    if (url.pathname === "/works/W1")
+      return ok({
+        id: "https://openalex.org/W1",
+        referenced_works: ids.map((id) => `https://openalex.org/${id}`),
+      });
+    assert.equal(url.pathname, "/works");
+    return ok({
+      results: url.searchParams
+        .get("filter")
+        .replace("openalex_id:", "")
+        .split("|")
+        .map((id) => ({ id: `https://openalex.org/${id}`, title: id })),
+    });
+  });
+  const works = await f.lookUpReferences("W1", new Set(["W10", undefined]));
+  assert.equal(works.length, 100, "never more than one batch");
+  assert.equal(works[0].identifiers.openAlex, "W11");
+  assert.deepEqual(
+    f.calls.map(({ url }) => url.searchParams.get("select").split(",").at(-1)),
+    ["referenced_works", "authorships"],
+  );
+  assert.deepEqual(
+    Array.from(await f.lookUpReferences("W1", new Set(ids))),
+    [],
+    "nothing is left to ask about",
+  );
+  assert.equal(f.calls.length, 2);
+  for (down of ["/works/W1", "/works"]) {
+    f.http.clearCache();
+    assert.equal(await f.lookUpReferences("W1", new Set()), undefined, down);
+  }
+});
+
 test("a shorter partial fallback cannot replace a fuller S2 reference list", async () => {
   const f = await fixture(({ url }) => {
     if (url.hostname === "api.semanticscholar.org")

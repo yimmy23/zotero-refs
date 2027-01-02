@@ -306,6 +306,8 @@ function fixture(options = {}) {
           getReferencesByAPI: async () => null,
           // Knows no paper unless a test says otherwise.
           lookUpWorks: async () => ({ works: [], complete: true }),
+          canLookUp: ({ DOI, openAlex }) => !!(DOI || openAlex),
+          lookUpReferences: () => assert.fail("asked for OpenAlex's own list"),
           ...overrides["../sources"],
         },
       },
@@ -3221,6 +3223,246 @@ test("a lookup adds counts, retractions and missing titles, and leaves print and
     (await refStorage.get(item, "FUSED")).map((ref) => ref.citationCount),
     [12, 0, undefined, 3],
   );
+});
+
+/** The real matcher in place of the stand-in. */
+const strictFuse = ({ load, shared }) => ({
+  "../core/fuse": load("src/core/fuse.ts", {
+    "./text": shared["../core/text"],
+    "./authorNames": load("src/core/authorNames.ts", {
+      "./text": shared["../core/text"],
+    }),
+  }),
+});
+
+test("entries without an identifier are named from OpenAlex's own list, and only those that are surely the same", async () => {
+  const env = fixture(),
+    item = host(),
+    title = (name) => `A synthetic study of ${name} in adults`,
+    entry = (name, extra) => ({
+      ...reference(title(name)),
+      text: `Smith A. ${title(name)}. Journal. 2001`,
+      authors: ["Ada Smith"],
+      year: "2001",
+      source: "crossref",
+      ...extra,
+    }),
+    own = (name, id, extra) =>
+      work(title(name), id, {
+        year: "2001",
+        source: "openalex",
+        ...extra,
+        identifiers: { DOI: `10.5555/${id}`, ...extra?.identifiers },
+      });
+  const asked = [];
+  let answer;
+  const model = env.references({
+    ...strictFuse(env),
+    "../sources": {
+      getReferencesByAPI: async () => ({
+        refs: [
+          entry("one drug", { identifiers: { DOI: "10.5555/known" } }),
+          entry("sleep"),
+          entry("another year", { year: "2002" }),
+          entry("another author", { authors: ["Cy Wu"] }),
+          entry("two versions"),
+          entry("x", { title: "Short title" }),
+          entry("corrected"),
+          // nothing but the printed citation, as some publishers leave it
+          {
+            ...reference(undefined),
+            authors: [],
+            text: `Smith, A. (2001). ${title("plain text")}. Journal, 1, 2.`,
+            source: "crossref",
+          },
+          // either of them could be the work that OpenAlex means
+          entry("two editions", { identifiers: { DOI: "10.5555/first" } }),
+          entry("two editions"),
+          // it has an identifier, if only one that OpenAlex doesn't know
+          entry("a dataset", { identifiers: { DOI: "10.5555/dataset" } }),
+        ],
+        source: "crossref",
+        status: "ok",
+      }),
+      lookUpWorks: async ([, ...entries]) => ({
+        works: [
+          work("The paper", 1),
+          ...entries.map(({ identifiers }) =>
+            identifiers.DOI === "10.5555/known"
+              ? own("one drug", 2)
+              : undefined,
+          ),
+        ],
+        complete: true,
+      }),
+      lookUpReferences: (...args) => {
+        asked.push(args);
+        answer = deferred();
+        return answer.promise;
+      },
+    },
+  });
+  const list = model.listOf(item),
+    view = plainView(list),
+    changes = [];
+  const { update } = view;
+  view.update = (change) => {
+    changes.push(change);
+    update();
+  };
+  list.views.add(view);
+  await model.loadReferences(list, { useCache: false, fromCurrentPage: false });
+  await tick();
+  assert.equal(view.rows.length, 11, "the list doesn't wait for it");
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0][0], "W1");
+  assert.ok(asked[0][1].has("W2"), "what is known isn't asked about again");
+
+  const before = list.refs.map(({ title, text }) => [title, text]);
+  model.keepEdit(
+    list,
+    6,
+    { ...list.refs[6], title: "My correction" },
+    list.refs[6],
+  );
+  changes.length = 0;
+  answer.resolve([
+    own("sleep", 11, { retracted: true }),
+    own("another year", 12),
+    own("another author", 13),
+    own("two versions", 14),
+    own("two versions", 15),
+    { ...own("x", 16), title: "Short title" },
+    own("corrected", 17),
+    own("plain text", 18),
+    own("nobody here", 19),
+    own("two editions", 20, { identifiers: { DOI: undefined } }),
+    own("a dataset", 21, { identifiers: { DOI: undefined } }),
+  ]);
+  await tick();
+  assert.deepEqual(changes, ["facts"], "the rows stay where they are");
+  assert.deepEqual(
+    list.refs.map(({ identifiers, citationCount }) => [
+      identifiers.DOI,
+      citationCount,
+    ]),
+    [
+      ["10.5555/known", 2],
+      ["10.5555/11", 11],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      ["10.5555/18", 18],
+      ["10.5555/first", undefined],
+      [undefined, undefined],
+      ["10.5555/dataset", undefined],
+    ],
+  );
+  assert.equal(list.refs[1].retracted, true);
+  assert.equal(list.refs[1].source, "crossref");
+  assert.equal(list.refs[6].title, "My correction");
+  assert.equal(list.refs[7].title, title("plain text"));
+  assert.deepEqual(
+    list.refs.slice(0, 6).map(({ title, text }) => [title, text]),
+    before.slice(0, 6),
+  );
+  // it is saved with the list; what the sources said themselves stays so
+  const { refStorage } = env.storage;
+  const dois = async (slot) =>
+    (await refStorage.get(item, slot)).map((ref) => ref.identifiers.DOI);
+  assert.deepEqual((await dois("FUSED"))[1], "10.5555/11");
+  assert.deepEqual((await dois("API"))[1], undefined);
+});
+
+test("OpenAlex's own list is asked for once, only where something is missing, and again after a failure", async () => {
+  const known = { identifiers: { DOI: "10.5555/a" } };
+  const corrected = { editBase: ["text:Saved"] };
+  for (const [what, entry, paper, failing, expected] of [
+    ["nothing is missing", known, 1, false, [0, 0]],
+    ["the user corrected the entry", corrected, 1, false, [0, 0]],
+    ["OpenAlex doesn't know the paper", {}, undefined, false, [0, 0]],
+    ["an entry has no identifier", {}, 1, false, [1, 1]],
+    ["it could not be reached", {}, 1, true, [1, 2]],
+  ]) {
+    const env = fixture(),
+      item = host();
+    let asked = 0;
+    await env.storage.refStorage.set(item, "FUSED", [
+      { ...reference("Saved"), ...entry },
+    ]);
+    const model = env.references({
+      "../sources": {
+        lookUpWorks: async () => ({
+          works: [paper && work("The paper", paper)],
+          complete: true,
+        }),
+        lookUpReferences: async () => {
+          asked++;
+          return failing ? undefined : [];
+        },
+      },
+    });
+    const list = model.listOf(item),
+      view = plainView(list);
+    for (const count of expected) {
+      await model.showReferences(list, view);
+      await env.fire();
+      assert.equal(asked, count, what);
+    }
+  }
+});
+
+test("OpenAlex's own list is of no use once the paper is another one or its list was read again", async () => {
+  const title = "A synthetic study of sleep in adults";
+  const anew = { useCache: false, fromCurrentPage: false };
+  for (const [what, times, meanwhile] of [
+    ["another paper", 1, ({ item }) => (item.fields.DOI = "10.5555/b")],
+    ["read again", 2, ({ model, list }) => model.loadReferences(list, anew)],
+  ]) {
+    const env = fixture(),
+      item = host(),
+      answers = [],
+      changes = [];
+    const model = env.references({
+      ...strictFuse(env),
+      "../sources": {
+        getReferencesByAPI: async () => ({
+          refs: [{ ...reference(title), year: "2001", source: "crossref" }],
+          source: "crossref",
+          status: "ok",
+        }),
+        lookUpWorks: async () => ({
+          works: [work("The paper", 1)],
+          complete: true,
+        }),
+        lookUpReferences: () => {
+          answers.push(deferred());
+          return answers.at(-1).promise;
+        },
+      },
+    });
+    const list = model.listOf(item);
+    await model.loadReferences(list, anew);
+    await tick();
+    await meanwhile({ item, model, list });
+    await tick();
+    list.views.add({ live: () => true, update: (one) => changes.push(one) });
+    const found = work(title, 2, {
+      authors: ["Synthetic Author"],
+      year: "2001",
+      identifiers: { DOI: "10.5555/2" },
+    });
+    assert.equal(answers.length, times, what);
+    answers[0].resolve([found]);
+    await tick();
+    assert.equal(list.refs[0].identifiers.DOI, undefined, what);
+    assert.deepEqual(changes, [], what);
+    answers[1]?.resolve([found]);
+    await tick();
+    assert.equal(list.refs[0].identifiers.DOI, answers[1] && "10.5555/2", what);
+  }
 });
 
 test("a saved list is shown first and looked up once, when the user stays and allows it", async () => {
