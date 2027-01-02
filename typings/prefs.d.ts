@@ -27,6 +27,7 @@ declare namespace _ZoteroTypes {
       "clickLinkCmd": string;
       "citationsPageSize": number;
       "email": string;
+      "askUnpaywall": boolean;
       "s2ApiKey": string;
       "openAlexApiKey": string;
       "cacheTTLHours": number;

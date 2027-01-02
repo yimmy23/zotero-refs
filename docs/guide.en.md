@@ -159,9 +159,10 @@ In Zotero, open **Settings → Refs**:
 
 No key is required:
 
-- **OpenAlex** allows little per day without a key. If you look up many papers, get a free one at [openalex.org](https://openalex.org/).
+- **OpenAlex** allows little per day without a key. If you look up many papers, get a free one at [openalex.org](https://openalex.org/). Zest uses the same key: enter or remove it in either.
 - **Semantic Scholar**: a key avoids rate limits.
-- **Email**: sent to Crossref only, which then allows more requests.
+- **Email**: sent to Crossref, which then allows more requests.
+- **Unpaywall** is off. Enter an email address and tick its box, and Refs asks it for a link to a free full text when OpenAlex doesn't answer. It gets the address as well.
 - **CNKI**: only for the reference lists of Chinese papers.
 
 Keys and passwords are in Zotero's login manager, never in the settings file. When a service asks Refs to wait, it waits, however often you choose Read again.

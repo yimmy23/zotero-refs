@@ -59,11 +59,11 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 ## 联网与密钥
 
-所有密钥都可以不填。没有密钥时 OpenAlex 每天的额度有限，查很多篇时建议到 [openalex.org](https://openalex.org/) 免费申请一个。Semantic Scholar 的密钥能减少限流。知网研学账号只在读取中文文献的参考文献列表时用到。
+所有密钥都可以不填。没有密钥时 OpenAlex 每天的额度有限，查很多篇时建议到 [openalex.org](https://openalex.org/) 免费申请一个，Zest 用的也是它，填一次就行。Semantic Scholar 的密钥能减少限流。知网研学账号只在读取中文文献的参考文献列表时用到。
 
 悬浮卡片里的题名会自动翻译：当前题名和列表里接下来的题名会发给微软翻译，可以在设置里关掉，或改用 Translate for Zotero。微软翻译没有译成时，当前题名改用 Translate for Zotero 里的谷歌翻译。两者都免费。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。摘要只在点击后发送。
 
-密钥和密码都保存在 Zotero 的登录管理器里，不写进设置文件。邮箱是可选项：填了之后只发给 Crossref，可以用它更快的通道。同时装了 Zest 时，两个插件合计遵守各网站的限额。
+密钥和密码都保存在 Zotero 的登录管理器里，不写进设置文件。邮箱是可选项：填了之后发给 Crossref，可以用它更快的通道；勾选在 Unpaywall 查找免费全文后，才同时发给 Unpaywall。同时装了 Zest 时，两个插件合计遵守各网站的限额。
 
 遇到拿不准的 PDF 分段时，可以开启[大模型复核](docs/ai-review.md)。它默认关闭。
 
@@ -81,7 +81,7 @@ Refs 采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，**禁止商业使�
 
 ## 致谢
 
-Refs 起步时是 MuiseDestiny 的 [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) 的重新实现，最早的 PDF 解析器由它移植而来，此后已经重写。感谢 [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) 和 [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold)。数据来自 Crossref、OpenAlex、Semantic Scholar、arXiv、PubMed、知网、ReadPaper 和 Connected Papers。
+Refs 起步时是 MuiseDestiny 的 [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) 的重新实现，最早的 PDF 解析器由它移植而来，此后已经重写。感谢 [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) 和 [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold)。数据来自 Crossref、OpenAlex、Semantic Scholar、arXiv、PubMed、知网和 Connected Papers。
 
 ---
 
@@ -145,11 +145,11 @@ For everything else, see the [guide](docs/guide.en.md).
 
 ### Online services and keys
 
-No key is required. Without one, OpenAlex allows a limited amount per day, so a free key from [openalex.org](https://openalex.org/) helps if you look up many papers. A Semantic Scholar key avoids rate limits. A CNKI account is only needed for the reference lists of Chinese papers.
+No key is required. Without one, OpenAlex allows a limited amount per day, so a free key from [openalex.org](https://openalex.org/) helps if you look up many papers. Zest uses the same key, so you enter it once. A Semantic Scholar key avoids rate limits. A CNKI account is only needed for the reference lists of Chinese papers.
 
 If Zotero runs in Chinese, Japanese or Korean, or Translate for Zotero is installed, the hover card translates titles by itself: the one in view and those that follow in the list are sent to Microsoft Translator, and the one in view to Google in Translate for Zotero if that fails. Both are free. You can switch that off or use Translate for Zotero instead. Abstracts are sent only when you click.
 
-Keys and passwords are kept in Zotero's login manager, never in the settings file. An email address is optional. It is sent to Crossref only, which then answers faster. With Zest installed, the two plugins stay within each service's limits together.
+Keys and passwords are kept in Zotero's login manager, never in the settings file. An email address is optional. It is sent to Crossref, which then answers faster, and to Unpaywall only if you also tick the box for its free full texts. With Zest installed, the two plugins stay within each service's limits together.
 
 For PDFs whose entries are hard to tell apart there is an optional [AI review](docs/ai-review.md#ai-review), off by default.
 
@@ -165,7 +165,7 @@ Versions up to 1.5.1 were released under AGPL-3.0-or-later, and copies already o
 
 ### Credits
 
-Refs began as a reimplementation of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) by MuiseDestiny, and its first PDF parser was ported from there. It has been rewritten since. Thanks to [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) and [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold). Data come from Crossref, OpenAlex, Semantic Scholar, arXiv, PubMed, CNKI, ReadPaper and Connected Papers.
+Refs began as a reimplementation of [zotero-reference](https://github.com/MuiseDestiny/zotero-reference) by MuiseDestiny, and its first PDF parser was ported from there. It has been rewritten since. Thanks to [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) and [zotero-plugin-scaffold](https://github.com/northword/zotero-plugin-scaffold). Data come from Crossref, OpenAlex, Semantic Scholar, arXiv, PubMed, CNKI and Connected Papers.
 
 ### Development
 

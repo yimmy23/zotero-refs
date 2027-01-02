@@ -53,12 +53,14 @@ pref-types-hint = 填寫 Zotero 英文項目類型，例如：book, letter, note
 pref-reader-intro = 普通點選按 Zotero 原生方式在 PDF 內跳轉。按住 Alt / Option 點選時，保留目前閱讀位置並在分欄中開啟目標。引文停留預覽繼續使用 Zotero 原生介面。
 pref-group-cache = 本地快取
 pref-cache-hint = 用於本次執行的網路回應快取，0 表示關閉；已儲存的參考文獻清單單獨管理。
-pref-email-hint = 只傳送給 Crossref；填寫後它的限額較高。留空則不傳送任何電子郵件。
+pref-email-hint = 會傳送給 Crossref，填寫後它的限額較高；勾選下面的選項後，才同時傳送給 Unpaywall。留空則不傳送任何電子郵件。
+pref-askUnpaywall =
+    .label = 同時在 Unpaywall 尋找免費全文（使用上面的電子郵件）
 pref-key-hint = 可選。Semantic Scholar 金鑰可提高請求配額。
 pref-cnki-hint = 僅用於取得知網參考文獻清單。密碼儲存在 Zotero 的登入憑據儲存中，不寫入設定檔案。修改任一欄位會清除已快取的登入工作階段。
 
 pref-openAlexApiKey = OpenAlex API 金鑰（可選）
-pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。
+pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。和 Zest 共用這個金鑰。
 
 pref-review-title = 用大模型複核參考文獻分段
 pref-review-intro = 一條文獻被拆成兩條，或兩條合在一起時，可以請線上模型判斷哪一行是新項目的開頭。預設只在本機分段。

@@ -53,12 +53,14 @@ pref-types-hint = Upišite Zoterove nazive vrsta, na primer: book, letter, note,
 pref-reader-intro = Običan klik vodi na drugo mesto u PDF-u. Ako pri kliku držite Alt / Option, odredište se otvara u podeljenom prikazu, a vi ostajete na mestu gde čitate. Pregled citata pod pokazivačem i dalje prikazuje sam Zotero.
 pref-group-cache = Lokalni keš
 pref-cache-hint = Važi za mrežne odgovore u ovoj sesiji. Vrednost 0 isključuje taj keš; sačuvani spiskovi referenci su odvojeni.
-pref-email-hint = Šalje se samo servisu Crossref, koji brže odgovara kada zna adresu. Ostavite prazno da se ne šalje ništa.
+pref-email-hint = Šalje se servisu Crossref, koji brže odgovara kada zna adresu, a servisu Unpaywall samo ako to dozvolite ispod. Ostavite prazno da se ne šalje ništa.
+pref-askUnpaywall =
+    .label = Traži besplatne pune tekstove i na servisu Unpaywall, uz ovu adresu
 pref-key-hint = Neobavezno. Uz ključ za Semantic Scholar može biti dozvoljeno više zahteva.
 pref-cnki-hint = Koristi se samo za spiskove referenci s CNKI-ja. Lozinka se čuva među prijavama u Zoteru, a ne u datoteci s podešavanjima. Izmena bilo kog od ova dva polja odjavljuje sačuvanu sesiju.
 
 pref-openAlexApiKey = API ključ za OpenAlex (neobavezno)
-pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava.
+pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava. Zest koristi isti ključ.
 
 pref-review-title = AI provera granica između referenci u PDF-u
 pref-review-intro = Kad se jedna referenca podeli na dve, ili se dve spoje u jednu, mrežni model može da pomogne da se odredi gde svaka počinje. Refs inače deli reference na vašem uređaju.

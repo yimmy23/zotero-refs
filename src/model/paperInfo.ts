@@ -9,6 +9,7 @@ import { hostIdentifiers } from "../core/text";
 import type { RefItem } from "../core/types";
 import { infoCandidates } from "../sources";
 import { cachedAbstract, fetchAbstract } from "../sources/abstract";
+import { getFreeCopy } from "../sources/unpaywall";
 import { setTimeout } from "../utils/window";
 import { keepAnswers, savedAnswers } from "./answers";
 import { holdingOf } from "./holdings";
@@ -145,6 +146,7 @@ async function ask(ref: RefItem, known: Known) {
     }
     if (known.watchers.size) known.asked = Date.now();
     await seekAbstract(ref, known);
+    await seekFreeCopy(ref, known);
   } catch (error) {
     ztoolkit.log("[paperInfo] the sources could not be asked", error);
   } finally {
@@ -219,6 +221,15 @@ async function seekAbstract(ref: RefItem, known: Known) {
   if (known.sought.has(key)) return;
   known.sought.add(key);
   await hear(ref, known, () => fetchAbstract(info));
+}
+
+/** Ask for a free copy where OpenAlex, which would know of one, was silent. */
+async function seekFreeCopy(ref: RefItem, known: Known) {
+  const { info } = infoOf(ref);
+  const { DOI, openAlex } = info.identifiers;
+  if (!known.watchers.size || !DOI || openAlex || info.oaUrl) return;
+  if (known.answers.some(({ source }) => source === "unpaywall")) return;
+  await hear(ref, known, () => getFreeCopy(DOI));
 }
 
 /** Sources that answer at the same time are worth only one repaint. */

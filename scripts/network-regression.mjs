@@ -33,7 +33,7 @@ async function fixture(transport, globals = {}) {
   const compiled = await build({
     stdin: {
       contents:
-        'export { http } from "./src/core/http"; export * from "./src/sources/index"; export { getWorkFull, getWorksBatch } from "./src/sources/openalex";',
+        'export { http } from "./src/core/http"; export * from "./src/sources/index"; export { getWorkFull, getWorksBatch } from "./src/sources/openalex"; export { getFreeCopy } from "./src/sources/unpaywall";',
       resolveDir: root,
       loader: "ts",
     },
@@ -451,6 +451,91 @@ test("a lookup asks for a hundred papers at a time and says when a part is missi
   );
   assert.ok(f.calls.length > 2);
   assert.ok(f.calls.every(({ url }) => url.href.length < 7000));
+});
+
+test("OpenAlex's own list of a paper: one record, then what isn't known yet in one request", async () => {
+  let down = "";
+  const ids = Array.from({ length: 150 }, (_, i) => `W${i + 10}`);
+  const f = await fixture(({ url }) => {
+    if (url.pathname === down) return failure(404);
+    if (url.pathname === "/works/W1")
+      return ok({
+        id: "https://openalex.org/W1",
+        referenced_works: ids.map((id) => `https://openalex.org/${id}`),
+      });
+    assert.equal(url.pathname, "/works");
+    return ok({
+      results: url.searchParams
+        .get("filter")
+        .replace("openalex_id:", "")
+        .split("|")
+        .map((id) => ({ id: `https://openalex.org/${id}`, title: id })),
+    });
+  });
+  const works = await f.lookUpReferences("W1", new Set(["W10", undefined]));
+  assert.equal(works.length, 100, "never more than one batch");
+  assert.equal(works[0].identifiers.openAlex, "W11");
+  assert.deepEqual(
+    f.calls.map(({ url }) => url.searchParams.get("select").split(",").at(-1)),
+    ["referenced_works", "authorships"],
+  );
+  assert.deepEqual(
+    Array.from(await f.lookUpReferences("W1", new Set(ids))),
+    [],
+    "nothing is left to ask about",
+  );
+  assert.equal(f.calls.length, 2);
+  for (down of ["/works/W1", "/works"]) {
+    f.http.clearCache();
+    assert.equal(await f.lookUpReferences("W1", new Set()), undefined, down);
+  }
+});
+
+test("Unpaywall gets the address only with the user's leave, and says where a paper is free", async () => {
+  const settings = {};
+  const places = {
+    "10.5555/pdf": {
+      url: "https://a.test/page",
+      url_for_pdf: "https://a.test/pdf",
+    },
+    "10.5555/page": { url: "https://a.test/page", url_for_pdf: null },
+    "10.5555/closed": null,
+  };
+  const f = await fixture(({ url }) => {
+    const doi = decodeURIComponent(url.pathname.slice("/v2/".length));
+    return doi in places
+      ? ok({ doi, title: "A <i>free</i> paper", best_oa_location: places[doi] })
+      : failure(404);
+  });
+  f.context.Zotero.Prefs.get = (key) =>
+    settings[key.slice("extensions.zotero.refs.".length)];
+  for (const some of [{}, { askUnpaywall: true }, { email: "r@example.org" }]) {
+    Object.assign(settings, { askUnpaywall: false, email: "" }, some);
+    assert.equal(await f.getFreeCopy("10.5555/pdf"), null);
+  }
+  assert.equal(f.calls.length, 0);
+  Object.assign(settings, { askUnpaywall: true, email: " r@example.org " });
+  const found = [];
+  for (const doi of Object.keys(places)) found.push(await f.getFreeCopy(doi));
+  assert.deepEqual(
+    found.map(({ identifiers, oaUrl }) => [identifiers.DOI, oaUrl]),
+    [
+      ["10.5555/pdf", "https://a.test/pdf"],
+      ["10.5555/page", "https://a.test/page"],
+      ["10.5555/closed", undefined],
+    ],
+  );
+  assert.ok(
+    found.every(
+      ({ title, authors, source }) =>
+        title === "A free paper" && !authors.length && source === "unpaywall",
+    ),
+  );
+  assert.equal(
+    f.calls[0].url.href,
+    "https://api.unpaywall.org/v2/10.5555%2Fpdf?email=r%40example.org",
+  );
+  assert.equal(await f.getFreeCopy("10.5555/unknown"), null);
 });
 
 test("a shorter partial fallback cannot replace a fuller S2 reference list", async () => {
@@ -1084,6 +1169,80 @@ test("S2 completion and genuine empty pages are distinct from unavailability", a
   assert.ok(result.error.retryAt > Date.now());
 });
 
+test("when OpenAlex has given out all lists of the day, only lists without a key wait for the next", async () => {
+  const f = await fixture(({ url, options }) =>
+    url.pathname === "/works" && !options.headers?.Authorization
+      ? failure(429, "36000")
+      : ok({ id: "https://openalex.org/W1", title: "One paper", results: [] }),
+  );
+  const list = (DOI) => f.lookUpWorks([{ identifiers: { DOI } }]);
+  assert.equal((await list("10.5555/a")).complete, false);
+  assert.equal(
+    (await f.getWorkFull({ DOI: "10.5555/a" }))?.ref.title,
+    "One paper",
+  );
+  assert.equal((await list("10.5555/b")).complete, false);
+  assert.equal(f.calls.length, 2, "the second list is not even asked for");
+  // a key has an allowance of its own, and is mostly entered just then
+  f.context.Zotero.Prefs.get = (name) =>
+    name.endsWith("openAlexApiKey") ? "synthetic-key" : undefined;
+  assert.equal((await list("10.5555/b")).complete, true);
+});
+
+test("a key for OpenAlex that is refused gets in nobody's way, and a wrong one isn't sent again", async () => {
+  for (const [status, sentAgain] of [
+    [401, 0],
+    // not activated yet: the next request may find it is
+    [403, 1],
+  ]) {
+    const logs = [];
+    const f = await fixture(
+      ({ options }) =>
+        options.headers?.Authorization
+          ? failure(status)
+          : ok({ id: "https://openalex.org/W1", title: "One", results: [] }),
+      { ztoolkit: { log: (...args) => logs.push(args.join(" ")) } },
+    );
+    let key = "synthetic-wrong";
+    f.context.Zotero.Prefs.get = (name) =>
+      name.endsWith("openAlexApiKey") ? key : undefined;
+    const list = async (DOI) =>
+      (await f.lookUpWorks([{ identifiers: { DOI } }])).complete;
+    const sent = () =>
+      f.calls
+        .map(({ options }) => options.headers?.Authorization)
+        .filter(Boolean);
+    assert.equal(await list("10.5555/a"), true, `${status}`);
+    assert.equal(sent().length, 1);
+    assert.equal(await list("10.5555/b"), true);
+    assert.equal(sent().length, 1 + sentAgain, `${status}`);
+    assert.equal(
+      (await f.getWorkFull({ DOI: "10.5555/a" }))?.ref.title,
+      "One",
+      "a single record as well",
+    );
+    key = "synthetic-other";
+    const before = sent().length;
+    assert.equal(await list("10.5555/c"), true);
+    assert.deepEqual(sent().slice(before), [`Bearer ${key}`]);
+    assert.ok(logs.length);
+    assert.doesNotMatch(logs.join(" "), /synthetic-/);
+  }
+});
+
+test("single records are asked for although an older Zest made all of OpenAlex wait", async () => {
+  const f = await fixture(() =>
+    ok({ id: "https://openalex.org/W1", title: "One paper" }),
+  );
+  // Up to 2.1.0 both plugins note the refusal of a list for the whole host.
+  const quiet = Date.now() + 36_000_000;
+  f.context.Zotero.__sharedRequestLimits = JSON.stringify({
+    "api.openalex.org": { active: [], next: {}, quiet },
+  });
+  const work = await f.getWorkFull({ DOI: "10.5555/a" });
+  assert.equal(work?.ref.title, "One paper");
+});
+
 test("Zest's requests and back-offs count as well, and no e-mail is made up", async () => {
   const f = await fixture(() => new Promise(() => {}));
   const record = (host, active, quiet = 0) =>
@@ -1098,7 +1257,7 @@ test("Zest's requests and back-offs count as well, and no e-mail is made up", as
     { totalTimeout: 20 },
   );
   assert.equal(full.error.kind, "deadline");
-  record("api.openalex.org", [], later);
+  record("api.openalex.org/records", [], later);
   const quiet = await f.http.getJSONResult(
     "https://api.openalex.org/works/W1",
     {

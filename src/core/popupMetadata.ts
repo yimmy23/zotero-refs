@@ -62,6 +62,7 @@ const ORDER: SourceID[] = [
   "openalex",
   "readpaper",
   "connectedpapers",
+  "unpaywall",
 ];
 const COUNT_ORDER: Record<"citationCount" | "referenceCount", SourceID[]> = {
   citationCount: [

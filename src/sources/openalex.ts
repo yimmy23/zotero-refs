@@ -58,13 +58,27 @@ const TYPE_MAP: Record<string, string> = {
   dissertation: "thesis",
 };
 
-/** Keep API keys in a header, out of URLs and URL-based debug messages. */
+/** A key that OpenAlex doesn't know: as if there were none, until it changes. */
+let refused = "";
+
+/**
+ * Keep API keys in a header, out of URLs and URL-based debug messages. What a
+ * key is refused for is asked once more without it.
+ */
 async function getJSON(url: string, options: SourceRequestOptions = {}) {
   const key = await getSecret("openAlexApiKey");
-  return http.getJSON<any>(url, {
-    ...options,
-    ...(key ? { headers: { Authorization: `Bearer ${key}` } } : {}),
-  });
+  if (key && key !== refused) {
+    const result = await http.getJSONResult<any>(url, {
+      ...options,
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (result.ok) return result.data;
+    const { status } = result.error;
+    if (status !== 401 && status !== 403) return null;
+    // 403: not activated yet. That can change, so only a 401 is remembered.
+    if (status === 401) refused = key;
+  }
+  return http.getJSON<any>(url, options);
 }
 
 /** "https://openalex.org/W123..." -> "W123..." (also passes bare ids through) */
@@ -369,6 +383,35 @@ export async function lookUpWorks(
     options,
   );
   return { works, complete };
+}
+
+/**
+ * What OpenAlex itself has on the list of a paper (`paper` is its id there),
+ * without the works that are `known`: one free request and, if anything is
+ * left, one batch. Undefined when a request failed.
+ */
+export async function lookUpReferences(
+  paper: string,
+  known: ReadonlySet<string | undefined>,
+  options: SourceRequestOptions = {},
+): Promise<RefItem[] | undefined> {
+  const own = await getJSON(
+    `${BASE}/works/${encodeURIComponent(paper)}?select=id,referenced_works`,
+    options,
+  );
+  if (!Array.isArray(own?.referenced_works)) return undefined;
+  const rest = (own.referenced_works as string[])
+    .map((id) => bareId(id))
+    .filter((id) => id && !known.has(id))
+    .slice(0, BATCH);
+  const works: RefItem[] = [];
+  const complete = await askMany(
+    rest.map((id) => `openalex_id:${id}`),
+    () => `${ROW_SELECT},authorships`,
+    (work) => void works.push(mapWork(work)),
+    options,
+  );
+  return complete ? works : undefined;
 }
 
 /** What a paper cites, by the ids of OpenAlex. */

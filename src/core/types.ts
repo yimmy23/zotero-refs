@@ -12,8 +12,10 @@ export type SourceID =
   | "pubmed"
   | "europepmc"
   | "cnki"
+  /** answers 410 since 2026 and is not asked; saved answers still name it */
   | "readpaper"
   | "connectedpapers"
+  | "unpaywall"
   | "zotero";
 
 export interface Identifiers {

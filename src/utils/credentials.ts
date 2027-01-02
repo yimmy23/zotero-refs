@@ -14,25 +14,22 @@ const OLD_PREF = {
 } as const;
 export type Secret = keyof typeof OLD_PREF;
 
-/** What was read or saved last, so that not every request asks again. */
-const known = new Map<Secret, string>();
 let pending: Promise<unknown> = Promise.resolve();
 
 const leftover = (name: Secret) => String(getPref(OLD_PREF[name]) || "").trim();
 
-/** Empty when there is none, or when the login manager can't be read. */
+/**
+ * Empty when there is none, or when the login manager can't be read. Nothing is
+ * remembered: Zest changes the key for OpenAlex too, and nobody would say so.
+ */
 export async function getSecret(name: Secret): Promise<string> {
   await pending;
   // One that could not be moved yet is used from where it is.
   const old = leftover(name);
   if (old) return old;
-  const before = known.get(name);
-  if (before !== undefined) return before;
   try {
     const [login] = await loginsOf(name);
-    const secret = String(login?.password || "");
-    known.set(name, secret);
-    return secret;
+    return String(login?.password || "");
   } catch {
     // An error of the login manager can contain what it is about.
     ztoolkit.log(`[credentials] ${name} can't be read`);
@@ -40,30 +37,40 @@ export async function getSecret(name: Secret): Promise<string> {
   }
 }
 
-/** Store it, or remove it when it is empty. Resolves false on failure. */
-export function setSecret(name: Secret, secret: string): Promise<boolean> {
-  const save = pending.then(async () => {
-    known.delete(name);
+/** One change after the other. Resolves false when one fails. */
+function inTurn(name: Secret, change: () => Promise<void>): Promise<boolean> {
+  const done = pending.then(async () => {
     try {
-      await storeLogin(name, secret);
+      await change();
+      return true;
     } catch {
       ztoolkit.log(`[credentials] ${name} can't be saved`);
       return false;
     }
-    known.set(name, secret);
-    if (leftover(name)) setPref(OLD_PREF[name], "");
-    return true;
   });
-  pending = save;
-  return save;
+  pending = done;
+  return done;
 }
+
+/** Store it, or remove it when it is empty. Resolves false on failure. */
+export const setSecret = (name: Secret, secret: string) =>
+  inTurn(name, async () => {
+    await storeLogin(name, secret);
+    if (leftover(name)) setPref(OLD_PREF[name], "");
+  });
 
 /** Move what earlier versions kept in prefs.js. It stays there until it is. */
 export async function moveOldSecrets() {
-  for (const name of Object.keys(OLD_PREF) as Secret[]) {
-    const old = leftover(name);
-    if (old) await setSecret(name, old);
-  }
+  for (const name of Object.keys(OLD_PREF) as Secret[])
+    await inTurn(name, async () => {
+      const old = leftover(name);
+      if (!old) return;
+      // This one Zest saves too: what is there already is the newer one.
+      const newer =
+        name === "openAlexApiKey" && (await loginsOf(name)).length > 0;
+      if (!newer) await storeLogin(name, old);
+      setPref(OLD_PREF[name], "");
+    });
 }
 
 /** Settings that nothing reads any more, most of them since the graph went. */

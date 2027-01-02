@@ -53,12 +53,14 @@ pref-types-hint = Utilisez les noms de types de Zotero, par exemple : book, lett
 pref-reader-intro = Un clic normal navigue dans le PDF. Maintenez Alt / Option en cliquant pour conserver votre position et ouvrir la destination en vue partagée. L'aperçu des citations au survol reste celui de Zotero.
 pref-group-cache = Cache local
 pref-cache-hint = S'applique aux réponses réseau de cette session. 0 désactive ce cache ; les listes de références enregistrées sont distinctes.
-pref-email-hint = Envoyé uniquement à Crossref, qui répond plus vite avec une adresse. Laissez vide pour n’en envoyer aucune.
+pref-email-hint = Envoyé à Crossref, qui répond plus vite avec une adresse, et à Unpaywall seulement si vous l’autorisez ci-dessous. Laissez vide pour n’en envoyer aucune.
+pref-askUnpaywall =
+    .label = Chercher aussi des textes intégraux gratuits sur Unpaywall avec cette adresse
 pref-key-hint = Facultatif. Une clé Semantic Scholar peut augmenter les limites de requêtes.
 pref-cnki-hint = Utilisé uniquement pour les listes de références CNKI. Le mot de passe est conservé dans le gestionnaire d'identifiants de Zotero, pas dans le fichier de paramètres. Modifier l'un des champs ferme la session en cache.
 
 pref-openAlexApiKey = Clé API OpenAlex (facultatif)
-pref-openalex-hint = Sans clé, le quota quotidien est faible. Une clé gratuite l’augmente.
+pref-openalex-hint = Sans clé, le quota quotidien est faible. Une clé gratuite l’augmente. Zest utilise la même clé.
 
 pref-review-title = Vérifier par IA les limites des références PDF
 pref-review-intro = Si une référence est coupée en deux ou si deux entrées sont fusionnées, un modèle en ligne peut aider à repérer où chacune commence. Par défaut, Refs sépare les références sur votre appareil.

@@ -18,7 +18,13 @@ import {
   subjectQuery,
 } from "../core/subject";
 import type { Subject } from "../core/subject";
-import { getReferencesByAPI, lookUpWorks, sources } from "../sources";
+import {
+  canLookUp,
+  getReferencesByAPI,
+  lookUpReferences,
+  lookUpWorks,
+  sources,
+} from "../sources";
 import { readClosedPDF } from "../pdf/closedPDF";
 import { requestReview } from "../pdf/reviewProvider";
 import { parsePDFReferences } from "../pdf/parser";
@@ -54,7 +60,7 @@ import type { ListView, PaperList } from "./list";
  * no identifiers / offline), the other one alone still answers. A PDF that
  * isn't open is read only when someone asks for it. Once the list is there,
  * one lookup tells how often its papers are cited and whether any was
- * retracted.
+ * retracted, and a second one names those that came without an identifier.
  *
  * A paper outside the library has no PDF and nothing saved: its list comes
  * from the online sources and lives as long as the session.
@@ -379,9 +385,13 @@ function learn(ref: RefItem, work: RefItem) {
 /**
  * Add what neither the PDF nor the deposited list says: how often a paper is
  * cited, whether it was retracted, where its full text is free, and a title
- * where none was found. What stays unknown stays blank.
+ * where none was found. What stays unknown stays blank. Resolves to what is
+ * known of the paper itself.
  */
-async function describe(list: ReferenceList, entries: RefItem[]) {
+async function describe(
+  list: ReferenceList,
+  entries: RefItem[],
+): Promise<RefItem | undefined> {
   try {
     const { works, complete } = await lookUpWorks([
       { identifiers: subjectIdentifiers(list.subject) },
@@ -390,34 +400,83 @@ async function describe(list: ReferenceList, entries: RefItem[]) {
         nameless: isNameless(ref),
       })),
     ]);
-    if (!isCurrent(list)) return;
+    if (!isCurrent(list)) return undefined;
     if (!complete) list.described = false;
     const [paper, ...known] = works;
     if (paper) noteCitedPaper(list.subject, paper);
-    // Entries that were corrected or replaced in the meantime are gone.
-    const shown = new Set(list.refs);
-    let learned = false;
-    entries.forEach((ref, index) => {
-      const work = known[index];
-      if (!work || !shown.has(ref)) return;
-      learn(ref, work);
-      learned = true;
-    });
-    if (!learned) return;
-    const { item, key } = list.subject;
-    if (item && cachingEnabled() && isEditable(list))
-      void refStorage.amend(item, list.refs, key);
-    announce(list);
-    tell(list, "facts");
+    learnAll(list, entries, known);
+    return paper;
   } catch (e) {
     ztoolkit.log("[references] lookup failed", e);
+    return undefined;
+  }
+}
+
+/** `works` are in the order of `entries`, with gaps where nothing was found. */
+function learnAll(
+  list: ReferenceList,
+  entries: RefItem[],
+  works: Array<RefItem | undefined>,
+) {
+  // Entries that were corrected or replaced in the meantime are gone.
+  const shown = new Set(list.refs);
+  let learned = false;
+  entries.forEach((ref, index) => {
+    const work = works[index];
+    if (!work || !shown.has(ref)) return;
+    learn(ref, work);
+    learned = true;
+  });
+  if (!learned) return;
+  const { item, key } = list.subject;
+  if (item && cachingEnabled() && isEditable(list))
+    void refStorage.amend(item, list.refs, key);
+  announce(list);
+  tell(list, "facts");
+}
+
+/** Nothing tells which paper it is, neither the source nor the user. */
+const isUnidentified = (ref: RefItem) =>
+  !ref.editBase && !canLookUp(ref.identifiers);
+
+/**
+ * A deposited list names some papers without an identifier. OpenAlex has a
+ * list of its own for the paper: what is on it and not known here yet is
+ * matched as strictly as with a PDF. No entry is added, dropped or moved.
+ */
+async function identifyRest(list: ReferenceList, paper?: RefItem) {
+  const id = paper?.identifiers.openAlex;
+  const entries = [...list.refs];
+  if (!id || !entries.some(isUnidentified)) return;
+  try {
+    const known = new Set(entries.map((ref) => ref.identifiers.openAlex));
+    const works = await lookUpReferences(id, known);
+    const { refs } = await fuseReferences(entries, works ?? [], "openalex");
+    if (!isCurrent(list)) return;
+    if (!works) list.described = false;
+    const byID = new Map(
+      works?.map((work) => [work.identifiers.openAlex, work]),
+    );
+    learnAll(
+      list,
+      entries,
+      entries.map((ref, index) =>
+        isUnidentified(ref)
+          ? byID.get(refs[index].identifiers.openAlex)
+          : undefined,
+      ),
+    );
+  } catch (e) {
+    ztoolkit.log("[references] the rest could not be identified", e);
   }
 }
 
 function describeAll(list: ReferenceList) {
   if (list.described) return;
   list.described = true;
-  list.describing = describe(list, [...list.refs]);
+  list.describing = describe(list, [...list.refs]).then((paper) =>
+    identifyRest(list, paper),
+  );
 }
 
 // ---------- loading ----------

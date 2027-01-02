@@ -183,6 +183,7 @@ export type FluentMessageId =
   | 'popup-link-scholar'
   | 'popup-original'
   | 'popup-translate'
+  | 'pref-askUnpaywall'
   | 'pref-autoRefresh'
   | 'pref-cache-hint'
   | 'pref-cacheTTLHours'

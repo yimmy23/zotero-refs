@@ -53,12 +53,14 @@ pref-types-hint = 填写 Zotero 英文条目类型，例如：book, letter, note
 pref-reader-intro = 普通点击按 Zotero 原生方式在 PDF 内跳转。按住 Alt / Option 点击时，保留当前阅读位置并在分栏中打开目标。引文悬停预览继续使用 Zotero 原生界面。
 pref-group-cache = 本地缓存
 pref-cache-hint = 用于本次运行的网络响应缓存，0 表示关闭；已保存的参考文献列表单独管理。
-pref-email-hint = 只发给 Crossref；填写后它的限额更高。留空则不发送任何邮箱。
+pref-email-hint = 会发给 Crossref，填写后它的限额更高；勾选下面的选项后，才同时发给 Unpaywall。留空则不发送任何邮箱。
+pref-askUnpaywall =
+    .label = 同时在 Unpaywall 查找免费全文（使用上面的邮箱）
 pref-key-hint = 可选。Semantic Scholar 密钥可提高请求配额。
 pref-cnki-hint = 仅用于获取知网参考文献列表。密码保存在 Zotero 的登录凭据存储中，不写入设置文件。修改任一字段会清除已缓存的登录会话。
 
 pref-openAlexApiKey = OpenAlex API 密钥（可选）
-pref-openalex-hint = 不填密钥时每天的额度较少；填写免费密钥可以提高。
+pref-openalex-hint = 不填密钥时每天的额度较少；填写免费密钥可以提高。和 Zest 共用这个密钥。
 
 pref-review-title = 用大模型复核参考文献分段
 pref-review-intro = 一条文献被拆成两条，或两条合在一起时，可以请在线模型判断哪一行是新条目的开头。默认只在本机分段。

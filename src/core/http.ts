@@ -249,8 +249,8 @@ class Http {
     return getNumPref("cacheTTLHours", 168) * 3600 * 1000;
   }
 
-  private gateFor(url: string) {
-    const limit = limitOf(url);
+  private gateFor(url: string, keyed: boolean) {
+    const limit = limitOf(url, keyed);
     const key = `${limit.host} ${limit.kind} ${limit.atOnce}`;
     let gate = this.gates.get(key);
     if (!gate) {
@@ -388,7 +388,7 @@ class Http {
     options: RequestOptions,
     shared: SharedRequest,
   ): Promise<HttpResult<any>> {
-    const gate = this.gateFor(url);
+    const gate = this.gateFor(url, !!options.headers?.Authorization);
     const deadline = () => shared.deadline;
     const maxRetries = options.retries ?? 2;
     for (let attempt = 0; ; attempt++) {
@@ -532,5 +532,6 @@ class Http {
 
 export const http = new Http();
 
-/** The address the reader left for Crossref; empty when there is none. */
+/** The address the reader left for Crossref, and for Unpaywall if they allow
+ * that; empty when there is none. */
 export const politeEmail = () => String(getPref("email") || "").trim();

@@ -4,11 +4,19 @@ import { config } from "../../package.json";
  * Keys in Firefox's login manager. What is thrown here could contain one, so
  * whoever calls this catches it and logs nothing.
  */
-const ORIGIN = `chrome://${config.addonRef}`;
+const HERE = `chrome://${config.addonRef}`;
+
+/**
+ * Keys that Zest and Refs have in common: one record, where Refs has always
+ * kept it. Entered or removed in either, it is so for both.
+ */
+const SHARED: Record<string, string> = { openAlexApiKey: "chrome://refs" };
+
+const originOf = (name: string) => SHARED[name] ?? HERE;
 
 export async function loginsOf(name: string): Promise<any[]> {
   const found = await Services.logins.searchLoginsAsync({
-    origin: ORIGIN,
+    origin: originOf(name),
     httpRealm: name,
   });
   return (found || []).filter((login: any) => login.username === name);
@@ -31,7 +39,7 @@ export async function storeLogin(name: string, key: string) {
       "init",
     ) as any;
     await Services.logins.addLoginAsync(
-      new LoginInfo(ORIGIN, null, name, name, key, "", ""),
+      new LoginInfo(originOf(name), null, name, name, key, "", ""),
     );
   }
   // some managers fail without a word

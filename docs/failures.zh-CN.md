@@ -114,6 +114,24 @@
 - 发现：1.5.0 及更早。断网后看施引文献的数量。
 - 测试：`scripts/pane-lists-regression.mjs › a zero is only shown where someone counted`、`scripts/pane-lists-regression.mjs › no answer is not the same as nobody, and can be asked for again`
 
+### OpenAlex 当天的额度用完后，免费的单篇查询也停到第二天
+
+- 原因：单篇和列表共用一条“先别问”的记录。现在分开，只有列表等到第二天；旁边旧版 Zest 记在整个主机名下的停顿也不再挡住单篇。
+- 发现：2.1.0 之后，由读代码发现，按官方说明用替身重现，没有真的用完额度。
+- 测试：`scripts/network-regression.mjs › when OpenAlex has given out all lists of the day, only lists without a key wait for the next`、`scripts/network-regression.mjs › single records are asked for although an older Zest made all of OpenAlex wait`
+
+### OpenAlex 密钥无效，被引次数和撤稿标记都不见了，也没有提示
+
+- 原因：密钥被拒绝就当作没有回答。现在不带密钥再问一次；401 的密钥在改动之前不再发出。
+- 发现：2.1.0 及更早，发布前审阅时用替身重现。
+- 测试：`scripts/network-regression.mjs › a key for OpenAlex that is refused gets in nobody's way, and a wrong one isn't sent again`
+
+### 更新时，旧版留在设置文件里的密钥盖掉后来在 Zest 里填的
+
+- 原因：两个插件共用一个密钥以后，登录管理器里已有的才是较新的。已有就留下，只清掉旧设置。
+- 发现：2.1.0 之后，发布前审阅时用替身重现。
+- 测试：`scripts/credentials-regression.mjs › a key for OpenAlex that Zest saved since is newer than the one in an old preference`、`scripts/credentials-regression.mjs › a key entered while an old one is being moved is the one that stays`
+
 ## 匹配和合并
 
 - 都查：`scripts/core-regression.mjs › Exact-title matching rejects ambiguous and identifier-conflicting candidates`、`scripts/identity-import-regression.mjs › the same title and author a year apart are one paper, online and in print`

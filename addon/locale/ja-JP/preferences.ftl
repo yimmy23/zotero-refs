@@ -53,12 +53,14 @@ pref-types-hint = Zotero の種類名を使用してください。例：book, l
 pref-reader-intro = 通常のクリックでは PDF 内を移動します。Alt / Option を押しながらクリックすると、読んでいる位置を保ったまま移動先を分割表示で開きます。引用のホバープレビューは Zotero 標準のままです。
 pref-group-cache = ローカルキャッシュ
 pref-cache-hint = このセッションのネットワーク応答に適用されます。0 で無効になります。保存済みの参考文献リストは別に管理されます。
-pref-email-hint = Crossref にのみ送信されます。アドレスがあると応答が速くなります。空欄なら何も送信しません。
+pref-email-hint = Crossref に送信されます。アドレスがあると応答が速くなります。Unpaywall には、下で許可した場合にのみ送信されます。空欄なら何も送信しません。
+pref-askUnpaywall =
+    .label = このアドレスを使い、Unpaywall でも無料の全文を探す
 pref-key-hint = 任意。Semantic Scholar のキーでリクエスト上限を増やせます。
 pref-cnki-hint = CNKI の参考文献リストにのみ使用します。パスワードは設定ファイルではなく Zotero のログイン情報ストアに保存されます。いずれかの欄を変更すると、保存中のセッションからログアウトします。
 
 pref-openAlexApiKey = OpenAlex API キー（任意）
-pref-openalex-hint = キーなしでは 1 日の利用枠が小さめです。無料のキーで増やせます。
+pref-openalex-hint = キーなしでは 1 日の利用枠が小さめです。無料のキーで増やせます。Zest と共通のキーです。
 
 pref-review-title = PDF 参考文献の区切りを AI で確認
 pref-review-intro = 1 件の文献が 2 つに分かれたり、2 件がつながったりする場合、オンラインモデルで各文献の始まりを判定できます。既定では、Refs は端末上で参考文献を分割します。

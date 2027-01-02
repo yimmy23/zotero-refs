@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import console from "node:console";
 import path from "node:path";
 import process from "node:process";
+import { setImmediate } from "node:timers";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { build } from "esbuild";
@@ -53,6 +54,7 @@ function fixture(options = {}) {
       logins: {
         async searchLoginsAsync({ origin, httpRealm }) {
           calls.search++;
+          await options.before?.();
           if (options.broken) throw new Error("login store unavailable");
           return logins.filter(
             (login) => login.origin === origin && login.httpRealm === httpRealm,
@@ -128,13 +130,74 @@ test("keys move as well, and one that can't be moved is used where it is", async
   }
 });
 
-test("the login manager is asked once, not for every request", async () => {
+test("the key for OpenAlex is the one Zest has, and what Zest does to it counts at once", async () => {
   const f = fixture();
-  await f.setSecret("s2ApiKey", "key");
-  const { search } = f.calls;
-  for (let i = 0; i < 3; i++)
-    assert.equal(await f.getSecret("s2ApiKey"), "key");
-  assert.equal(f.calls.search, search);
+  await f.setSecret("openAlexApiKey", "from Refs");
+  const [record] = f.logins;
+  assert.deepEqual(
+    [record.origin, record.httpRealm, record.username],
+    ["chrome://refs", "openAlexApiKey", "openAlexApiKey"],
+  );
+  // Zest writes to the same record, and nobody tells Refs.
+  f.logins[0] = { ...record, password: "from Zest" };
+  assert.equal(await f.getSecret("openAlexApiKey"), "from Zest");
+  f.logins.length = 0;
+  assert.equal(await f.getSecret("openAlexApiKey"), "");
+});
+
+test("a key for OpenAlex that Zest saved since is newer than the one in an old preference", async () => {
+  const PREFIX = "extensions.zotero.refs.";
+  const saved = (name) => ({
+    origin: "chrome://refs",
+    httpRealm: name,
+    username: name,
+    password: "saved",
+  });
+  const prefs = { [`${PREFIX}openAlexApiKey`]: "old" };
+  const f = fixture({ prefs });
+  f.logins.push(saved("openAlexApiKey"));
+  await f.moveOldSecrets();
+  assert.deepEqual(
+    f.logins.map(({ password }) => password),
+    ["saved"],
+  );
+  assert.equal(f.prefs.get(`${PREFIX}openAlexApiKey`), "");
+  assert.equal(await f.getSecret("openAlexApiKey"), "saved");
+
+  // While it can't be read nobody knows which is newer: both stay.
+  const options = { prefs, broken: true };
+  const locked = fixture(options);
+  locked.logins.push(saved("openAlexApiKey"));
+  await locked.moveOldSecrets();
+  assert.equal(locked.prefs.get(`${PREFIX}openAlexApiKey`), "old");
+  options.broken = false;
+  await locked.moveOldSecrets();
+  assert.equal(await locked.getSecret("openAlexApiKey"), "saved");
+
+  // The others are Refs' own: in the preference is what an older Refs, put back
+  // for a while, was given last.
+  const own = fixture({ prefs: { [`${PREFIX}s2ApiKey`]: "newer" } });
+  own.logins.push(saved("s2ApiKey"));
+  await own.moveOldSecrets();
+  assert.equal(await own.getSecret("s2ApiKey"), "newer");
+});
+
+test("a key entered while an old one is being moved is the one that stays", async () => {
+  let unlock;
+  const options = {
+    prefs: { "extensions.zotero.refs.openAlexApiKey": "old" },
+    before: () => new Promise((go) => (unlock = go)),
+  };
+  const f = fixture(options);
+  const moved = f.moveOldSecrets();
+  await new Promise((go) => setImmediate(go));
+  const entered = f.setSecret("openAlexApiKey", "new");
+  options.before = undefined;
+  unlock();
+  await moved;
+  assert.equal(await entered, true);
+  assert.equal(await f.getSecret("openAlexApiKey"), "new");
+  assert.equal(f.logins.length, 1);
 });
 
 test("an unusable login store reads as no password instead of throwing", async () => {

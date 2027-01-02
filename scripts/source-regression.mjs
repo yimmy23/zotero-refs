@@ -245,7 +245,6 @@ async function mappedAbstract(source, abstract) {
         published: { "date-parts": [[2024, 1, 2]] },
       },
     },
-    readpaper: { data: { list: [{ title, summary: abstract, year: 2024 }] } },
     connectedpapers: {
       results: [
         {
@@ -289,16 +288,6 @@ test("Crossref JATS abstracts preserve section titles and complete paragraphs", 
   );
 });
 
-test("ReadPaper HTML abstracts preserve headings and paragraph boundaries", async () => {
-  assert.equal(
-    await mappedAbstract(
-      "readpaper",
-      '<div><h3>Background</h3><p class="summary">An <b>important</b> question.</p><h3>Methods</h3><p>A prospective study.</p><h3>Results</h3><p>Response improved.</p><h3>Conclusions</h3><p>Follow-up is ongoing.</p></div>',
-    ),
-    "Background\n\nAn important question.\n\nMethods\n\nA prospective study.\n\nResults\n\nResponse improved.\n\nConclusions\n\nFollow-up is ongoing.",
-  );
-});
-
 test("Connected Papers abstracts retain HTML and existing plain-text paragraph boundaries", async () => {
   const expected =
     "Background: The clinical question.\n\nMethods: A cohort study.\n\nResults: Response improved.\n\nConclusions: Longer follow-up is needed.";
@@ -313,7 +302,7 @@ test("Connected Papers abstracts retain HTML and existing plain-text paragraph b
 test("Abstract source mappers preserve comparisons and decode encoded text only once", async () => {
   const input =
     "<p>Results: P&lt;0.001 and response &gt;90%; A&lt;B and C&gt;D.</p><p>&lt;em&gt;Literal&lt;/em&gt; and &amp;lt;0.05.</p>";
-  for (const source of ["crossref", "readpaper", "connectedpapers"]) {
+  for (const source of ["crossref", "connectedpapers"]) {
     assert.equal(
       await mappedAbstract(source, input),
       "Results: P<0.001 and response >90%; A<B and C>D.\n\n<em>Literal</em> and &lt;0.05.",
@@ -323,7 +312,7 @@ test("Abstract source mappers preserve comparisons and decode encoded text only 
 });
 
 test("Abstract source mappers leave missing, empty and non-text abstracts undefined", async () => {
-  for (const source of ["crossref", "readpaper", "connectedpapers"]) {
+  for (const source of ["crossref", "connectedpapers"]) {
     for (const input of [undefined, null, "", "  \n\t", "<p> </p>", {}]) {
       assert.equal(await mappedAbstract(source, input), undefined, source);
     }

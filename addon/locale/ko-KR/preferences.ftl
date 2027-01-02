@@ -53,12 +53,14 @@ pref-types-hint = Zotero 유형 이름을 사용하세요. 예: book, letter, no
 pref-reader-intro = 일반 클릭은 PDF 안에서 이동합니다. Alt / Option을 누른 채 클릭하면 읽던 위치를 유지하면서 대상을 분할 화면에서 엽니다. 인용 호버 미리보기는 Zotero 기본 동작을 유지합니다.
 pref-group-cache = 로컬 캐시
 pref-cache-hint = 이 세션의 네트워크 응답에 적용됩니다. 0이면 비활성화됩니다. 저장된 참고문헌 목록은 따로 관리됩니다.
-pref-email-hint = Crossref에만 전송되며, 주소가 있으면 더 빨리 응답합니다. 비워 두면 전송하지 않습니다.
+pref-email-hint = Crossref에 전송되며, 주소가 있으면 더 빨리 응답합니다. Unpaywall에는 아래에서 허용한 경우에만 전송됩니다. 비워 두면 전송하지 않습니다.
+pref-askUnpaywall =
+    .label = 이 주소로 Unpaywall에서도 무료 전문 찾기
 pref-key-hint = 선택 사항입니다. Semantic Scholar 키를 사용하면 요청 한도가 늘어납니다.
 pref-cnki-hint = CNKI 참고문헌 목록에만 사용합니다. 비밀번호는 설정 파일이 아니라 Zotero의 로그인 저장소에 보관됩니다. 어느 한 칸이라도 바꾸면 저장된 세션에서 로그아웃됩니다.
 
 pref-openAlexApiKey = OpenAlex API 키(선택)
-pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다.
+pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다. Zest도 같은 키를 사용합니다.
 
 pref-review-title = PDF 참고문헌 구분을 AI로 확인
 pref-review-intro = 문헌 하나가 둘로 나뉘거나 두 문헌이 합쳐질 때, 온라인 모델이 각 문헌의 시작 위치를 판단할 수 있습니다. 기본적으로 Refs는 참고문헌을 로컬에서 나눕니다.
