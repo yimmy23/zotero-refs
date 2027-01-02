@@ -396,7 +396,7 @@ function citationAuthors(value: string): string[] | undefined {
     )
     .replace(/\s+&\s+/g, ",")
     .replace(/,\s*&\s*/g, ",")
-    .split(/[,;，；]/)
+    .split(/[,;，；、]/)
     .map((name) => name.trim().replace(/\.$/, ""))
     .filter(Boolean);
   if (
@@ -454,7 +454,7 @@ function citationBreaks(value: string): { start: number; end: number }[] {
 
 function citationVenue(value: string): string | undefined {
   const venue = value
-    .replace(/^[\s,;.。]+|[\s,;.。]+$/g, "")
+    .replace(/^[\s,;.。，；．]+|[\s,;.。，；．]+$/g, "")
     .replace(/^(?:In:\s*|Preprint at\s*)/i, "")
     .replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, "")
     .trim();
@@ -571,17 +571,69 @@ const withoutNumber = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** What stands in brackets, full width or not. */
+const BRACKETS = /[[［【]([^[\]［］【】]{1,9})[\]］】]/g;
+
+/** The national standard for citations, GB/T 7714, marks documents by these. */
+const kindIn = (brackets: string) =>
+  /^\s*(J|M|C|D|N|R|S|P|G|A|Z|K|EB|DB|CP|DS|CM)\s*(?:\/\s*(?:OL|CD|MT|DK)\s*)?$/.exec(
+    brackets.normalize("NFKC"),
+  )?.[1];
+
+/**
+ * The mark for the kind of document that Chinese lists print behind a title,
+ * as in "[J]" or "［EB/OL］": "J" for the article of a journal.
+ */
+export function documentKind(text = ""): string | undefined {
+  const marks = [...text.matchAll(BRACKETS)].flatMap(
+    ([, brackets]) => kindIn(brackets) ?? [],
+  );
+  return marks.includes("J") ? "J" : marks[0];
+}
+
+/**
+ * A Chinese citation with the marks of all others: many journals set them full
+ * width, and space out a name of two characters.
+ */
+function plainChinese(text: string): string {
+  if (!/\p{Script=Han}/u.test(text)) return text;
+  const marked = text.replace(BRACKETS, (all, brackets: string) =>
+    kindIn(brackets) ? `[${brackets.normalize("NFKC").trim()}]` : all,
+  );
+  // Behind the mark of its kind, full-width stops are part of a journal's name.
+  const end = [...marked.matchAll(BRACKETS)].find(([, brackets]) =>
+    kindIn(brackets),
+  )?.index;
+  return (
+    marked
+      .slice(0, end)
+      .replace(/(?<=\p{Script=Han}|[”》）)])\s*[．。]\s*/gu, ". ")
+      .replace(
+        /(?<!\p{Script=Han})(\p{Script=Han})\s(?=\p{Script=Han}(?!\p{Script=Han}))/gu,
+        "$1",
+      ) + (end === undefined ? "" : marked.slice(end))
+  );
+}
+
 /** Local parsing for Vancouver, author-date/APA, quoted and GB/T citations.
  * Ambiguous citations retain their raw text instead of guessing a journal as
  * the title. The original citation always remains available in RefItem.text.
  */
-export function parseRefText(text: string): {
+export function parseRefText(text: string): ParsedCitation {
+  const raw = withoutNumber(text);
+  const plain = plainChinese(raw);
+  const parsed = splitCitation(plain);
+  return parsed.title === plain ? { ...parsed, title: raw } : parsed;
+}
+
+interface ParsedCitation {
   year?: string;
   authors?: string[];
   title: string;
   publicationVenue?: string;
-} {
-  const raw = withoutNumber(text);
+}
+
+function splitCitation(raw: string): ParsedCitation {
   // Identifier dates belong to identifiers, not the publication date. Do
   // not let a DOI such as tlcr.2020.03.40 replace the printed year 2021.
   const identifierStart = raw.search(
@@ -757,10 +809,13 @@ export function parseRefText(text: string): {
     venueYears.find((match) => {
       const before = venueText.slice(0, match.index).trimEnd();
       const after = venueText.slice(match.index! + match[0].length).trimStart();
+      // "2020-05-30" is a day, and in square brackets that of a visit.
+      if (/^\p{Pd}\d{1,2}\p{Pd}\d{1,2}(?!\d)/u.test(after))
+        return !/[[［\p{Pd}:]$/u.test(before);
       return !/[-–‐:]$/.test(before) && !/^[-–‐]/.test(after);
     })?.[1];
   const venuePrefix = venueText
-    .replace(/^[\s,;.。]+/, "")
+    .replace(/^[\s,;.。，；．]+/, "")
     .split(/(?:,?\s*\(?\b(?:1[6-9]|20)\d{2}\b|[,;]\s*\d|\s+\d)/)[0];
   return {
     title: title

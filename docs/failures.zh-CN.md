@@ -198,6 +198,12 @@
 - 发现：2.1.0，用户反馈（#14）。用反馈里提到的那篇论文的公开手稿重现。
 - 测试：`scripts/text-regression.mjs › Author-date citation by ${author}`、`scripts/text-regression.mjs › A book with its publisher in brackets: ${imprint}`、`scripts/text-regression.mjs › Brackets without a publisher don't make a book`
 
+### 用全角标点、顿号，或姓名中间空一格的中文引文认不出题名
+
+- 原因：只认“. ”和“[J]”这样的半角写法，报纸的“2020-05-30”也读不出年份。现在先统一写法再拆分，显示的仍是原文。
+- 发现：2.2.0 及更早。把同一条引文按几种常见的排法各写一遍。
+- 测试：`scripts/text-regression.mjs › A Chinese citation printed as ${text}`、`scripts/text-regression.mjs › The day of a publication: ${input}`
+
 ### 参考文献页上的表格被当成条目
 
 - 原因：表格的行也有序号和年份。从“表 N”的标题开始，到正文或参考文献标题为止都不读。
