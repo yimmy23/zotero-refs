@@ -5,10 +5,8 @@ import {
   makeHelperTool,
 } from "zotero-plugin-toolkit";
 import { config } from "../../package.json";
+import { iconFile } from "../ui/icons";
 import { NoticeWindow } from "../ui/noticeWindow";
-
-const picture = (file: string) =>
-  `chrome://${config.addonRef}/content/icons/${file}`;
 
 /**
  * What Refs takes from the toolkit: log, elements, notices, clipboard. Only
@@ -23,10 +21,10 @@ export function createZToolkit() {
   });
 
   const ProgressWindow = makeHelperTool(NoticeWindow, base);
-  ProgressWindow.setIconURI("default", picture("favicon.png"));
+  ProgressWindow.setIconURI("default", iconFile("favicon.png"));
   // Zotero no longer ships the bitmaps the toolkit points to.
   for (const outcome of ["success", "fail", "stopped"])
-    ProgressWindow.setIconURI(outcome, picture(`${outcome}.svg`));
+    ProgressWindow.setIconURI(outcome, iconFile(`${outcome}.svg`));
 
   const UI = new UITool(base);
   return Object.assign(base, {

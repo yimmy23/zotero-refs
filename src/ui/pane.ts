@@ -16,6 +16,7 @@ import type { Place } from "./actions";
 import { button, searchField, tabs } from "./buttons";
 import { Card } from "./card";
 import { el, freshID } from "./dom";
+import { iconFile } from "./icons";
 import { registerItemSection } from "./itemSection";
 import type { Chooser } from "./listbox";
 import { openMenu } from "./menu";
@@ -595,22 +596,21 @@ function paneIn(body: HTMLElement): Pane {
 }
 
 export function registerPane() {
-  const icons = `chrome://${config.addonRef}/content/icons`;
   paneID = registerItemSection({
     paneID: "references",
     pluginID: config.addonID,
     header: {
       l10nID: getLocaleID("item-section-trail-head-text"),
-      icon: `${icons}/quote.svg`,
+      icon: iconFile("quote.svg"),
     },
     sidenav: {
       l10nID: getLocaleID("item-section-trail-sidenav-tooltip"),
-      icon: `${icons}/20/quote.svg`,
+      icon: iconFile("20/quote.svg"),
     },
     sectionButtons: [
       {
         type: "trail",
-        icon: `${icons}/trail.svg`,
+        icon: iconFile("trail.svg"),
         l10nID: getLocaleID("section-trail"),
         onClick: guard("pane.trail", ({ body }) =>
           panes.get(body)?.openTrail(),
@@ -618,7 +618,7 @@ export function registerPane() {
       },
       {
         type: "refresh",
-        icon: `${icons}/refresh.svg`,
+        icon: iconFile("refresh.svg"),
         l10nID: getLocaleID("section-refresh"),
         onClick: guard("pane.refresh", ({ body }) =>
           panes.get(body)?.refresh(),
@@ -626,7 +626,7 @@ export function registerPane() {
       },
       {
         type: "more",
-        icon: `${icons}/more.svg`,
+        icon: iconFile("more.svg"),
         l10nID: getLocaleID("section-more"),
         onClick: guard("pane.more", ({ body, event }) =>
           panes.get(body)?.openMore(event.target as Element),

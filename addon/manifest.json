@@ -13,7 +13,7 @@
     }
   },
   "icons": {
-    "48": "content/icons/favicon@0.5x.png",
-    "96": "content/icons/favicon.png"
+    "48": "content/icons/favicon@0.5x.png?__buildVersion__",
+    "96": "content/icons/favicon.png?__buildVersion__"
   }
 }

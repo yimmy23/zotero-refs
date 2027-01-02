@@ -4,6 +4,7 @@ import { guard } from "../utils/guard";
 import { getString } from "../utils/locale";
 import { clearTimeout, setTimeout } from "../utils/window";
 import { isCommand, take } from "./dom";
+import { iconFile } from "./icons";
 import { removeMenu } from "./menu";
 import { registerTheme, unregisterTheme } from "./theme";
 import { Trail, trailCSS } from "./trail";
@@ -39,7 +40,7 @@ const pages = new Map<Window, Page>();
 export const describePage = () => ({
   id: TRAIL,
   title: getString("trail"),
-  icon: `chrome://${config.addonRef}/content/icons/trail.svg`,
+  icon: iconFile("trail.svg"),
   url: URL,
 });
 
