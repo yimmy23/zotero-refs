@@ -164,6 +164,41 @@ await runPanes([
     },
   ],
   [
+    "a warning that was put away stays away until something else goes wrong",
+    async () => {
+      const WARNING = ["部分在线来源未响应，先显示已有结果重试"];
+      const app = await loaded();
+      const fails = async () => {
+        silence(app);
+        app.section.press("refresh");
+        await until(() => app.busy());
+        await until(() => app.notices().length === 1 && !app.busy());
+        assert.deepEqual(app.notices(), WARNING);
+      };
+      await fails();
+      // Nobody put it away: it waits for the user to come back.
+      app.turn(1);
+      assert.deepEqual(app.notices(), []);
+      app.turn(0);
+      assert.deepEqual(app.notices(), WARNING);
+      app.click(app.part('.refs-notice [aria-label="关闭"]'));
+      assert.deepEqual(app.notices(), []);
+      for (const again of [1, 2]) {
+        app.sort();
+        app.pick("只看未在文库的");
+        assert.deepEqual(app.notices(), [], `drawn again, ${again}`);
+      }
+      app.turn(1);
+      app.turn(0);
+      assert.deepEqual(app.notices(), [], "another list and back");
+      await app.side.show(app.other);
+      await app.side.show(app.host);
+      assert.deepEqual(app.notices(), [], "another paper and back");
+      // The same once more, because the user asked again: that is news.
+      await fails();
+    },
+  ],
+  [
     "a zero is only shown where someone counted",
     async () => {
       const app = await loaded();

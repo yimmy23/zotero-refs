@@ -109,6 +109,9 @@ function isAmong(papers: readonly RefItem[], ref: RefItem): boolean {
 /** Where a list was when it was last on screen. */
 const positions = new WeakMap<PaperList, Position<RefItem>>();
 
+/** What the user put away above a list, until something else is to be said. */
+const putAway = new WeakMap<PaperList, string>();
+
 /**
  * One relation of the paper in view as the user has arranged it: the rows,
  * what is said about them and what can be done with them. The papers belong
@@ -129,7 +132,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   protected data?: L;
   protected view?: ListView;
   private deaf?: () => void;
-  /** The warning that is on screen, or was put away by the user. */
+  /** What was last said, or that there was nothing to say. */
   private warned = "";
   /** What a search goes through, as long as nothing new is known. */
   private readonly texts = new Map<RefItem, string>();
@@ -483,14 +486,20 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     return this.busy || (!!this.view && isDue(this.view));
   }
 
-  /** A warning comes once; it isn't repeated after it was put away. */
+  /** A warning that was put away isn't repeated, also not after another list. */
   private warn(data: L) {
     const notice = this.warning(data);
     const said = notice ? `${notice.kind} ${notice.text}` : "none";
     if (said === this.warned) return;
     this.warned = said;
-    if (notice) this.host.notices.show("list", { ...notice, closable: true });
-    else this.host.notices.hide("list");
+    const { notices } = this.host;
+    if (putAway.get(data) !== said) putAway.delete(data);
+    if (!notice || putAway.has(data)) return notices.hide("list");
+    notices.show("list", {
+      ...notice,
+      closable: true,
+      closed: () => putAway.set(data, said),
+    });
   }
 
   /** A part of what is here, and the way back to all of it. */
