@@ -582,6 +582,14 @@ const tests = [
       assert.deepEqual(await openPage(app, cited()), [PAGE]);
     },
   ],
+  [
+    "both sites of CNKI are asked for one thing at a time",
+    async () => {
+      const { limits } = await open();
+      for (const host of CNKI)
+        assert.equal(limits.limitOf(`https://${host}/x`).atOnce, 1);
+    },
+  ],
 ];
 
 await runAll(tests);
