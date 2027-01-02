@@ -1,5 +1,19 @@
 # Refs
 
+## 2.3.0
+
+中文参考文献认得更准：查找时核对题名、第一作者和年份，不再把同名的另一篇当成它。知网查不到或给不全时，到国家哲学社会科学文献中心单篇查一次，补上摘要、作者、期号和页码。能识别全角标点、姓名中间的空格和顿号。知网要求验证时，停止查询并说明原因。
+
+哪里都查不到的中文条目不再直接加入文库，会提示没有加入。旧列表里中文条目的 DOI 会在打开时清除，其中有一部分是猜错的；出版社给出的也会一起清除，点“重新读取”后恢复。修正过的条目不受影响。
+
+已经加入文库却显示失败、重试后重复的问题已修复。开着两个主窗口时关掉其中一个，翻译不再一直等待。
+
+References to Chinese papers are matched more reliably: title, first author and year have to agree, so another paper of the same title is no longer taken for the cited one. What CNKI doesn't have, or has only in part, is looked up once at the National Center for Philosophy and Social Sciences Documentation, which adds the abstract, authors, issue and pages. Full-width punctuation, names with a space inside and authors separated by “、” are read correctly. When CNKI asks for a captcha, Refs stops asking and says why.
+
+A Chinese entry that can't be found anywhere is no longer added to the library as it is, and Refs tells you so. The DOIs of Chinese entries in saved lists are removed when a list is opened, as some were wrong guesses; those given by the publisher go with them, and come back when you click Read again. Entries you corrected are not touched.
+
+A paper that had been added is no longer reported as failed, which led to duplicates. With two main windows open, closing one no longer leaves a translation waiting.
+
 ## 2.2.0
 
 重做了悬浮卡片：题名下面依次是译文、第一作者和通讯作者、期刊和年份，摘要可以展开。不装别的插件也能翻译，译文边收边显示，可以停止或换服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时，鼠标停在文献上会自动翻译题名，当前题名和接下来的最多 24 个题名会发给微软翻译，可以在设置里关掉；摘要只在点击后翻译。
