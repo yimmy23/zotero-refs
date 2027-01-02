@@ -51,3 +51,21 @@ for (const locale of locales) {
   }
   console.log(`ok - ${locale} has the same messages as en-US`);
 }
+
+/** What readers turned down, and what it has to be. */
+const TURNED_DOWN = [[/还没有收(?![录到])|還沒有收(?![錄到])/, "未在文库"]];
+const guides = [
+  new URL("../../README.md", root),
+  new URL("../../docs/guide.zh-CN.md", root),
+];
+for (const locale of ["zh-CN", "zh-TW"])
+  for (const file of ["addon.ftl", "preferences.ftl"])
+    guides.push(new URL(`${locale}/${file}`, root));
+for (const page of guides)
+  readFileSync(page, "utf8")
+    .split("\n")
+    .forEach((line, at) => {
+      for (const [words, instead] of TURNED_DOWN)
+        assert.doesNotMatch(line, words, `${page}:${at + 1}: ${instead}`);
+    });
+console.log("ok - words that readers turned down don't come back");

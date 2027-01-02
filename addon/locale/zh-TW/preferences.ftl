@@ -1,6 +1,3 @@
-pref-title = Refs 設定
-
-pref-group-refresh = 參考文獻清單
 pref-autoRefresh =
     .label = 開啟項目時自動取得參考文獻
 pref-notAutoRefreshItemTypes = 跳過這些項目類型
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = 快取 API 取得的參考文獻
 
-pref-group-popup = 懸浮卡片
 pref-showPopup =
     .label = 滑鼠停留參考文獻時顯示懸浮卡片
 pref-popupDelay = 顯示延遲（毫秒）
@@ -23,7 +19,7 @@ pref-translateService = 翻譯服務
 pref-translate-auto = 自動
 pref-translate-plugin = 只用 Translate for Zotero
 pref-translate-microsoft = 只用 Microsoft 翻譯
-pref-translate-hint = 自動：題名先用 Microsoft 翻譯，快而且不用金鑰，沒譯成時用 Translate for Zotero 裡的服務；摘要先用你在 Translate for Zotero 裡選的服務，沒安裝或沒譯成時用 Microsoft 翻譯。Zotero 介面是中文、日文或韓文，或者安裝了 Translate for Zotero 時，題名才會自動翻譯，目前題名和清單裡接下來的最多 24 個題名會傳送給翻譯服務。摘要只在按下後傳送。譯文存在本機。
+pref-translate-hint = 自動：題名先用 Microsoft 翻譯，沒譯成時用 Translate for Zotero 裡的 Google 翻譯，兩者都免費；可能收費的服務只在你按下後使用。摘要先用你在 Translate for Zotero 裡選的服務，沒安裝或沒譯成時依序用 Microsoft 翻譯和 Google 翻譯。Zotero 介面是中文、日文或韓文，或者安裝了 Translate for Zotero 時，題名才會自動翻譯：目前題名和清單裡接下來的最多 24 個題名會傳送給 Microsoft，沒譯成的目前題名會傳送給 Google。摘要只在按下後傳送。譯文存在本機。
 
 pref-group-reader = PDF 閱讀器連結
 pref-clickLink =
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = 垂直
 
-pref-group-sections = 文獻發現
 pref-citationsPageSize = 「施引文獻」每頁條數
 
-pref-group-network = 網路
 pref-email = 聯絡電子郵件
 pref-s2ApiKey = Semantic Scholar API 金鑰（可選）
 pref-cacheTTLHours = 網路快取有效期（小時）
@@ -46,33 +40,24 @@ pref-group-cnki = 知網研學（僅用於取得知網參考文獻清單）
 pref-cnki-username = 使用者名稱
 pref-cnki-password = 密碼
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = 配置文獻發現、預覽與收藏方式。
 pref-navigation =
     .aria-label = 設定類別
 pref-nav-list = 參考文獻
 pref-nav-review = 大模型
 pref-nav-popup = 懸浮卡片
-pref-nav-reader = PDF 閱讀器
-pref-nav-discovery = 文獻發現
-pref-nav-cache = 快取
 pref-nav-accounts = 資料來源帳號
-pref-list-intro = 調整自動載入方式與清單可讀性。
 pref-types-hint = 填寫 Zotero 英文項目類型，例如：book, letter, note, thesis。
-pref-popup-intro = 從文獻行預覽題錄。以下延遲均以毫秒計。
 pref-reader-intro = 普通點選按 Zotero 原生方式在 PDF 內跳轉。按住 Alt / Option 點選時，保留目前閱讀位置並在分欄中開啟目標。引文停留預覽繼續使用 Zotero 原生介面。
-pref-discovery-intro = 設定每次載入多少篇引用文獻。
 pref-group-cache = 本地快取
-pref-cache-intro = 複用已儲存的結果，加快載入並減少重複請求。
 pref-cache-hint = 用於本次執行的網路回應快取，0 表示關閉；已儲存的參考文獻清單單獨管理。
-pref-network-intro = 設定題錄資料來源的聯絡資訊與可選憑證。
 pref-email-hint = 會傳送給 Crossref，填寫後它的限額較高；勾選下面的選項後，才同時傳送給 Unpaywall。留空則不傳送任何電子郵件。
 pref-askUnpaywall =
     .label = 同時在 Unpaywall 尋找免費全文（使用上面的電子郵件）
 pref-key-hint = 可選。Semantic Scholar 金鑰可提高請求配額。
 pref-cnki-hint = 僅用於取得知網參考文獻清單。密碼儲存在 Zotero 的登入憑據儲存中，不寫入設定檔案。修改任一欄位會清除已快取的登入工作階段。
-pref-autosave = 修改自動儲存。
 
 pref-openAlexApiKey = OpenAlex API 金鑰（可選）
 pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。和 Zest 共用這個金鑰。
@@ -86,7 +71,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = 相容 OpenAI 的 API
-pref-review-guide = 使用教程
 pref-review-setup-off = 書目分段正常時，保持關閉即可。需要複核時，選擇已登入的命令列工具，或使用自己的 API 金鑰。
 pref-review-setup-codex = 在終端執行 codex login 登入。首次使用時可將模型和路徑都留空，無需在此填寫金鑰。
 pref-review-setup-claude = 在終端執行 claude auth login 登入。首次使用時可將模型和路徑都留空，無需在此填寫金鑰。
@@ -108,6 +92,7 @@ pref-review-key-hint = 按服務或位址分別儲存在 Zotero 登入管理器�
 pref-review-key-error = Zotero 未能儲存本次修改，請檢查金鑰後重試。
 pref-review-hint = 複核只發送相對位置、詞形和標點編碼，PDF 和引文原文留在本機。每次最多發出 2 個請求，可能消耗配額或產生費用。失敗時保留本機結果。
 pref-review-help = 常見問題與排查方法
+pref-review-how-question = 怎麼使用？
 pref-review-start-question = 為什麼沒看到複核提示？
 pref-review-start-answer = 切換條目時的自動讀取不會觸發複核，只有點「重新讀取」才會。編號連續、分段明確的書目也可能無需複核。
 pref-review-cli-question = 怎麼查程式路徑？

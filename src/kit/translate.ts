@@ -5,10 +5,12 @@ import { plainTitle } from "./names";
 /**
  * Titles and abstracts in the reader's language, for both plugins.
  *
- * Two services can do it: the one chosen in the plugin Translate for Zotero,
- * and Microsoft's, which needs no key. Titles go to the faster one first,
- * abstracts to the one the user chose. When the first can't, the other takes
- * over and the view says so; a fixed choice in the settings stays fixed.
+ * Microsoft's service is free and needs no key. Everything else goes through
+ * the plugin Translate for Zotero: Google, which is free as well, and the one
+ * the user chose there, which can cost money. So titles, which are translated
+ * unasked, go only to the free ones. Abstracts go to the chosen one first. When
+ * one can't, the next takes over and the view says so; a fixed choice in the
+ * settings stays fixed.
  *
  * A text that is being translated is a `Job`, and everyone who shows the same
  * text has the same one. It tells at any moment who is at work, since when
@@ -16,9 +18,10 @@ import { plainTitle } from "./names";
  * What was translated is kept on disk and not asked for again.
  */
 export type Kind = "title" | "abstract";
-export type Via = "plugin" | "microsoft";
+/** "plugin" is the service chosen in the other plugin, "google" its Google. */
+export type Via = "plugin" | "microsoft" | "google";
 /** "auto" is the order described above; the others allow one service only. */
-export type Choice = "auto" | Via;
+export type Choice = "auto" | "plugin" | "microsoft";
 
 export type State =
   | "idle"
@@ -291,8 +294,10 @@ function plugin(): any {
   }
 }
 
-function pluginService(): { id: string; name: string } {
-  let id = setting("translateSource");
+const GOOGLE = "googleapi";
+
+function pluginService(via: Via = "plugin"): { id: string; name: string } {
+  let id = via === "google" ? GOOGLE : setting("translateSource");
   let name = "";
   try {
     const services = plugin()?.data?.translate?.services;
@@ -307,6 +312,21 @@ function pluginService(): { id: string; name: string } {
   return { id, name: name || "Translate for Zotero" };
 }
 
+/** Google is asked through the other plugin, if that has it. */
+function hasGoogle(): boolean {
+  try {
+    const services = plugin()?.data?.translate?.services;
+    return !!services
+      ?.getAllServices?.()
+      .some(({ id }: { id: string }) => id === GOOGLE);
+  } catch {
+    return false;
+  }
+}
+
+const serviceOf = (via: Via | undefined) =>
+  !via || via === "microsoft" ? { id: "", name: "" } : pluginService(via);
+
 export class Translator {
   private readonly jobs = new Map<string, Job>();
   private readonly kept = new Map<string, Kept>();
@@ -317,6 +337,8 @@ export class Translator {
   private timer?: number;
   private tasks = 0;
   private restUntil = 0;
+  /** Microsoft didn't answer a moment ago: unasked, it is left out until then. */
+  private passedOver = 0;
   private closed = false;
 
   constructor(private readonly host: TranslatorHost) {}
@@ -330,7 +352,23 @@ export class Translator {
     if (choice === "microsoft") return ["microsoft"];
     if (choice === "plugin") return here ? ["plugin"] : [];
     if (!here) return ["microsoft"];
-    return kind === "title" ? ["microsoft", "plugin"] : ["plugin", "microsoft"];
+    const own = pluginService().id;
+    const free: Via[] = ["microsoft"];
+    if (hasGoogle() && !(kind === "abstract" && own === GOOGLE))
+      free.push("google");
+    return kind === "title" ? free : ["plugin", ...free];
+  }
+
+  /**
+   * The name of the user's own service, where it is left out because it can
+   * cost money. The user may pick it for a single text.
+   */
+  spare(kind: Kind): string | undefined {
+    const fixed = this.host.choice() === "microsoft";
+    if (fixed || !plugin() || this.order(kind).includes("plugin"))
+      return undefined;
+    const { id, name } = pluginService();
+    return id === GOOGLE ? undefined : name;
   }
 
   /** Is there a service that the user chose, or may someone be surprised? */
@@ -341,7 +379,7 @@ export class Translator {
   /** What the service that comes first is called; "" is Microsoft. */
   firstName(kind: Kind): string | undefined {
     const [first] = this.order(kind);
-    return first && (first === "plugin" ? pluginService().name : "");
+    return first && serviceOf(first).name;
   }
 
   /** The same object for the same text. Undefined if it can't be one. */
@@ -413,7 +451,10 @@ export class Translator {
     this.begin(job, via ?? this.order(job.kind)[0], false);
     await this.load();
     if (!now()) return;
-    if (!via && !again && this.recall(job)) {
+    const kept = this.kept.get(job.key);
+    const had =
+      !via || (kept?.via === via && kept.service === serviceOf(via).name);
+    if (had && !again && this.recall(job)) {
       this.show(job, true);
       return;
     }
@@ -422,21 +463,27 @@ export class Translator {
       if (!now() || job.state === "done" || job.state === "same") return;
     }
     // A service can have come or gone while the file was read.
-    const line = via ? [via] : this.order(job.kind);
+    const order = via ? [via] : this.order(job.kind);
+    const others = order.filter((each) => each !== "microsoft");
+    const rests = alone && others.length && Date.now() < this.passedOver;
+    const line = rests ? others : order;
     let answer: Answer = { state: "failed" };
     for (const [at, each] of line.entries()) {
-      this.begin(job, each, at > 0);
-      if (alone && each === "plugin") await this.turn(job, now);
+      const mine = each === order[0];
+      this.begin(job, each, !mine);
+      if (alone && each !== "microsoft") await this.turn(job, now);
       if (!now()) return;
       const last = at === line.length - 1;
       answer = await this.ask(job, each, {
         last,
         now,
         again,
-        mine: !at || !!via,
+        mine,
       });
       if (!now()) return;
-      if (answer.state === "done" || answer.state === "same") break;
+      const good = answer.state === "done" || answer.state === "same";
+      if (each === "microsoft") this.passedOver = good ? 0 : Date.now() + REST;
+      if (good) break;
     }
     this.settle(job, answer);
   }
@@ -457,7 +504,8 @@ export class Translator {
     if (!due()) return;
     const [first] = this.order("title");
     if (!first) return;
-    if (first === "microsoft") void this.ahead(next, job);
+    if (first === "microsoft" && Date.now() >= this.passedOver)
+      void this.ahead(next, job);
     await this.start(job, { alone: true });
     if (job.state === "failed" || job.state === "busy")
       this.restUntil = Date.now() + REST;
@@ -507,7 +555,7 @@ export class Translator {
     Object.assign(job, {
       state: "waiting",
       via,
-      service: via === "plugin" ? pluginService().name : "",
+      service: serviceOf(via).name,
       since: Date.now(),
       moved: Date.now(),
       partial: "",
@@ -554,7 +602,7 @@ export class Translator {
   ): Promise<Answer> {
     const { host } = this;
     // The user can choose another one while this one is at work.
-    const who = via === "plugin" ? pluginService() : { id: "", name: "" };
+    const who = serviceOf(via);
     const first = this.firstOf(job.kind);
     job.service = who.name;
     return new Promise((resolve) => {
@@ -589,14 +637,17 @@ export class Translator {
       };
       const tick = () => {
         if (!now()) return end({ state: "stopped" });
-        const most = via === "microsoft" && !last ? QUICK : SILENCE;
+        const quick =
+          job.kind === "title" &&
+          (via === "google" || (via === "microsoft" && !last));
+        const most = quick ? QUICK : SILENCE;
         if (Date.now() - heard >= most) return end({ state: "failed" });
         this.tell(job);
         clock = host.setTimeout(tick, SECOND);
       };
       clock = host.setTimeout(tick, SECOND);
       const asked =
-        via === "plugin"
+        via !== "microsoft"
           ? this.askPlugin(job, { service: who.id, again, news })
           : this.askMicrosoft([job], controls, () => !over).then(
               ([one]) => one,
@@ -631,7 +682,10 @@ export class Translator {
       open = false;
     };
     const forgotten = this.host.setTimeout(leave, TASK_FORGOTTEN);
-    const langfrom = from ?? (setting("sourceLanguage") || "en-US");
+    const langfrom =
+      from ??
+      // Google finds out by itself; told "English" it makes nonsense of German.
+      (service === GOOGLE ? "auto" : setting("sourceLanguage") || "en-US");
     try {
       const services = other.data?.translate?.services;
       let status: unknown;
@@ -813,8 +867,9 @@ export class Translator {
           const answer = answers[at];
           if (answer.state !== "done" && answer.state !== "same") continue;
           this.keep(job, by, answer);
-          if (job.state !== "idle" && job.state !== "waiting") continue;
-          job.via = "microsoft";
+          const waits = job.state === "waiting" && job.via === "microsoft";
+          if (job.state !== "idle" && !waits) continue;
+          Object.assign(job, { via: "microsoft", service: "", swapped: false });
           this.settle(job, answer);
         }
       },
@@ -904,7 +959,7 @@ export class Translator {
           typeof key === "string" &&
           /^[ta]\w+$/.test(key) &&
           (text === "" || clean(text, MOST_RESULT)) &&
-          (via === "plugin" || via === "microsoft")
+          (via === "plugin" || via === "microsoft" || via === "google")
         )
           this.kept.set(key, {
             text,

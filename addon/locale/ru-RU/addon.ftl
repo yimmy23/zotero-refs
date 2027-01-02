@@ -192,7 +192,7 @@ section-more =
 trail = Связи цитирования
 tab-references = Литература
 tab-citations = Цитируют
-tab-related = Похожие
+tab-related = Рекомендации
 search = Поиск
 sort = Сортировка и фильтр
 close = Закрыть
@@ -272,6 +272,7 @@ note-partial = Этот список ещё не полон
 note-unsure = Некоторые записи могли быть разделены неверно. Сверьте их с PDF.
 note-unreviewed = Проверка ИИ не завершена. Показаны записи, прочитанные на этом компьютере.
 note-loose = Исправления, которым нет записи в этом списке: { $count }. Они находятся в меню «Ещё».
+note-unsaved = Исправление не сохранено: файл { $file } недоступен для записи или создан более новой версией Refs.
 
 # when there is nothing to show
 read-now = Прочитать сейчас
@@ -334,6 +335,7 @@ translate-failed = Не переведено. Проверьте соедине�
 translate-stop = Остановить
 translate-switch = Использовать Microsoft Translator
 translate-again = Перевести заново
+translate-with = Перевести через { $source }
 card-notes =
     { $count ->
         [one] { $count } аннотация

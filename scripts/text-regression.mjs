@@ -109,6 +109,66 @@ test(
   },
 );
 
+// How the manuscript of 10.1121/1.4962553 prints its list (issue #14).
+for (const [author, authors] of [
+  ["Smith, A. and Jones, B.", ["Smith A", "Jones B"]],
+  ["Smith, A. B. and Jones, C. D.", ["Smith A. B", "Jones C. D"]],
+  ["Smith, A. & Jones, B.", ["Smith A", "Jones B"]],
+  ["Smith, A., Brown, C. and Jones, B.", ["Smith A", "Brown C", "Jones B"]],
+  ["Ducasse, ´ E.", ["Ducasse É"]],
+])
+  test(
+    `Author-date citation by ${author}`,
+    `${author} ( 2002 ). “Frame-indifferent beam elements”, International Journal for Numerical Methods in Engineering 54 , 1775–1788.`,
+    {
+      authors,
+      title: "Frame-indifferent beam elements",
+      year: "2002",
+      publicationVenue:
+        "International Journal for Numerical Methods in Engineering",
+    },
+  );
+test(
+  "Two authors, without quotation marks",
+  "Smith, A. and Jones, B. (2020). Treatment of cancer (the Oxford University trial). J. Clin. Oncol. 3, 20-30.",
+  {
+    authors: ["Smith A", "Jones B"],
+    title: "Treatment of cancer (the Oxford University trial)",
+    year: "2020",
+    publicationVenue: "J. Clin. Oncol",
+  },
+);
+for (const imprint of [
+  "Dover Publications, New York",
+  "Wiley, Chichester UK",
+  "Cambridge University Press",
+])
+  test(
+    `A book with its publisher in brackets: ${imprint}`,
+    `Gelfand, I. M. and Fomin, S. V. ( 1963 ). Calculus of Variations (${imprint}).`,
+    {
+      authors: ["Gelfand I. M", "Fomin S. V"],
+      title: "Calculus of Variations",
+      year: "1963",
+      publicationVenue: undefined,
+    },
+  );
+test(
+  "Brackets without a publisher don't make a book",
+  "Graff, K. F. (1991). Wave motion in elastic solids (second part, revised).",
+  {
+    title:
+      "Graff, K. F. (1991). Wave motion in elastic solids (second part, revised).",
+  },
+);
+for (const text of [
+  "A  note that nobody can tell apart",
+  "[7] A note that nobody can tell apart ",
+]) {
+  assert.equal(refTextToInfo(text).title, text);
+  passed++;
+}
+
 // The first two citations reproduce reported real-world field-boundary bugs.
 // All other names/publications below are deterministic synthetic examples.
 test(

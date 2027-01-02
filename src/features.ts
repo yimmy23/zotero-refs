@@ -19,6 +19,7 @@ import {
 } from "./pdf/readerHook";
 import { iconFile } from "./ui/icons";
 import { openMenu } from "./ui/menu";
+import { keepPlaces } from "./ui/pane";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import { translator } from "./ui/translation";
 import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
@@ -52,15 +53,23 @@ export const features: Feature[] = [
   },
   // Each file is closed for itself, so that one that can't be written
   // doesn't keep the others from it.
-  { id: "answers", start: () => closeAnswers },
+  { id: "answers", start: () => closeAnswers, quit: closeAnswers },
   {
     id: "translations",
     start: () => () => translator.close(),
     quit: () => translator.close(),
   },
-  { id: "corrections", start: () => closeCorrections },
-  { id: "citations within the library", start: () => closeCitedWithin },
-  { id: "saved lists", start: () => () => refStorage.flush() },
+  { id: "corrections", start: () => closeCorrections, quit: closeCorrections },
+  {
+    id: "citations within the library",
+    start: () => closeCitedWithin,
+    quit: closeCitedWithin,
+  },
+  {
+    id: "saved lists",
+    start: () => () => refStorage.flush(),
+    quit: () => refStorage.flush(),
+  },
   { id: "timers", start: () => cancelAllTimers },
   {
     id: "library index",
@@ -83,6 +92,22 @@ export const features: Feature[] = [
       startUI();
     },
     start: () => unregisterItemPaneSections,
+  },
+  {
+    id: "place in the side pane",
+    start() {
+      const notify = (event: string, _type: string, ids: any[]) => {
+        if (addon.data.alive && event === "select") keepPlaces(ids.map(String));
+      };
+      const id = Zotero.Notifier.registerObserver(
+        { notify },
+        ["tab"],
+        "refs-place",
+        // Zotero draws the pane again at 100, and then it is too late.
+        1,
+      );
+      return () => Zotero.Notifier.unregisterObserver(id);
+    },
   },
   {
     id: "what is on screen",

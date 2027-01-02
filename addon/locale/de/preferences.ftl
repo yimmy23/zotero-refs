@@ -1,6 +1,3 @@
-pref-title = Refs-Einstellungen
-
-pref-group-refresh = Liste der Literaturverweise
 pref-autoRefresh =
     .label = Literaturverweise beim Anzeigen eines Eintrags automatisch abrufen
 pref-notAutoRefreshItemTypes = Diese Eintragsarten überspringen
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Über Web-APIs abgerufene Literaturverweise zwischenspeichern
 
-pref-group-popup = Vorschaukarte
 pref-showPopup =
     .label = Beim Zeigen auf einen Literaturverweis eine schwebende Karte einblenden
 pref-popupDelay = Einblendverzögerung (ms)
@@ -23,7 +19,7 @@ pref-translateService = Übersetzungsdienst
 pref-translate-auto = Automatisch
 pref-translate-plugin = Nur Translate for Zotero
 pref-translate-microsoft = Nur Microsoft Translator
-pref-translate-hint = Automatisch: Titel gehen zuerst an Microsoft Translator, der schnell ist und keinen Schlüssel braucht, und an Ihren Dienst in Translate for Zotero, wenn Microsoft nichts liefert. Zusammenfassungen gehen an den Dienst, den Sie in Translate for Zotero gewählt haben, oder an Microsoft, wenn dieser fehlt oder nichts liefert. Titel werden von selbst übersetzt, wenn Translate for Zotero installiert ist oder Zotero auf Chinesisch, Japanisch oder Koreanisch läuft. Dann werden der angezeigte und bis zu 24 folgende der Liste gesendet. Zusammenfassungen werden nur nach einem Klick gesendet. Übersetzungen bleiben auf diesem Computer gespeichert.
+pref-translate-hint = Automatisch: Titel gehen an Microsoft Translator und, wenn das nicht klappt, an Google in Translate for Zotero. Beide sind kostenlos; ein Dienst, der Geld kosten kann, wird nur nach einem Klick benutzt. Zusammenfassungen gehen an den Dienst, den Sie in Translate for Zotero gewählt haben; fehlt er oder liefert er nichts, an Microsoft und dann an Google. Titel werden von selbst übersetzt, wenn Translate for Zotero installiert ist oder Zotero auf Chinesisch, Japanisch oder Koreanisch läuft. Dann werden der angezeigte und bis zu 24 folgende der Liste an Microsoft gesendet und der angezeigte an Google, wenn das nicht klappt. Zusammenfassungen werden nur nach einem Klick gesendet. Übersetzungen bleiben auf diesem Computer gespeichert.
 
 pref-group-reader = Links im PDF-Reader
 pref-clickLink =
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = Vertikal
 
-pref-group-sections = Literatur entdecken
 pref-citationsPageSize = Zitationen pro Seite
 
-pref-group-network = Netzwerk
 pref-email = Kontakt-E-Mail
 pref-s2ApiKey = Semantic-Scholar-API-Schlüssel (optional)
 pref-cacheTTLHours = Gültigkeit des Netzwerk-Caches (Stunden)
@@ -46,33 +40,24 @@ pref-group-cnki = CNKI 知网研学 (nur für CNKI-Literaturlisten)
 pref-cnki-username = Benutzername
 pref-cnki-password = Passwort
 
-pref-help = { $name } { $version } · { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = Legen Sie fest, wie Sie Artikel entdecken, in der Vorschau ansehen und sammeln.
 pref-navigation =
     .aria-label = Einstellungskategorien
 pref-nav-list = Literaturverweise
 pref-nav-review = KI-Prüfung
 pref-nav-popup = Vorschaukarten
-pref-nav-reader = PDF-Reader
-pref-nav-discovery = Entdecken
-pref-nav-cache = Cache
 pref-nav-accounts = Konten
-pref-list-intro = Steuern Sie automatisches Laden und Lesbarkeit der Liste.
 pref-types-hint = Verwenden Sie die Zotero-Typnamen, zum Beispiel: book, letter, note, thesis.
-pref-popup-intro = Metadaten aus Listenzeilen in der Vorschau anzeigen. Verzögerungen in Millisekunden.
 pref-reader-intro = Ein normaler Klick springt innerhalb des PDFs. Halten Sie beim Klicken Alt / Option gedrückt, um Ihre Leseposition zu behalten und das Ziel in geteilter Ansicht zu öffnen. Die Zitationsvorschau beim Zeigen bleibt die von Zotero.
-pref-discovery-intro = Wählen Sie, wie viele zitierende Arbeiten auf einmal geladen werden.
 pref-group-cache = Lokaler Cache
-pref-cache-intro = Gespeicherte Ergebnisse wiederverwenden, um Artikel schneller zu laden und wiederholte Anfragen zu verringern.
 pref-cache-hint = Gilt für Netzwerkantworten in dieser Sitzung. 0 deaktiviert diesen Cache; gespeicherte Literaturlisten sind davon unabhängig.
-pref-network-intro = Kontaktdaten und optionale Zugangsdaten für Metadatenquellen festlegen.
 pref-email-hint = Geht an Crossref, das mit einer Adresse schneller antwortet, und nur mit Ihrer Erlaubnis unten auch an Unpaywall. Ohne Eintrag wird keine gesendet.
 pref-askUnpaywall =
     .label = Mit dieser Adresse auch bei Unpaywall nach kostenlosen Volltexten suchen
 pref-key-hint = Optional. Ein Semantic-Scholar-Schlüssel kann das Anfragelimit erhöhen.
 pref-cnki-hint = Nur für CNKI-Literaturlisten. Das Passwort liegt im Anmeldespeicher von Zotero, nicht in der Einstellungsdatei. Eine Änderung in einem der Felder meldet die gespeicherte Sitzung ab.
-pref-autosave = Änderungen werden automatisch gespeichert.
 
 pref-openAlexApiKey = OpenAlex-API-Schlüssel (optional)
 pref-openalex-hint = Ohne Schlüssel ist das Tageskontingent klein. Ein kostenloser Schlüssel erhöht es. Zest verwendet denselben Schlüssel.
@@ -86,7 +71,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = OpenAI-kompatible API
-pref-review-guide = So verwenden Sie die KI-Prüfung
 pref-review-setup-off = Wenn die Einträge stimmen, lassen Sie die Prüfung ausgeschaltet. Zum Ausprobieren wählen Sie eine CLI, bei der Sie angemeldet sind, oder verwenden Sie Ihren eigenen API-Schlüssel.
 pref-review-setup-codex = Führen Sie codex login in einem Terminal aus. Lassen Sie Modell und Pfad zunächst leer. Ein API-Schlüssel ist hier nicht nötig.
 pref-review-setup-claude = Führen Sie claude auth login in einem Terminal aus. Lassen Sie Modell und Pfad zunächst leer. Ein API-Schlüssel ist hier nicht nötig.
@@ -108,6 +92,7 @@ pref-review-key-hint = Wird je Dienst oder Endpunkt getrennt in der Zugangsdaten
 pref-review-key-error = Zotero konnte diese Änderung nicht speichern. Prüfen Sie den Schlüssel und versuchen Sie es erneut.
 pref-review-hint = Die Prüfung sendet nur kodierte Positionen, Wortformen und Satzzeichen. PDF und Zitationstext bleiben auf Ihrem Gerät. Jede Aktualisierung kann bis zu zwei Anfragen auslösen, die Kontingent verbrauchen oder Kosten verursachen. Schlägt die Prüfung fehl, behält Refs die lokalen Ergebnisse.
 pref-review-help = Fehlerbehebung und häufige Fragen
+pref-review-how-question = Wie verwende ich es?
 pref-review-start-question = Warum habe ich keine Prüfmeldung gesehen?
 pref-review-start-answer = Automatisch geladene Listen überspringen die KI-Prüfung; nur „Neu einlesen“ startet sie. Auch dann braucht eine klar nummerierte Liste womöglich keine Prüfung.
 pref-review-cli-question = Wie finde ich die Programmdatei?

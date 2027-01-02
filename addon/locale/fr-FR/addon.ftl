@@ -192,7 +192,7 @@ section-more =
 trail = Fil des citations
 tab-references = Références
 tab-citations = Cité par
-tab-related = Similaires
+tab-related = Recommandés
 search = Rechercher
 sort = Trier et filtrer
 close = Fermer
@@ -280,6 +280,7 @@ note-loose =
         [1] Une de vos corrections ne correspond à aucune entrée de cette liste. Elle se trouve sous « Plus ».
        *[other] { $count } de vos corrections ne correspondent à aucune entrée de cette liste. Elles se trouvent sous « Plus ».
     }
+note-unsaved = Votre correction n’a pas été enregistrée. Le fichier { $file } est inaccessible ou provient d’une version plus récente de Refs.
 
 # when there is nothing to show
 read-now = Lire maintenant
@@ -346,6 +347,7 @@ translate-failed = Non traduit. Vérifiez la connexion ou choisissez un autre se
 translate-stop = Arrêter
 translate-switch = Utiliser Microsoft Translator
 translate-again = Retraduire
+translate-with = Traduire avec { $source }
 card-notes =
     { $count ->
         [one] { $count } annotation

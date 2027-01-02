@@ -9,7 +9,7 @@ This guide is for Refs 2.0 on Zotero 10 or 11. To install it, see the [README](.
 1. [Where to start](#start)
 2. [Reading the references](#references)
 3. [Who cites it](#cited-by)
-4. [Related papers](#related)
+4. [Recommended papers](#related)
 5. [Cited within your library](#within)
 6. [The citation trail page](#trail)
 7. [Adding, relating and copying](#actions)
@@ -27,7 +27,7 @@ Select a paper in your library. The side pane has a section called **Citation tr
 
 - **References**: what the paper builds on.
 - **Cited by**: who took it up afterwards.
-- **Related**: other papers that go with it.
+- **Recommended**: other papers that go with it.
 
 Every row is one paper, with the number it has in the text. The small marks after the title say whether you have it, how often it was cited, how often this paper mentions it and how many papers in your library cite it.
 
@@ -76,7 +76,7 @@ The data come from OpenAlex, or from Semantic Scholar where OpenAlex has none. T
 
 <a id="related"></a>
 
-## 4. Related papers
+## 4. Recommended papers
 
 Items that you related in Zotero come first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend is at the top. The order is no measure of similarity or quality.
 
@@ -150,15 +150,12 @@ Use version 2.0 or later of both. If you switch one of them off, the other works
 
 In Zotero, open **Settings → Refs**:
 
-| Group       | What it holds                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| References  | Whether lists load by themselves, which types are skipped, how many pages are read from the end |
-| AI review   | Whether a model checks where entries begin: see the [guide](ai-review.md#ai-review)             |
-| Hover cards | Whether they are shown, their delays, translation                                               |
-| PDF reader  | <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) and a click open a citation in a split view         |
-| Discovery   | How many citing papers are loaded at a time                                                     |
-| Cache       | How long online answers are kept                                                                |
-| Accounts    | Keys, an email address and a CNKI account                                                       |
+| Group       | What it holds                                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| References  | Whether lists load by themselves, which types are skipped, how many pages are read from the end, how many citing papers load at a time; <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) and a click open a citation in a split view; how long answers are kept |
+| Hover cards | Whether they are shown, their delays, translation                                                                                                                                                                                                          |
+| AI review   | Whether a model checks where entries begin: see the [guide](ai-review.md#ai-review)                                                                                                                                                                        |
+| Accounts    | Keys, an email address and a CNKI account                                                                                                                                                                                                                  |
 
 No key is required:
 
@@ -172,8 +169,8 @@ Keys and passwords are in Zotero's login manager, never in the settings file. Wh
 
 **Translations** are in the hover card and need no other plugin:
 
-- **Titles** are translated when the pointer has rested for a moment. The translation stands below the title, which stays as it is. Microsoft Translator is asked first, with the title in view and up to 24 that follow in the list. If it fails, the title in view goes to the service you chose in Translate for Zotero. This happens by itself only if Zotero runs in Chinese, Japanese or Korean, or if Translate for Zotero is installed. Titles in your language are left alone. If the Extra field of the item has a `titleTranslation`, that one is shown. <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and a click on the title hide or show the translation.
-- **Abstracts** are sent only when you choose **Translate**: first to the service you chose in Translate for Zotero, or to Microsoft Translator if that is missing or fails. The card says when it had to switch.
+- **Titles** are translated when the pointer has rested for a moment. The translation stands below the title, which stays as it is. Microsoft Translator is asked first, with the title in view and up to 24 that follow in the list. If it fails, the title in view goes to Google in Translate for Zotero, if you have that plugin. Both are free. The service you chose in Translate for Zotero can cost money, so it is never used by itself, unless you set **Translate for Zotero only**; if the free ones fail, **Translate with …** sends the title there. This happens by itself only if Zotero runs in Chinese, Japanese or Korean, or if Translate for Zotero is installed. Titles in your language are left alone. If the Extra field of the item has a `titleTranslation`, that one is shown. <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and a click on the title hide or show the translation.
+- **Abstracts** are sent only when you choose **Translate**: first to the service you chose in Translate for Zotero, or to Microsoft Translator and then Google in Translate for Zotero if that is missing or fails. The card says when it had to switch.
 - **Progress**: while you wait, the card names the service and counts the seconds. Text from language models shows as they write it. You can **Stop** at any time, and after 8 seconds without anything new switch to Microsoft.
 - To keep to one service, or to switch off the translation of titles, see **Settings → Refs → Hover cards**.
 
@@ -193,7 +190,7 @@ A backup of the whole data directory includes them. They don't sync to other com
 
 ## 12. Questions
 
-**The online sources can't be reached.** What the PDF has is shown meanwhile. Check the connection and choose **Try again**. In a company or university network, make sure that `api.crossref.org`, `api.openalex.org` and `api.semanticscholar.org` are allowed, and `edge.microsoft.com` for translations.
+**The online sources can't be reached.** What the PDF has is shown meanwhile. Check the connection and choose **Try again**. In a company or university network, make sure that `api.crossref.org`, `api.openalex.org` and `api.semanticscholar.org` are allowed, and `edge.microsoft.com` and `translate.googleapis.com` for translations.
 
 **The list is incomplete, or two entries run together.** Choose **Read again**. If that doesn't help, read backwards from the current PDF page, or correct the entry.
 

@@ -46,7 +46,7 @@ async function trail(options) {
   };
 }
 
-runPanes([
+await runPanes([
   [
     "papers have a year, or none",
     async () => {

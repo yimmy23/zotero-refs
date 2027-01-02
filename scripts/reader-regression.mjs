@@ -1003,13 +1003,13 @@ function addonLifecycleFixture() {
         },
       },
     },
-    "./model/answers": { closeAnswers: async () => {} },
+    "./model/answers": { closeAnswers: record("answers saved") },
     "./model/citedWithin": {
-      closeCitedWithin: async () => {},
+      closeCitedWithin: record("citations saved"),
       itemsEdited: noop,
       itemsGone: noop,
     },
-    "./model/corrections": { closeCorrections: async () => {} },
+    "./model/corrections": { closeCorrections: record("corrections saved") },
     "./model/holdings": { libraryChanged: noop },
     "./model/papers": { forgetPapers: noop },
     "./ui/trailPage": { openPage: noop },
@@ -1019,7 +1019,8 @@ function addonLifecycleFixture() {
     },
     "./ui/icons": { iconFile: (file) => file },
     "./ui/menu": { openMenu: noop },
-    "./ui/translation": { translator: { close: noop } },
+    "./ui/pane": { keepPlaces: noop },
+    "./ui/translation": { translator: { close: record("translations saved") } },
     "./ui/start": {
       startUI: () => {
         events.push("interface");
@@ -1100,6 +1101,25 @@ await check(
     assert.equal(f.sweeps.size, 0);
     assert.equal(f.Zotero[f.config.addonInstance], undefined);
     assert.equal(f.errors.length, 0);
+  },
+);
+
+await check(
+  "when Zotero closes, every file that Refs keeps is saved, and nothing is taken apart",
+  async () => {
+    const f = addonLifecycleFixture();
+    f.initialized.resolve();
+    await f.hooks.onStartup();
+    f.events.length = 0;
+    f.flush.resolve();
+    await f.hooks.onQuit();
+    assert.deepEqual([...f.events].sort(), [
+      "answers saved",
+      "citations saved",
+      "corrections saved",
+      "flush",
+      "translations saved",
+    ]);
   },
 );
 
