@@ -224,8 +224,12 @@ export function isDOI(text?: string): boolean {
   return !["cnki", "issn"].some((code) => whole.toLowerCase().includes(code));
 }
 
+/** Chinese, and not Japanese, which has characters of its own besides. */
+export const isChinese = (text: string) =>
+  !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) && isHan(text);
+
 /** Whether more than half of the printed characters are Chinese ones. */
-export function isChinese(text: string): boolean {
+export function isHan(text: string): boolean {
   let han = 0;
   let printed = 0;
   for (const character of text) {
@@ -839,6 +843,6 @@ export const unnumbered = (text: string) =>
 
 /** shorten long strings for progress windows */
 export function collapseText(text: string, n?: number): string {
-  const limit = n ?? (isChinese(text) ? 15 : 35);
+  const limit = n ?? (isHan(text) ? 15 : 35);
   return text.length > limit ? text.slice(0, limit) + "…" : text;
 }

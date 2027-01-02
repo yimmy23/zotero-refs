@@ -1,5 +1,5 @@
 import { authorFamilyName } from "./authorNames";
-import { identifierKey, isChinese, normalizeTitle, titlesMatch } from "./text";
+import { identifierKey, isHan, normalizeTitle, titlesMatch } from "./text";
 import type { RefItem } from "./types";
 
 /** What is known about a work, in whatever spelling. */
@@ -32,7 +32,7 @@ export const yearOf = (year: unknown) =>
 
 /** A title says enough about a paper of a known year and first author. */
 const isTelling = (title: string) =>
-  title.length >= 10 || (title.length >= 5 && isChinese(title));
+  title.length >= 10 || (title.length >= 5 && isHan(title));
 
 /** The names a work goes by. Two that share one are the same work. */
 export function keysOf(work: Work): string[] {

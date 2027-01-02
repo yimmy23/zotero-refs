@@ -12,6 +12,7 @@ const MODULES = {
   actions: "ui/actions",
   importer: "core/importer",
   info: "model/paperInfo",
+  keys: "core/workKeys",
   library: "core/libmatch",
   limits: "kit/limits",
   popup: "core/popupMetadata",
@@ -580,6 +581,41 @@ const tests = [
     async () => {
       const app = await open({ ncpssd: found(record()) });
       assert.deepEqual(await openPage(app, cited()), [PAGE]);
+    },
+  ],
+  [
+    "a Japanese reference is not taken for a Chinese one",
+    async () => {
+      const title = "薄壁空洞で発見され気胸を合併した肺癌の1例";
+      const unstructured = `市村秀夫, 遠藤勝幸. ${title}. 日呼外会誌. 1999; 13: 195-200.`;
+      const DOI = "10.1000/japanese";
+      const reference = [
+        { key: "1", unstructured, DOI, "doi-asserted-by": "crossref" },
+      ];
+      const app = await open({
+        rest: () => ({
+          status: 200,
+          response: { message: { DOI: "10.1000/host", reference } },
+        }),
+      });
+      const [ref] = await app.registry.sources.crossref.getReferences({
+        DOI: "10.1000/host",
+      });
+      assert.equal(ref.identifiers.DOI, DOI);
+
+      // Without a DOI it is added as any other foreign paper is.
+      const other = await open();
+      const printed = { title, text: unstructured, authors: ["市村秀夫"] };
+      const plainly = { ...printed, year: "1999", identifiers: {} };
+      await answers(other, plainly);
+      assert.equal((await add(other, plainly)).length, 1);
+      assert.ok(!other.http.hosts().some((host) => /cnki|ncpssd/.test(host)));
+
+      // What depends on how much a character says or takes up stays.
+      const { collapseText } = other.printed;
+      assert.equal(collapseText(title), `${title.slice(0, 15)}…`);
+      const short = { title: "肺癌の症例", authors: ["市村秀夫"], year: 1999 };
+      assert.equal(other.keys.keysOf(short).length, 1);
     },
   ],
   [
