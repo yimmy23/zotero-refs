@@ -219,7 +219,7 @@ export function stage(window, options = {}) {
       const head = make("div", "head", make("span", "title"), summary);
       const box = make("collapsible-section", "", head, body);
       box.open = true;
-      view.append(box);
+      view.append(make("item-pane-custom-section", "", box));
       const status = {};
       let item;
       let drawn;
@@ -249,6 +249,7 @@ export function stage(window, options = {}) {
         );
         head.append(press);
       }
+      section.onInit?.(props());
       return {
         paneID: section.paneID,
         box,
@@ -276,7 +277,7 @@ export function stage(window, options = {}) {
           continue;
         }
         section.destroy();
-        section.box.remove();
+        section.box.parentElement.remove();
       }
     };
     element.initialized = true;
