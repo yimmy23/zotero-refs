@@ -17,6 +17,7 @@ import {
   onReaderTabSelect,
   sweepReaders,
 } from "./pdf/readerHook";
+import { iconFile } from "./ui/icons";
 import { openMenu } from "./ui/menu";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
@@ -44,7 +45,7 @@ export const features: Feature[] = [
       Zotero.PreferencePanes.register({
         pluginID: config.addonID,
         label: config.addonName,
-        image: `chrome://${config.addonRef}/content/icons/favicon.png`,
+        image: iconFile("favicon.png"),
         src: `${rootURI}content/preferences.xhtml`,
       }),
   },

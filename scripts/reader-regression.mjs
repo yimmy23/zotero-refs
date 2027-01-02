@@ -1017,6 +1017,7 @@ function addonLifecycleFixture() {
     "./kit/snow": {
       winter: () => ({ id: "winter", start: noop, stop: noop }),
     },
+    "./ui/icons": { iconFile: (file) => file },
     "./ui/menu": { openMenu: noop },
     "./ui/start": {
       startUI: () => {

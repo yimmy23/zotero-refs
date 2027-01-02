@@ -1,3 +1,13 @@
+import { config, version } from "../../package.json";
+
+/**
+ * A picture that Zotero draws and that has to be a file. Zotero keeps pictures
+ * by their address, so the version is part of it: without that, an update could
+ * go on showing the old ones.
+ */
+export const iconFile = (path: string) =>
+  `chrome://${config.addonRef}/content/icons/${path}?${version}`;
+
 /** Line icons on a 16 px grid, as thin as Zotero's own. */
 const PATHS = {
   back: "M9.5 5L6.5 8l3 3",

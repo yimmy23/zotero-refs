@@ -133,6 +133,28 @@ test("a new copy takes the shared name, and is set up only once", async () => {
   assert.equal(scope.addon, first);
 });
 
+test("every picture that Zotero keeps by its address is asked for by version", async () => {
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+  const { version } = JSON.parse(read("package.json"));
+  const { iconFile } = await bundle('export { iconFile } from "./ui/icons"');
+  assert.equal(
+    iconFile("favicon.png"),
+    `chrome://refs/content/icons/favicon.png?${version}`,
+  );
+  // the list of plugins goes on showing the old icon while it is open
+  const icons = Object.values(JSON.parse(read("addon/manifest.json")).icons);
+  const settings = read("addon/content/preferences.xhtml").match(
+    /content\/icons\/[^"]+/g,
+  );
+  assert.equal(icons.length, 2);
+  assert.ok(settings.length);
+  for (const address of [...icons, ...settings]) {
+    const [file, query] = address.split("?");
+    assert.equal(query, "__buildVersion__", address);
+    assert.ok(fs.existsSync(path.join(root, "addon", file)), file);
+  }
+});
+
 const forms = () => bundle('export * from "./sources/cnkiForms"');
 
 test("CNKI query: quotation marks cannot end the searched text", async () => {
