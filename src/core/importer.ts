@@ -290,9 +290,12 @@ export async function importPaper(
       !current ||
       current.deleted ||
       current.libraryID !== libraryID ||
-      itemStateKey(current) !== targetIdentity ||
       !current.isRegularItem() ||
-      identifiersConflict(ref.identifiers, hostIdentifiers(current))
+      // What this import created is there, whatever became of it since. Called
+      // a failure, it would be created once more by the next try.
+      (!created &&
+        (itemStateKey(current) !== targetIdentity ||
+          identifiersConflict(ref.identifiers, hostIdentifiers(current))))
     )
       return null;
     const existing = new Set(current.getCollections());

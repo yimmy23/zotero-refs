@@ -198,6 +198,12 @@
 - 发现：2.2.0 及更早，审阅时用替身重现。
 - 测试：`scripts/chinese-regression.mjs › a paper of another kind in CNKI is not the cited book or thesis`
 
+### 加入文库显示失败，条目其实已经建好，重试后变成两条
+
+- 原因：新条目的 DOI 和引文的不同，或刚建好就被别的插件改过，就当作没有成功。现在建好了就算成功。
+- 发现：2.2.0 及更早，审阅时读代码发现，用替身重现。
+- 测试：`scripts/chinese-regression.mjs › a paper that was created never counts as failed`
+
 ## 读 PDF
 
 - 都查：`scripts/parser-regression.mjs › table cells never become references: ${name}`、`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`

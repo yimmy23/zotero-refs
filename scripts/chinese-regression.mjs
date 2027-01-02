@@ -945,6 +945,28 @@ const tests = [
     },
   ],
   [
+    "a paper that was created never counts as failed",
+    async () => {
+      const ref = cited({ identifiers: { DOI: "10.1000/printed" } });
+      const app = await open({ ncpssd: found(record()) });
+      const host = app.paper({ title: "Host" }, { pdf: false });
+      const target = { libraryID: 1, host };
+      // Another plugin completes what is new before Refs looks again.
+      const { Items } = app.window.Zotero;
+      const { get } = Items;
+      Items.get = (id) => {
+        const item = get(id);
+        if (item && item !== host) item.fields.DOI = "10.1000/other";
+        return item;
+      };
+      const before = app.items.size;
+      const result = await app.importer.importPapers(target, [ref]);
+      assert.equal(app.items.size, before + 1);
+      assert.equal(result.failed.length, 0);
+      assert.equal(result.added.length, 1);
+    },
+  ],
+  [
     "both sites of CNKI are asked for one thing at a time",
     async () => {
       const { limits } = await open();
