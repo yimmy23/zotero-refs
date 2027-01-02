@@ -730,7 +730,7 @@ const tests = [
       assert.deepEqual(microsoft.asked, []);
       card.toggle(refs[0]);
       await settle(300);
-      assert.match(text(part("translation")), /^没有译成/);
+      assert.match(text(part("translation")), /^翻译失败/);
       microsoft.answer = () => "译文";
       click(button("重译"));
       await settle();
@@ -752,7 +752,7 @@ const tests = [
       });
       await open(ref);
       await settle(300);
-      assert.match(text(part("translation")), /^没有译成/);
+      assert.match(text(part("translation")), /^翻译失败/);
       assert.equal(asked, 0);
       click(button("用 Translate for Zotero 翻译"));
       await settle();
@@ -919,7 +919,7 @@ const tests = [
       await open(ref);
       click(button("翻译"));
       await settle();
-      assert.match(said(app, "progress"), /^没有译成/);
+      assert.match(said(app, "progress"), /^翻译失败/);
       assert.equal(paragraphs(app)[0][0], "Background");
       assert.ok(button("翻译"), "it can be tried again");
       microsoft.answer = () => "背景：微软的译文。";

@@ -167,15 +167,15 @@ confirm-add-title = 把 { $count } 篇加入文库？
 confirm-add-yes = 加入 { $count } 篇
 confirm-add =
     { $collections ->
-        [0] 不会放进任何分类。
-        [1] 会放进“{ $collection }”。
-       *[other] 会放进 { $collections } 个分类。
+        [0] 不加入任何分类。
+        [1] 将加入“{ $collection }”。
+       *[other] 将加入 { $collections } 个分类。
     }
 confirm-add-linked =
     { $collections ->
         [0] 会与本文关联。
-        [1] 会放进“{ $collection }”，并与本文关联。
-       *[other] 会放进本文所在的 { $collections } 个分类，并与本文关联。
+        [1] 将加入“{ $collection }”，并与本文关联。
+       *[other] 将加入本文所在的 { $collections } 个分类，并与本文关联。
     }
 confirm-add-files = PDF 按 Zotero 的设置下载。可以中途停止，已加入的会保留。
 confirm-add-retracted = 其中 { $count } 篇已撤稿。
@@ -328,13 +328,13 @@ translate-microsoft = 微软翻译
 translate-waiting = 等待 { $source } 回应，{ $seconds } 秒
 translate-thinking = 已连上 { $source }，正在准备译文，{ $seconds } 秒
 translate-receiving = { $source } 正在翻译，已译 { $count } 字，{ $seconds } 秒
-translate-slow = { $source } 还没有给出译文，已等 { $seconds } 秒
+translate-slow = { $source } 尚未返回译文，已等待 { $seconds } 秒
 translate-stalled = { $source } 已 { $seconds } 秒没有新内容，已译 { $count } 字
-translate-swapped = 首选的翻译服务没有译成，已改用 { $source }。
-translate-same = 原文已经是这种语言，不用翻译。
+translate-swapped = 首选的翻译服务未返回译文，已改用 { $source }。
+translate-same = 原文已是目标语言，无需翻译。
 translate-stopped = 已停止翻译。
 translate-busy = 翻译服务正忙，请稍后再试。
-translate-failed = 没有译成。请检查网络，或换一个翻译服务。
+translate-failed = 翻译失败。请检查网络，或更换翻译服务。
 translate-stop = 停止
 translate-switch = 换微软翻译
 translate-again = 重译
