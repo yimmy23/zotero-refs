@@ -1,6 +1,3 @@
-pref-title = Refs Settings
-
-pref-group-refresh = Reference List
 pref-autoRefresh =
     .label = Fetch references automatically when an item is shown
 pref-notAutoRefreshItemTypes = Skip these item types
@@ -10,7 +7,6 @@ pref-savePDFReferences =
 pref-saveAPIReferences =
     .label = Cache references fetched from web APIs
 
-pref-group-popup = Hover Popup
 pref-showPopup =
     .label = Show a floating card when hovering a reference
 pref-popupDelay = Show delay (ms)
@@ -23,7 +19,7 @@ pref-translateService = Translation service
 pref-translate-auto = Automatic
 pref-translate-plugin = Translate for Zotero only
 pref-translate-microsoft = Microsoft Translator only
-pref-translate-hint = Automatic: titles go to Microsoft Translator first, which is fast and needs no key, and to that service if Microsoft fails. Abstracts go to the service you chose in Translate for Zotero, or to Microsoft if that is missing or fails. Titles are translated by themselves if Translate for Zotero is installed or Zotero runs in Chinese, Japanese or Korean. Then the one in view and up to 24 that follow in the list are sent to the service. Abstracts are sent only when you click. Translations are kept on this computer.
+pref-translate-hint = Automatic: titles go to Microsoft Translator, and to Google in Translate for Zotero if that fails. Both are free; a service that can cost money is used only when you click. Abstracts go to the service you chose in Translate for Zotero; if that is missing or fails, to Microsoft and then Google. Titles are translated by themselves if Translate for Zotero is installed or Zotero runs in Chinese, Japanese or Korean. Then the one in view and up to 24 that follow in the list are sent to Microsoft, and the one in view to Google if that fails. Abstracts are sent only when you click. Translations are kept on this computer.
 
 pref-group-reader = PDF Reader Links
 pref-clickLink =
@@ -34,10 +30,8 @@ pref-split-horizontally =
 pref-split-vertically =
     .label = Vertical
 
-pref-group-sections = Literature discovery
 pref-citationsPageSize = Citations per page
 
-pref-group-network = Network
 pref-email = Contact email
 pref-s2ApiKey = Semantic Scholar API key (optional)
 pref-cacheTTLHours = Network cache lifetime (hours)
@@ -46,31 +40,22 @@ pref-group-cnki = CNKI 知网研学 (only for CNKI reference lists)
 pref-cnki-username = Username
 pref-cnki-password = Password
 
-pref-help = { $name } { $version }, built { $time }
+pref-help = { $name } { $version }
+    .title = { $time }
 
-pref-intro = Set up how you discover, preview and collect papers.
 pref-navigation =
     .aria-label = Settings categories
 pref-nav-list = References
 pref-nav-review = AI review
 pref-nav-popup = Hover cards
-pref-nav-reader = PDF reader
-pref-nav-discovery = Discovery
-pref-nav-cache = Cache
 pref-nav-accounts = Accounts
-pref-list-intro = Control automatic loading and reference-list readability.
 pref-types-hint = Use Zotero type names, for example: book, letter, note, thesis.
-pref-popup-intro = Preview metadata from reference rows. Delays are in milliseconds.
 pref-reader-intro = Click normally to jump within the PDF. Hold Alt / Option while clicking to keep your reading position and open the destination in a split view. Citation hover previews remain native to Zotero.
-pref-discovery-intro = Choose how many citing papers are loaded at a time.
 pref-group-cache = Local cache
-pref-cache-intro = Reuse saved results to load papers faster and reduce repeated requests.
 pref-cache-hint = Applies to network responses in this session. 0 disables that cache; saved reference lists are separate.
-pref-network-intro = Configure contact details and optional credentials for metadata sources.
 pref-email-hint = Sent only to Crossref, which answers faster when it knows an address. Leave it empty to send none.
 pref-key-hint = Optional. A Semantic Scholar key can increase request limits.
 pref-cnki-hint = Used only for CNKI reference lists. The password is kept in Zotero’s login store, not in the settings file. Changing either field signs out the cached session.
-pref-autosave = Changes are saved automatically.
 
 pref-openAlexApiKey = OpenAlex API key (optional)
 pref-openalex-hint = Without a key the daily allowance is small. A free key raises it.
@@ -84,7 +69,6 @@ pref-review-claude = Claude Code CLI
 pref-review-openai = OpenAI API
 pref-review-anthropic = Anthropic API
 pref-review-compatible = OpenAI-compatible API
-pref-review-guide = How to use AI review
 pref-review-setup-off = If entries look correct, leave review off. To try it, choose a CLI you’ve signed in to or use your own API key.
 pref-review-setup-codex = Run codex login in a terminal. Start with the model and path blank. You don’t need to enter an API key here.
 pref-review-setup-claude = Run claude auth login in a terminal. Start with the model and path blank. You don’t need to enter an API key here.
@@ -106,6 +90,7 @@ pref-review-key-hint = Saved separately per service or endpoint in Zotero’s lo
 pref-review-key-error = Zotero couldn’t save this change. Check the key and try again.
 pref-review-hint = Review sends only coded positions, word shapes and punctuation. The PDF and citation text stay on your device. Each refresh may make up to two requests that use quota or incur charges. Refs keeps local results if review fails.
 pref-review-help = Troubleshooting and FAQs
+pref-review-how-question = How do I use it?
 pref-review-start-question = Why didn’t I see a review message?
 pref-review-start-answer = Lists that load by themselves skip AI review; only Read again starts it. Even then, a clearly numbered list may need no review.
 pref-review-cli-question = How do I find the executable?

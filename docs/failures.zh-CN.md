@@ -37,6 +37,12 @@
 - 发现：2.1.0。测关闭按钮时还要切走再切回来。
 - 测试：`scripts/pane-lists-regression.mjs › a warning that was put away stays away until something else goes wrong`
 
+### 滚动列表时，悬浮卡片自己弹出来
+
+- 原因：列表从不动的指针下滚过，浏览器也算指针进入了新的一行。只有指针真的移动时才打开卡片。
+- 发现：2.1.0 之后，逐页检查时发现。指针停在列表上，用滚轮滚动。
+- 测试：`scripts/paper-list-regression.mjs › the pointer is reported once for each row it reaches`
+
 ### 首次使用提示出现时，列表的第一行被推到看不见的地方
 
 - 原因：为了不让行从指针下跑开，列表会跟着提示滚动，第一次出现时也这样做了。
@@ -161,6 +167,18 @@
 - 原因：刊名一律写进期刊字段，这些类型没有这个字段。按条目类型选字段。
 - 发现：1.4.1。导入一篇会议论文。
 - 测试：`scripts/identity-import-regression.mjs › metadata-only imports keep the venue in the field of the item type`
+
+### 新版 Refs 保存的改正，被旧版覆盖
+
+- 原因：旧版读不懂新版的文件，当成空的再写回去。看到更高的版本号或读不出的文件就不写，并在列表上说明没有保存。
+- 发现：2.1.0 之后，逐页检查时发现。
+- 测试：`scripts/host-identity-regression.mjs › corrections from a newer version are not written over, and the user hears of it`
+
+### 关闭 Zotero 前一秒半里读完的列表没有保存
+
+- 原因：列表攒一会儿才写盘，而退出 Zotero 时只有停用插件才会做的那一步没有执行。退出时，Refs 的每个文件都先存好。
+- 发现：2.1.0 之后，逐页检查时发现。列表刚读完就退出。
+- 测试：`scripts/reader-regression.mjs › when Zotero closes, every file that Refs keeps is saved, and nothing is taken apart`
 
 ### 更新后，以前读过的列表没有计入库内被引
 

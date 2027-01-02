@@ -67,6 +67,16 @@ const PAPERS = [
   },
 ];
 
+const OWN = {
+  doi: "10.1/borghaei",
+  title: "Nivolumab versus docetaxel",
+  authors: ["Hossein Borghaei", "Luis Paz-Ares", "Julie Brahmer"],
+  corresponding: "Hossein Borghaei",
+  year: 2015,
+  venue: "New England Journal of Medicine",
+};
+PAPERS.push(OWN);
+
 const listed = (doi, fields = {}) => {
   const { title, authors, year } =
     PAPERS.find((paper) => paper.doi === doi) ?? {};
@@ -494,6 +504,15 @@ const tests = [
     },
   ],
   [
+    "who did the work and answers for it, too, is named once",
+    async () => {
+      const ref = listed(OWN.doi);
+      const app = await stage([ref]);
+      await app.open(ref);
+      assert.deepEqual(app.said("byline"), ["一作 · 通讯Hossein Borghaei"]);
+    },
+  ],
+  [
     "an abstract keeps its sections, and nothing in it is markup",
     async () => {
       const ref = listed("10.1/reck");
@@ -711,11 +730,34 @@ const tests = [
       assert.deepEqual(microsoft.asked, []);
       card.toggle(refs[0]);
       await settle(300);
-      assert.match(text(part("translation")), /^没有译成/);
+      assert.match(text(part("translation")), /^翻译失败/);
       microsoft.answer = () => "译文";
       click(button("重译"));
       await settle();
       assert.equal(text(part("translation")), "译文");
+    },
+  ],
+  [
+    "a service that can cost money translates a title only for who asks it",
+    async () => {
+      const ref = listed("10.1/reck");
+      const app = await stage([ref], {
+        prefs: { "extensions.zotero.refs.translateTitles": true },
+      });
+      const { open, settle, part, click, button } = app;
+      let asked = 0;
+      app.translator(async () => {
+        asked++;
+        return { status: "success", result: "付费的译文" };
+      });
+      await open(ref);
+      await settle(300);
+      assert.match(text(part("translation")), /^翻译失败/);
+      assert.equal(asked, 0);
+      click(button("用 Translate for Zotero 翻译"));
+      await settle();
+      assert.equal(text(part("translation")), "付费的译文");
+      assert.equal(asked, 1);
     },
   ],
   [
@@ -877,7 +919,7 @@ const tests = [
       await open(ref);
       click(button("翻译"));
       await settle();
-      assert.match(said(app, "progress"), /^没有译成/);
+      assert.match(said(app, "progress"), /^翻译失败/);
       assert.equal(paragraphs(app)[0][0], "Background");
       assert.ok(button("翻译"), "it can be tried again");
       microsoft.answer = () => "背景：微软的译文。";

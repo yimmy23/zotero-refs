@@ -272,6 +272,7 @@ note-partial = 이 목록은 아직 완전하지 않습니다
 note-unsure = 일부 항목이 잘못 나뉘었을 수 있습니다. PDF와 비교해 보세요.
 note-unreviewed = AI 확인이 끝나지 않았습니다. 이 컴퓨터에서 읽은 결과를 표시합니다.
 note-loose = 수정 사항 { $count }개에 해당하는 항목이 이 목록에 없습니다. “더 보기”에서 확인하세요.
+note-unsaved = 수정 사항을 저장하지 못했습니다. { $file } 파일에 쓸 수 없거나 더 새로운 Refs에서 만든 파일입니다.
 
 # when there is nothing to show
 read-now = 지금 읽기
@@ -334,6 +335,7 @@ translate-failed = 번역하지 못했습니다. 연결을 확인하거나 다�
 translate-stop = 중지
 translate-switch = Microsoft 번역기 사용
 translate-again = 다시 번역
+translate-with = { $source }(으)로 번역
 card-notes = 주석 { $count }개
 card-asking = 초록을 찾는 중…
 card-from = 출처: { $source }

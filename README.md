@@ -12,6 +12,24 @@ Refs 是面向 **Zotero 10 和 11** 的插件，源码公开，非商业用途�
 
 Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/tag/v1.5.1)。
 
+## 交给 AI 安装和下载
+
+不想自己动手，可以把下面这段话复制给能操作电脑的 AI 助手。只能聊天的 AI 也会一步一步告诉你点哪里。
+
+```text
+请帮我安装 Zotero 插件 Refs。
+
+1. 确认我的 Zotero 是 10 或 11。如果是 7 到 9，就从 https://github.com/yimmy23/zotero-refs/releases/tag/v1.5.1 下载 refs.xpi，代替第 2 步的下载，并跳过第 4、5 步。
+2. 打开 https://github.com/yimmy23/zotero-refs/releases/latest ，下载 refs.xpi。用 Firefox 时，在链接上点右键选“链接另存为”。
+3. 在 Zotero 里打开“工具 → 插件”，在齿轮菜单中选“Install Plugin From File…”，选中 refs.xpi。如果提示重启，就重启 Zotero。
+4. 问我要不要一起装 Zest，它能显示期刊分区、影响因子和被引数。要的话，从 https://github.com/yimmy23/zotero-zest/releases/latest 下载 zest.xpi，用同样的方法安装。
+5. 装了 Zest 的话，打开 Zotero 的“设置 → Zest → 数据”，在“期刊分区表”那一行点“下载”。一共三套表，约 6 MB，不用密钥。等这一行列出新锐、中科院和 JCR 三套表和年份，就是下载好了；如果已经列出，就跳过这一步。
+6. 选中一篇有 DOI 的论文，看右侧栏的“引文脉络”（1.5.1 里叫“参考文献”）里有没有列出参考文献。最后告诉我哪些成功了，哪些没有。
+
+能替我操作的步骤请直接做，做不到的就一步一步告诉我点哪里。
+只用上面写的官方地址。不要改动 Zotero 的数据库和配置文件夹，不要向我要密码或 API 密钥。哪一步失败了，就把原来的提示告诉我，不要换别的下载来源。
+```
+
 ## 能做什么
 
 **参考文献。** 打开条目就自动读取。PDF 里印出来的条目决定顺序和编号，Crossref、Semantic Scholar、OpenAlex 和知网补上 DOI、作者和刊名。没有 PDF 时只用网上的结果，离线时只用 PDF。PDF 不用先打开，点“读取 PDF”就行。
@@ -43,7 +61,7 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 所有密钥都可以不填。没有密钥时 OpenAlex 每天的额度有限，查很多篇时建议到 [openalex.org](https://openalex.org/) 免费申请一个。Semantic Scholar 的密钥能减少限流。知网研学账号只在读取中文文献的参考文献列表时用到。
 
-悬浮卡片里的题名会自动翻译：当前题名和列表里接下来的题名会发给微软翻译，可以在设置里关掉，或改用 Translate for Zotero。微软翻译没有译成时，也会用 Translate for Zotero 里选的服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。摘要只在点击后发送。
+悬浮卡片里的题名会自动翻译：当前题名和列表里接下来的题名会发给微软翻译，可以在设置里关掉，或改用 Translate for Zotero。微软翻译没有译成时，当前题名改用 Translate for Zotero 里的谷歌翻译。两者都免费。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。摘要只在点击后发送。
 
 密钥和密码都保存在 Zotero 的登录管理器里，不写进设置文件。邮箱是可选项：填了之后只发给 Crossref，可以用它更快的通道。同时装了 Zest 时，两个插件合计遵守各网站的限额。
 
@@ -79,6 +97,25 @@ Download `refs.xpi` from [Releases](https://github.com/yimmy23/zotero-refs/relea
 
 On Zotero 7 to 9, use [1.5.1](https://github.com/yimmy23/zotero-refs/releases/tag/v1.5.1).
 
+### Let an AI install and download it
+
+Copy this to an AI assistant that can use your computer. One that can only chat will
+tell you what to press, step by step.
+
+```text
+Please install the Zotero plugin Refs for me.
+
+1. Check that my Zotero is version 10 or 11. If it is 7 to 9, download refs.xpi from https://github.com/yimmy23/zotero-refs/releases/tag/v1.5.1 in place of step 2, and skip steps 4 and 5.
+2. Open https://github.com/yimmy23/zotero-refs/releases/latest and download refs.xpi. In Firefox, right-click the link and choose "Save Link As…".
+3. In Zotero, open Tools → Plugins, choose "Install Plugin From File…" in the gear menu and select refs.xpi. Restart Zotero if it asks for it.
+4. Ask me whether I want Zest as well, which shows journal ranks, impact factors and citation counts. If I do, download zest.xpi from https://github.com/yimmy23/zotero-zest/releases/latest and install it in the same way.
+5. With Zest installed, open Zest → Data in Zotero's settings and press "Download" in the row "Journal tables". These are three tables, about 6 MB, and need no key. It is done when the row lists XinRui, CAS and JCR with their years. If it lists them already, skip this step.
+6. Select a paper that has a DOI and check that "Citation Trail" in the side pane ("References" in 1.5.1) lists its references. Then tell me what worked and what didn't.
+
+Do the steps you can do for me. For the others, tell me what to press, one step at a time.
+Use only the official addresses above. Don't change Zotero's database or profile folder, and don't ask me for passwords or API keys. If a step fails, show me the original message and don't switch to another download source.
+```
+
 ### What it does
 
 **References** load when you select an item. The entries printed in the PDF set the order and the numbers; Crossref, Semantic Scholar, OpenAlex and CNKI add DOIs, authors and venues. Without a PDF the online list is used, and offline the PDF alone. The PDF need not be open: choose Read PDF.
@@ -110,7 +147,7 @@ For everything else, see the [guide](docs/guide.en.md).
 
 No key is required. Without one, OpenAlex allows a limited amount per day, so a free key from [openalex.org](https://openalex.org/) helps if you look up many papers. A Semantic Scholar key avoids rate limits. A CNKI account is only needed for the reference lists of Chinese papers.
 
-If Zotero runs in Chinese, Japanese or Korean, or Translate for Zotero is installed, the hover card translates titles by itself: the one in view and those that follow in the list are sent to Microsoft Translator, and the one in view to your service in Translate for Zotero if that fails. You can switch that off or use Translate for Zotero instead. Abstracts are sent only when you click.
+If Zotero runs in Chinese, Japanese or Korean, or Translate for Zotero is installed, the hover card translates titles by itself: the one in view and those that follow in the list are sent to Microsoft Translator, and the one in view to Google in Translate for Zotero if that fails. Both are free. You can switch that off or use Translate for Zotero instead. Abstracts are sent only when you click.
 
 Keys and passwords are kept in Zotero's login manager, never in the settings file. An email address is optional. It is sent to Crossref only, which then answers faster. With Zest installed, the two plugins stay within each service's limits together.
 
