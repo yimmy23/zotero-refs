@@ -24,14 +24,17 @@ export function stage(window, options = {}) {
   // ---------- notifications ----------
   const observers = new Map();
   const Notifier = {
-    registerObserver(observer, types) {
+    registerObserver(observer, types, name, priority = 100) {
       const id = `observer-${observers.size}`;
-      observers.set(id, { observer, types });
+      observers.set(id, { observer, types, priority });
       return id;
     },
     unregisterObserver: (id) => observers.delete(id),
     trigger(event, type, ids) {
-      for (const { observer, types } of [...observers.values()])
+      const inOrder = [...observers.values()].sort(
+        (a, b) => a.priority - b.priority,
+      );
+      for (const { observer, types } of inOrder)
         if (types.includes(type)) observer.notify(event, type, ids, {});
     },
   };
@@ -399,6 +402,7 @@ export function stage(window, options = {}) {
       },
     },
     Reader: {
+      getByTabID: () => undefined,
       _readers: [],
       open: async (id, location) => void asked.opened.push({ id, location }),
     },

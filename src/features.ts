@@ -19,6 +19,7 @@ import {
 } from "./pdf/readerHook";
 import { iconFile } from "./ui/icons";
 import { openMenu } from "./ui/menu";
+import { keepPlaces } from "./ui/pane";
 import { closeWindow, openWindow, startUI, stopUI } from "./ui/start";
 import { translator } from "./ui/translation";
 import { dropOldSettings, moveOldSecrets } from "./utils/credentials";
@@ -91,6 +92,22 @@ export const features: Feature[] = [
       startUI();
     },
     start: () => unregisterItemPaneSections,
+  },
+  {
+    id: "place in the side pane",
+    start() {
+      const notify = (event: string, _type: string, ids: any[]) => {
+        if (addon.data.alive && event === "select") keepPlaces(ids.map(String));
+      };
+      const id = Zotero.Notifier.registerObserver(
+        { notify },
+        ["tab"],
+        "refs-place",
+        // Zotero draws the pane again at 100, and then it is too late.
+        1,
+      );
+      return () => Zotero.Notifier.unregisterObserver(id);
+    },
   },
   {
     id: "what is on screen",

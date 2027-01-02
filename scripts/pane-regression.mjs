@@ -124,6 +124,62 @@ await runPanes([
     },
   ],
   [
+    "the side pane of a reader is where it was when its tab comes back",
+    async () => {
+      const app = await loaded();
+      const details = app.section.body.closest("item-details");
+      const scroller = app.section.body.closest(".zotero-view-item");
+      details.tabID = "tab-reader";
+      // As Zotero does it: back to this place, which is the top unless told.
+      const drawn = [];
+      const draw = (event, type, [id]) => {
+        if (id !== details.tabID) return;
+        drawn.push(details._lastScrollTop);
+        scroller.scrollTop = details._lastScrollTop;
+        details._lastScrollTop = 0;
+      };
+      app.Notifier.registerObserver({ notify: draw }, ["tab"], "pane", 50);
+      details._lastScrollTop = 0;
+      scroller.scrollTop = 1271;
+      app.Notifier.trigger("select", "tab", ["zotero-pane"]);
+      assert.equal(details._lastScrollTop, 0, "another tab is none of ours");
+      app.Notifier.trigger("select", "tab", ["tab-reader"]);
+      app.Notifier.trigger("select", "tab", ["tab-reader"]);
+      assert.deepEqual(drawn, [1271, 1271]);
+      delete details._lastScrollTop;
+      app.Notifier.trigger("select", "tab", ["tab-reader"]);
+      assert.deepEqual(drawn, [1271, 1271, undefined], "nothing is made up");
+    },
+  ],
+  [
+    "a list keeps its height while its tab is behind another one",
+    async () => {
+      const app = await pane();
+      const watched = new Map();
+      app.window.ResizeObserver = class {
+        constructor(run) {
+          this.run = run;
+        }
+        observe(element) {
+          watched.set(element, this.run);
+        }
+        disconnect() {}
+      };
+      await app.side.show(app.host);
+      const view = app.section.body.closest(".zotero-view-item");
+      const list = app.section.body.querySelector(".refs-pane");
+      const heights = [700, 9, 0, 400].map((clientHeight) => {
+        Object.defineProperty(view, "clientHeight", {
+          configurable: true,
+          value: clientHeight,
+        });
+        watched.get(view)();
+        return list.style.getPropertyValue("--refs-room");
+      });
+      assert.deepEqual(heights, ["700px", "700px", "700px", "400px"]);
+    },
+  ],
+  [
     "going back shows the list at once and asks nobody again",
     async () => {
       const app = await loaded();

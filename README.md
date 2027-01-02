@@ -122,7 +122,7 @@ Use only the official addresses above. Don't change Zotero's database or profile
 
 **Cited by** lists the papers of your library that cite this one first, then those found online, page by page.
 
-**Related** lists items you related in Zotero first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend comes first.
+**Recommended** lists items you related in Zotero first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend comes first.
 
 **The citation trail page** opens from the **Citation trail** button beside the section title. It shows in one picture whom a paper cites and who cites it. The **star map** places papers by year and by how often they are cited, and **arcs** draw every citation among them. Switch whenever you like, drag to see only some years, and choose a paper to go on from there. With Zest it is a page of the Zest workbench, without it a window of its own.
 

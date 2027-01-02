@@ -27,6 +27,9 @@ import { Part } from "./part";
 import type { Relation, Sheet, SheetHost, Step } from "./sheet";
 import { CitationsSheet, ReferencesSheet, RelatedSheet } from "./sheets";
 
+/** No side pane that somebody looks at is as low as this, in px. */
+const FOLDED = 60;
+
 /** The header of the section is Zotero's own; this is what it can be told. */
 type Header = Pick<
   _ZoteroTypes.ItemPaneManagerSection.UIHookArgs,
@@ -291,9 +294,13 @@ export class Pane implements SheetHost {
     const view = this.element.closest(".zotero-view-item");
     const Observer = this.doc.defaultView?.ResizeObserver;
     if (!view || !Observer || this.room) return;
-    const room = new Observer(() =>
-      this.element.style.setProperty("--refs-room", `${view.clientHeight}px`),
-    );
+    const room = new Observer(() => {
+      const { clientHeight } = view;
+      // Behind another tab the pane is a few pixels high. A list that shrank
+      // there would grow again on return and move everything.
+      if (clientHeight > FOLDED)
+        this.element.style.setProperty("--refs-room", `${clientHeight}px`);
+    });
     room.observe(view);
     this.room = room;
   }
@@ -556,6 +563,27 @@ export function forgetPanes() {
   for (const pane of panes.values()) pane.dispose();
   panes.clear();
 }
+
+/**
+ * These tabs come to the front again. Zotero draws the side pane of a reader
+ * anew each time and scrolls it to the top, so who went to see a paper in the
+ * library had to look for their place in a long list. Zotero can come back to
+ * where it was, as it does after a refresh; it only has to be told.
+ */
+export const keepPlaces = guard("pane.keepPlaces", (tabIDs: string[]) => {
+  for (const { element } of panes.values()) {
+    const details = element.closest("item-details") as
+      (Element & { tabID?: string; _lastScrollTop?: unknown }) | null;
+    const scroller = element.closest(".zotero-view-item");
+    if (
+      details?.tabID &&
+      scroller &&
+      tabIDs.includes(details.tabID) &&
+      typeof details._lastScrollTop === "number"
+    )
+      details._lastScrollTop = scroller.scrollTop;
+  }
+});
 
 /** What another place can ask the side pane to show. */
 export interface Target {

@@ -43,6 +43,12 @@
 - 发现：2.1.0 之后，逐页检查时发现。指针停在列表上，用滚轮滚动。
 - 测试：`scripts/paper-list-regression.mjs › the pointer is reported once for each row it reaches`
 
+### 从文库回到阅读器，侧栏跳回最顶部
+
+- 原因：Zotero 每次切回阅读器都重画侧栏并滚到顶部；在 Zotero 10 里，列表在后台还会缩小，位置跟着变。切回之前告诉 Zotero 原来的位置，列表在后台时保持高度。
+- 发现：2.1.0，用户反馈（#14），Zotero 10 和 11。在阅读器里滚到长列表的中间，去文库再回来。
+- 测试：`scripts/pane-regression.mjs › the side pane of a reader is where it was when its tab comes back`、`scripts/pane-regression.mjs › a list keeps its height while its tab is behind another one`
+
 ### 首次使用提示出现时，列表的第一行被推到看不见的地方
 
 - 原因：为了不让行从指针下跑开，列表会跟着提示滚动，第一次出现时也这样做了。
@@ -143,6 +149,12 @@
 - 原因：MDPI 和 ACS 的写法里，逗号在名字内部。先按分号分开作者，再找题名。
 - 发现：2.0.0。打开一篇 MDPI 的论文。修的途中曾把作者显示成缩写名，所以作者也要核对。
 - 测试：`scripts/text-regression.mjs › Names between semicolons: ${input.slice(0, 40)}`
+
+### 两位作者用 and 连接，或出版社写在括号里的图书，整条认不出来
+
+- 原因：只认逗号隔开的姓名，也不认括号里的出版社。认不出的条目里有连续空格时，还会把整条当成已认出的题名。
+- 发现：2.1.0，用户反馈（#14）。用反馈里提到的那篇论文的公开手稿重现。
+- 测试：`scripts/text-regression.mjs › Author-date citation by ${author}`、`scripts/text-regression.mjs › A book with its publisher in brackets: ${imprint}`、`scripts/text-regression.mjs › Brackets without a publisher don't make a book`
 
 ### 参考文献页上的表格被当成条目
 
