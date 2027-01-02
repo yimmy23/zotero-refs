@@ -3,7 +3,7 @@ import { itemSubject } from "../core/subject";
 import type { Subject } from "../core/subject";
 import type { RefItem } from "../core/types";
 import { openTrail } from "./trailPage";
-import type { Years } from "../model/timeline";
+import type { Years } from "../model/years";
 import { stayPut } from "../kit/sections";
 import { numberText, shortNumber } from "../utils/format";
 import { captureLibrarySelection } from "../utils/window";
@@ -38,6 +38,8 @@ export interface Frame {
   follow(ref: RefItem): void;
   /** One paper was chosen, or none or several. */
   choose(ref?: RefItem): void;
+  /** The pointer is on a row, or on none. */
+  hover(ref?: RefItem): void;
   /** Something is different in one of the lists. */
   changed(): void;
   years(): Years | undefined;
@@ -236,6 +238,8 @@ export class Pane implements SheetHost {
       relation: sheet.relation,
       refs: sheet.papers,
       total: sheet.count(),
+      /** More of it may come in a moment. */
+      coming: sheet.coming,
     }));
   }
 
@@ -243,6 +247,22 @@ export class Pane implements SheetHost {
   point(relation: Relation, ref: RefItem) {
     this.sheets.find((one) => one.relation === relation)?.reveal([ref]);
     this.settle();
+  }
+
+  /** Choose nothing any more. */
+  unpoint() {
+    this.sheet.box.select();
+    this.settle();
+  }
+
+  /** Open a paper of the list in front. */
+  openPaper(ref: RefItem) {
+    this.sheet.openPaper(ref);
+  }
+
+  /** The menu of the papers that are chosen. */
+  menu(at: MouseEvent) {
+    this.sheet.menu(at);
   }
 
   /** The page shows the one paper that is chosen, however that came about. */
@@ -359,7 +379,8 @@ export class Pane implements SheetHost {
   }
 
   hover(ref?: RefItem) {
-    if (!this.frame) this.card.hover(ref);
+    if (this.frame) this.frame.hover(ref);
+    else this.card.hover(ref);
   }
 
   clear() {

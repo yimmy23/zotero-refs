@@ -72,7 +72,7 @@ body { background-color: var(--material-background); color: var(--fill-primary);
 `;
 
 /** The size of the words is set in Zotero and can change at any time. */
-function followSize(win: Window) {
+function followSize(win: Window, changed: () => void) {
   const apply = guard("trail.size", () => {
     const main = mainOf(win);
     if (!main || main.closed || win.closed) return;
@@ -85,6 +85,7 @@ function followSize(win: Window) {
     probe.remove();
     const root = win.document.documentElement as unknown as HTMLElement;
     if (size) root.style.setProperty("--zotero-font-size", size);
+    changed();
   });
   apply();
   let timer: number | undefined;
@@ -139,7 +140,7 @@ export function openPage(win: Window) {
     take(event);
     win.close();
   };
-  const unfollow = followSize(win);
+  const unfollow = followSize(win, () => trail.resized());
   const page: Page = {
     win,
     trail,

@@ -13,8 +13,8 @@ import {
 import { holdingOf, takeStock } from "../model/holdings";
 import { isDue } from "../model/list";
 import type { Change, ListView, PaperList } from "../model/list";
-import { isWithin } from "../model/timeline";
-import type { Years } from "../model/timeline";
+import { isWithin } from "../model/years";
+import type { Years } from "../model/years";
 import { getString } from "../utils/locale";
 import {
   addPapers,
@@ -152,10 +152,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
       {
         draw: (ref) => host.row(ref, this.place!),
         choose: (by, ref) => host.choose(ref, by),
-        open: (ref) => {
-          host.clear?.();
-          this.start((place) => openPaper(place, ref));
-        },
+        open: (ref) => this.openPaper(ref),
         act: (name, ref) => this.act(name, ref),
         menu: (at) => this.menu(at),
         hover: (ref) => host.hover?.(ref),
@@ -477,7 +474,7 @@ export abstract class Sheet<L extends PaperList = PaperList> {
   }
 
   /** Is it loading, or will it be in a moment? */
-  protected get coming(): boolean {
+  get coming(): boolean {
     return this.busy || (!!this.view && isDue(this.view));
   }
 
@@ -623,6 +620,11 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     if (place) run(place, action(place));
   }
 
+  openPaper(ref: RefItem) {
+    this.host.clear?.();
+    this.start((place) => openPaper(place, ref));
+  }
+
   /** One of the small buttons in a row. */
   private act(name: string, ref: RefItem) {
     if (name === "number") this.start((place) => findEntry(place, ref));
@@ -637,7 +639,8 @@ export abstract class Sheet<L extends PaperList = PaperList> {
     }
   }
 
-  private menu(at: MouseEvent | Element, align: "start" | "end" = "start") {
+  /** What can be done with the papers that are chosen. */
+  menu(at: MouseEvent | Element, align: "start" | "end" = "start") {
     if (!this.place) return;
     this.host.clear?.();
     openMenu(

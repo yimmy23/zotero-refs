@@ -20,7 +20,7 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 **推荐文献。** 先列出已在 Zotero 里关联的条目，再合并 OpenAlex 和 Semantic Scholar 的推荐，两边都推荐的排在前面。
 
-**引文脉络页。** 点区段标题旁的时间线按钮，按年份看它引用了谁、谁引用了它，拖动可以只看一段年份，选中一篇就能接着往下看。装了 Zest 时它是 Zest 工作台里的一页，没有装时是一个单独的窗口。
+**引文脉络页。** 点区段标题旁的**引文脉络**按钮，用一张图看它引用了谁、谁引用了它。**星图**按年份和被引次数排布，**弧线**画出这些文献之间的每一次引用，可以随时切换。拖动可以只看一段年份，选中一篇就能接着往下看。装了 Zest 时它是 Zest 工作台里的一页，没有装时是一个单独的窗口。
 
 **库内引用。** 每条文献会显示你的文库里有几篇引用了它，以及本文正文提到它几次。只统计 Refs 读过列表的论文。
 
@@ -85,7 +85,7 @@ On Zotero 7 to 9, use [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 **Related** lists items you related in Zotero first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend comes first.
 
-**The citation trail page** opens from the timeline button beside the section title. It lays out by year whom a paper cites and who cites it. Drag to see only some years, and choose a paper to go on from there. With Zest it is a page of the Zest workbench, without it a window of its own.
+**The citation trail page** opens from the **Citation trail** button beside the section title. It shows in one picture whom a paper cites and who cites it. The **star map** places papers by year and by how often they are cited, and **arcs** draw every citation among them. Switch whenever you like, drag to see only some years, and choose a paper to go on from there. With Zest it is a page of the Zest workbench, without it a window of its own.
 
 **Citations within your library.** Each entry shows how many papers of your library cite it and how often this paper mentions it. Only papers whose list Refs has read are counted.
 

@@ -6,15 +6,19 @@ import { runAll, screen, text } from "./screen.mjs";
 /** The side pane of Refs with everything behind it, for pane tests. */
 
 const MODULES = {
+  arcs: "model/arcs",
+  chart: "model/chart",
   lists: "model/list",
   model: "model/references",
   plugin: "hooks",
+  links: "model/links",
   related: "model/related",
+  starMap: "model/starMap",
   storage: "core/storage",
   subject: "core/subject",
-  timeline: "model/timeline",
   trail: "ui/trail",
   trailPage: "ui/trailPage",
+  years: "model/years",
 };
 
 const series = (count, make) =>

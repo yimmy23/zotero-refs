@@ -38,7 +38,8 @@ export const sources = {
   connectedpapers,
 } satisfies Record<string, MetaSource>;
 
-export { lookUpWorks } from "./openalex";
+export { canLookUp, lookUpCited, lookUpWorks } from "./openalex";
+export type { CitedWorks } from "./openalex";
 
 export type According = "arXiv" | "DOI" | "PMID" | "Title";
 

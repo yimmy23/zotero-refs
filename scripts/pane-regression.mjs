@@ -43,7 +43,11 @@ await runPanes([
       await until(() => app.rows().length === 3);
       await until(() => /7,168/.test(app.summary()));
       assert.equal(app.summary(), "参考文献 3 · 施引文献 7,168");
-      assert.deepEqual(app.tabs(), ["参考文献 3*", "施引文献 7,168", "推荐文献"]);
+      assert.deepEqual(app.tabs(), [
+        "参考文献 3*",
+        "施引文献 7,168",
+        "推荐文献",
+      ]);
       assert.deepEqual(app.facts(), [
         "One 2010 · 被引 120 · Nature",
         "Two 2012 · 被引 800 · Cell",

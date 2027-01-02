@@ -37,6 +37,8 @@ pref("CNKI.token", "");
 pref("rowHelpSeen", false);
 // The list in the side pane shows one line of a title, whatever Zotero's density
 pref("compactList", true);
+// The trail page: "stars" or "arcs", as it was last looked at
+pref("trailView", "stars");
 // The winter surprise: on until it has come once. Zest has the same switch, and
 // they go together.
 pref("snow", true);

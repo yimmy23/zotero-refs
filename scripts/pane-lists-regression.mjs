@@ -379,10 +379,7 @@ await runPanes([
       silence(app);
       app.step();
       await until(() => app.blank()[0] === "无法连接在线来源");
-      assert.deepEqual(app.blank().slice(1), [
-        "请检查网络后重试。",
-        "重试",
-      ]);
+      assert.deepEqual(app.blank().slice(1), ["请检查网络后重试。", "重试"]);
       // Not asked by itself again, but as soon as the user wants it.
       app.down.clear();
       app.step();

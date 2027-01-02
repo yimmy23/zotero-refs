@@ -41,7 +41,7 @@ Every row is one paper, with the number it has in the text. The small marks afte
 | <kbd>Ctrl/⌘</kbd> + <kbd>C</kbd>  | Copy the selected citations                           |
 | Rest the pointer on a row         | Shows a hover card                                    |
 
-Three buttons are beside the section title. The timeline opens the [citation trail page](#trail). **Read again** reads the current list anew. **More** holds sorting, copying, adding all papers and so on. A title takes one line. To see whole titles, turn off **Compact list** under **More**.
+Three buttons are beside the section title. **Citation trail** opens the [citation trail page](#trail). **Read again** reads the current list anew. **More** holds sorting, copying, adding all papers and so on. A title takes one line. To see whole titles, turn off **Compact list** under **More**.
 
 <a id="references"></a>
 
@@ -92,10 +92,18 @@ Every library is counted by itself, group libraries too. To see which papers the
 
 ## 6. The citation trail page
 
-Choose the timeline button beside the section title. The page lays out by year what this paper cites, who cites it and what is recommended. A filled dot is a paper in your library.
+Choose the **Citation trail** button beside the section title. The page shows in one picture what this paper cites, who cites it and what is recommended. A filled dot is a paper in your library. At the top right you choose between two views, and Refs remembers which:
+
+- **Star map** (the default): years run from left to right, and the more a paper is cited, the higher it is. Larger dots are cited by more of the papers in the picture. Papers without a known count are in a row of their own, marked "?".
+- **Arcs**: the papers stand in a row by year, and each arc is one citation. It shows which of them cite each other.
+
+Who cites whom among them comes from OpenAlex and from the lists already read in your library. With automatic reading turned off nothing is asked; a button below the picture does it then.
+
+In the picture:
 
 - Click a dot to select it in the table below and to see its details on the right.
-- Drag on the timeline to see only some years. **Show all years** brings the rest back.
+- Point at a dot to highlight what it cites and who cites it. Double-click opens it. Right-click to add or copy it.
+- Drag across the picture to see only some years. **Show all years** brings the rest back.
 - Right-click and choose **Follow its citations** to go on from there. The button at the top left leads back.
 - Papers without a known year are in the table only.
 
