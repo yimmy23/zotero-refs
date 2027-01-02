@@ -86,6 +86,36 @@ export function huesCSS(prefix: string): string {
   return `${rules("light")}\n@media (prefers-color-scheme: dark) {\n${rules("dark")}\n}`;
 }
 
+/**
+ * The icons of the item pane's sections, in the strip beside it and in the
+ * headings. Zotero gives each section a colour of its own, and ours are the
+ * hues that stay clear of those: its blue, green, yellow, teal, orange and
+ * brown. Zotero paints every plugin's icon grey, and grey is what is left
+ * should its markup change.
+ */
+export const SECTION_HUES = {
+  references: "magenta",
+  reading: "indigo",
+  info: "plum",
+  annots: "violet",
+} as const satisfies Record<string, Hue>;
+
+export function sectionIconsCSS(
+  addonRef: string,
+  panes: readonly (keyof typeof SECTION_HUES)[],
+): string {
+  const rules = (theme: "light" | "dark") =>
+    panes
+      .map((pane) => {
+        // Zotero puts the plugin's ID before the pane's
+        const ours = `[custom][data-pane^="${addonRef}"][data-pane$="-${pane}"]`;
+        const mark = SHADES[SECTION_HUES[pane]][theme][2];
+        return `item-pane-sidenav .btn${ours}, collapsible-section${ours} > .head .title::before { fill: ${mark}; stroke: ${mark}; }`;
+      })
+      .join("\n");
+  return `${rules("light")}\n@media (prefers-color-scheme: dark) {\n${rules("dark")}\n}`;
+}
+
 /** A picture, not a label: snow on both grounds, and what a snowman wears. */
 export const WINTER = {
   light: { flake: "#8fc3e6", bank: "#eaf4fb", edge: "#a9cce3" },

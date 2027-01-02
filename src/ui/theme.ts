@@ -1,5 +1,5 @@
 import { config } from "../../package.json";
-import { ERROR, NOTE } from "../kit/palette";
+import { ERROR, NOTE, sectionIconsCSS } from "../kit/palette";
 import { applyAccent, forgetAccent } from "./accent";
 import { buttonsCSS } from "./buttons";
 import { cardCSS } from "./card";
@@ -73,6 +73,7 @@ export function registerTheme(win: Window) {
     detailsCSS,
     cardCSS,
     paneCSS,
+    sectionIconsCSS(config.addonRef, ["references"]),
   ].join("\n");
   doc.documentElement?.append(style);
 }
