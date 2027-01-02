@@ -9,7 +9,7 @@ This guide is for Refs 2.0 on Zotero 10 or 11. To install it, see the [README](.
 1. [Where to start](#start)
 2. [Reading the references](#references)
 3. [Who cites it](#cited-by)
-4. [Related papers](#related)
+4. [Recommended papers](#related)
 5. [Cited within your library](#within)
 6. [The citation trail page](#trail)
 7. [Adding, relating and copying](#actions)
@@ -27,7 +27,7 @@ Select a paper in your library. The side pane has a section called **Citation tr
 
 - **References**: what the paper builds on.
 - **Cited by**: who took it up afterwards.
-- **Related**: other papers that go with it.
+- **Recommended**: other papers that go with it.
 
 Every row is one paper, with the number it has in the text. The small marks after the title say whether you have it, how often it was cited, how often this paper mentions it and how many papers in your library cite it.
 
@@ -76,7 +76,7 @@ The data come from OpenAlex, or from Semantic Scholar where OpenAlex has none. T
 
 <a id="related"></a>
 
-## 4. Related papers
+## 4. Recommended papers
 
 Items that you related in Zotero come first, then the recommendations of OpenAlex and Semantic Scholar. What both recommend is at the top. The order is no measure of similarity or quality.
 
