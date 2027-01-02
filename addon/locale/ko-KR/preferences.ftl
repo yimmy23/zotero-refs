@@ -73,7 +73,7 @@ pref-cnki-hint = CNKI 참고문헌 목록에만 사용합니다. 비밀번호는
 pref-autosave = 변경 사항은 자동으로 저장됩니다.
 
 pref-openAlexApiKey = OpenAlex API 키(선택)
-pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다.
+pref-openalex-hint = 키가 없으면 하루 할당량이 적습니다. 무료 키를 넣으면 늘어납니다. Zest도 같은 키를 사용합니다.
 
 pref-review-title = PDF 참고문헌 구분을 AI로 확인
 pref-review-intro = 문헌 하나가 둘로 나뉘거나 두 문헌이 합쳐질 때, 온라인 모델이 각 문헌의 시작 위치를 판단할 수 있습니다. 기본적으로 Refs는 참고문헌을 로컬에서 나눕니다.

@@ -73,7 +73,7 @@ pref-cnki-hint = Solo para listas de referencias de CNKI. La contraseña se guar
 pref-autosave = Los cambios se guardan automáticamente.
 
 pref-openAlexApiKey = Clave API de OpenAlex (opcional)
-pref-openalex-hint = Sin clave, la cuota diaria es pequeña. Una clave gratuita la aumenta.
+pref-openalex-hint = Sin clave, la cuota diaria es pequeña. Una clave gratuita la aumenta. Zest usa la misma clave.
 
 pref-review-title = Revisar con IA los límites de las referencias del PDF
 pref-review-intro = Si una referencia se divide en dos o dos entradas aparecen unidas, un modelo en línea puede ayudar a identificar dónde empieza cada una. De forma predeterminada, Refs separa las referencias en tu dispositivo.

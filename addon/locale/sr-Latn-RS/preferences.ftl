@@ -73,7 +73,7 @@ pref-cnki-hint = Koristi se samo za spiskove referenci s CNKI-ja. Lozinka se ču
 pref-autosave = Izmene se čuvaju same.
 
 pref-openAlexApiKey = API ključ za OpenAlex (neobavezno)
-pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava.
+pref-openalex-hint = Bez ključa je dnevna kvota mala. Besplatan ključ je povećava. Zest koristi isti ključ.
 
 pref-review-title = AI provera granica između referenci u PDF-u
 pref-review-intro = Kad se jedna referenca podeli na dve, ili se dve spoje u jednu, mrežni model može da pomogne da se odredi gde svaka počinje. Refs inače deli reference na vašem uređaju.

@@ -73,7 +73,7 @@ pref-cnki-hint = CNKI の参考文献リストにのみ使用します。パス�
 pref-autosave = 変更は自動的に保存されます。
 
 pref-openAlexApiKey = OpenAlex API キー（任意）
-pref-openalex-hint = キーなしでは 1 日の利用枠が小さめです。無料のキーで増やせます。
+pref-openalex-hint = キーなしでは 1 日の利用枠が小さめです。無料のキーで増やせます。Zest と共通のキーです。
 
 pref-review-title = PDF 参考文献の区切りを AI で確認
 pref-review-intro = 1 件の文献が 2 つに分かれたり、2 件がつながったりする場合、オンラインモデルで各文献の始まりを判定できます。既定では、Refs は端末上で参考文献を分割します。

@@ -73,7 +73,7 @@ pref-cnki-hint = 僅用於取得知網參考文獻清單。密碼儲存在 Zoter
 pref-autosave = 修改自動儲存。
 
 pref-openAlexApiKey = OpenAlex API 金鑰（可選）
-pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。
+pref-openalex-hint = 不填金鑰時每天的額度較少；填寫免費金鑰可以提高。和 Zest 共用這個金鑰。
 
 pref-review-title = 用大模型複核參考文獻分段
 pref-review-intro = 一條文獻被拆成兩條，或兩條合在一起時，可以請線上模型判斷哪一行是新項目的開頭。預設只在本機分段。

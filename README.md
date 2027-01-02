@@ -41,7 +41,7 @@ Zotero 7 到 9 请用 [1.5.1](https://github.com/yimmy23/zotero-refs/releases/ta
 
 ## 联网与密钥
 
-所有密钥都可以不填。没有密钥时 OpenAlex 每天的额度有限，查很多篇时建议到 [openalex.org](https://openalex.org/) 免费申请一个。Semantic Scholar 的密钥能减少限流。知网研学账号只在读取中文文献的参考文献列表时用到。
+所有密钥都可以不填。没有密钥时 OpenAlex 每天的额度有限，查很多篇时建议到 [openalex.org](https://openalex.org/) 免费申请一个，Zest 用的也是它，填一次就行。Semantic Scholar 的密钥能减少限流。知网研学账号只在读取中文文献的参考文献列表时用到。
 
 悬浮卡片里的题名会自动翻译：当前题名和列表里接下来的题名会发给微软翻译，可以在设置里关掉，或改用 Translate for Zotero。微软翻译没有译成时，也会用 Translate for Zotero 里选的服务。Zotero 界面是中文、日文或韩文，或者装了 Translate for Zotero 时才会自动翻译。摘要只在点击后发送。
 
@@ -108,7 +108,7 @@ For everything else, see the [guide](docs/guide.en.md).
 
 ### Online services and keys
 
-No key is required. Without one, OpenAlex allows a limited amount per day, so a free key from [openalex.org](https://openalex.org/) helps if you look up many papers. A Semantic Scholar key avoids rate limits. A CNKI account is only needed for the reference lists of Chinese papers.
+No key is required. Without one, OpenAlex allows a limited amount per day, so a free key from [openalex.org](https://openalex.org/) helps if you look up many papers. Zest uses the same key, so you enter it once. A Semantic Scholar key avoids rate limits. A CNKI account is only needed for the reference lists of Chinese papers.
 
 If Zotero runs in Chinese, Japanese or Korean, or Translate for Zotero is installed, the hover card translates titles by itself: the one in view and those that follow in the list are sent to Microsoft Translator, and the one in view to your service in Translate for Zotero if that fails. You can switch that off or use Translate for Zotero instead. Abstracts are sent only when you click.
 

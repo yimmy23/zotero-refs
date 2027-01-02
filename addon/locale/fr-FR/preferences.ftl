@@ -73,7 +73,7 @@ pref-cnki-hint = Utilisé uniquement pour les listes de références CNKI. Le mo
 pref-autosave = Les modifications sont enregistrées automatiquement.
 
 pref-openAlexApiKey = Clé API OpenAlex (facultatif)
-pref-openalex-hint = Sans clé, le quota quotidien est faible. Une clé gratuite l’augmente.
+pref-openalex-hint = Sans clé, le quota quotidien est faible. Une clé gratuite l’augmente. Zest utilise la même clé.
 
 pref-review-title = Vérifier par IA les limites des références PDF
 pref-review-intro = Si une référence est coupée en deux ou si deux entrées sont fusionnées, un modèle en ligne peut aider à repérer où chacune commence. Par défaut, Refs sépare les références sur votre appareil.

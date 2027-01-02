@@ -73,7 +73,7 @@ pref-cnki-hint = Nur für CNKI-Literaturlisten. Das Passwort liegt im Anmeldespe
 pref-autosave = Änderungen werden automatisch gespeichert.
 
 pref-openAlexApiKey = OpenAlex-API-Schlüssel (optional)
-pref-openalex-hint = Ohne Schlüssel ist das Tageskontingent klein. Ein kostenloser Schlüssel erhöht es.
+pref-openalex-hint = Ohne Schlüssel ist das Tageskontingent klein. Ein kostenloser Schlüssel erhöht es. Zest verwendet denselben Schlüssel.
 
 pref-review-title = Grenzen von PDF-Literaturverweisen mit KI prüfen
 pref-review-intro = Wenn ein Literaturverweis in zwei zerfällt oder zwei Einträge verschmelzen, kann ein Online-Modell helfen, den Anfang der einzelnen Einträge zu erkennen. Standardmäßig trennt Refs die Literaturverweise auf Ihrem Gerät.

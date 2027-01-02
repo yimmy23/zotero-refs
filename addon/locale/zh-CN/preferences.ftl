@@ -73,7 +73,7 @@ pref-cnki-hint = 仅用于获取知网参考文献列表。密码保存在 Zoter
 pref-autosave = 修改自动保存。
 
 pref-openAlexApiKey = OpenAlex API 密钥（可选）
-pref-openalex-hint = 不填密钥时每天的额度较少；填写免费密钥可以提高。
+pref-openalex-hint = 不填密钥时每天的额度较少；填写免费密钥可以提高。和 Zest 共用这个密钥。
 
 pref-review-title = 用大模型复核参考文献分段
 pref-review-intro = 一条文献被拆成两条，或两条合在一起时，可以请在线模型判断哪一行是新条目的开头。默认只在本机分段。

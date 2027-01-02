@@ -22,6 +22,7 @@ interface HostRecord {
 }
 
 export interface Limit {
+  /** what is counted together: all of a host, or the lists of one */
   host: string;
   atOnce: number;
   /** ms from the start of one request of this kind to the next */
@@ -37,8 +38,11 @@ const LIMITS: Record<string, [atOnce: number, every: number]> = {
   "kns.cnki.net": [1, 0],
 };
 
-/** What this address allows. Crossref allows more to who leaves an e-mail. */
-export function limitOf(url: string): Limit {
+/**
+ * What this address allows. Crossref allows more to who leaves an e-mail.
+ * `keyed`: the request has a key of its own.
+ */
+export function limitOf(url: string, keyed = false): Limit {
   let host = "";
   let path = "";
   try {
@@ -57,6 +61,11 @@ export function limitOf(url: string): Limit {
     };
   }
   const [atOnce, every] = LIMITS[host] ?? [4, 0];
+  // Lists use up a daily allowance there: one for each key, and one for all of
+  // a network without a key. Single records are free. Once an allowance is
+  // gone, only its lists wait for the next day.
+  if (host === "api.openalex.org" && /^\/[a-z-]+$/.test(path))
+    host += keyed ? "/lists with key" : "/lists";
   return { host, atOnce, every, kind: "" };
 }
 

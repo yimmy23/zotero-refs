@@ -73,7 +73,7 @@ pref-cnki-hint = Used only for CNKI reference lists. The password is kept in Zot
 pref-autosave = Changes are saved automatically.
 
 pref-openAlexApiKey = OpenAlex API key (optional)
-pref-openalex-hint = Without a key the daily allowance is small. A free key raises it.
+pref-openalex-hint = Without a key the daily allowance is small. A free key raises it. Zest uses the same key.
 
 pref-review-title = Review PDF reference boundaries with AI
 pref-review-intro = If one reference splits into two or two entries run together, an online model can help identify where each one begins. Refs splits references on your device by default.

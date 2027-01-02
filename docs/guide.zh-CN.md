@@ -167,7 +167,7 @@ Refs 可以单独使用。装了 [Zest](https://github.com/yimmy23/zotero-zest) 
 
 所有密钥都可以不填：
 
-- **OpenAlex** 没有密钥时每天的额度较少。查很多篇时，到 [openalex.org](https://openalex.org/) 免费申请一个。
+- **OpenAlex** 没有密钥时每天的额度较少。查很多篇时，到 [openalex.org](https://openalex.org/) 免费申请一个。Zest 用的也是这个密钥，在哪边填写或删除都一样。
 - **Semantic Scholar** 的密钥能减少限流。
 - **联系邮箱**只发给 Crossref，填了以后它的限额更高。
 - **知网研学账号**只用来读中文文献的参考文献列表。

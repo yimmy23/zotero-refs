@@ -128,13 +128,19 @@ test("keys move as well, and one that can't be moved is used where it is", async
   }
 });
 
-test("the login manager is asked once, not for every request", async () => {
+test("the key for OpenAlex is the one Zest has, and what Zest does to it counts at once", async () => {
   const f = fixture();
-  await f.setSecret("s2ApiKey", "key");
-  const { search } = f.calls;
-  for (let i = 0; i < 3; i++)
-    assert.equal(await f.getSecret("s2ApiKey"), "key");
-  assert.equal(f.calls.search, search);
+  await f.setSecret("openAlexApiKey", "from Refs");
+  const [record] = f.logins;
+  assert.deepEqual(
+    [record.origin, record.httpRealm, record.username],
+    ["chrome://refs", "openAlexApiKey", "openAlexApiKey"],
+  );
+  // Zest writes to the same record, and nobody tells Refs.
+  f.logins[0] = { ...record, password: "from Zest" };
+  assert.equal(await f.getSecret("openAlexApiKey"), "from Zest");
+  f.logins.length = 0;
+  assert.equal(await f.getSecret("openAlexApiKey"), "");
 });
 
 test("an unusable login store reads as no password instead of throwing", async () => {

@@ -1083,6 +1083,26 @@ test("S2 completion and genuine empty pages are distinct from unavailability", a
   assert.ok(result.error.retryAt > Date.now());
 });
 
+test("when OpenAlex has given out all lists of the day, only lists without a key wait for the next", async () => {
+  const f = await fixture(({ url, options }) =>
+    url.pathname === "/works" && !options.headers?.Authorization
+      ? failure(429, "36000")
+      : ok({ id: "https://openalex.org/W1", title: "One paper", results: [] }),
+  );
+  const list = (DOI) => f.lookUpWorks([{ identifiers: { DOI } }]);
+  assert.equal((await list("10.5555/a")).complete, false);
+  assert.equal(
+    (await f.getWorkFull({ DOI: "10.5555/a" }))?.ref.title,
+    "One paper",
+  );
+  assert.equal((await list("10.5555/b")).complete, false);
+  assert.equal(f.calls.length, 2, "the second list is not even asked for");
+  // a key has an allowance of its own, and is mostly entered just then
+  f.context.Zotero.Prefs.get = (name) =>
+    name.endsWith("openAlexApiKey") ? "synthetic-key" : undefined;
+  assert.equal((await list("10.5555/b")).complete, true);
+});
+
 test("Zest's requests and back-offs count as well, and no e-mail is made up", async () => {
   const f = await fixture(() => new Promise(() => {}));
   const record = (host, active, quiet = 0) =>
