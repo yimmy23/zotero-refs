@@ -180,6 +180,12 @@
 - 发现：2.2.0 及更早。试了 9 个已登记的中文 DOI，OpenAlex 一个也不认识。
 - 测试：`scripts/chinese-regression.mjs › a Chinese paper is found by its title if nobody knows its DOI`
 
+### 副标题前一处印冒号、一处印破折号，就查不到
+
+- 原因：比较题名时去掉冒号，却留着破折号。中文题名里两者现在算一样；外文的连字符和 CD4- 这样的负号仍然算数。
+- 发现：2.2.0 及更早，审阅时用真实的检索结果重现。
+- 测试：`scripts/chinese-regression.mjs › a title is the same whether a colon or a dash stands before its subtitle`
+
 ### 引文是图书或学位论文，加入文库的却是同名的期刊论文
 
 - 原因：没有看引文里的 [M]、[D] 等标识。知网的结果注明了类型的，现在要和引文一致才算。

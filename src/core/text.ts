@@ -289,13 +289,22 @@ export function cleanText<T extends string | undefined>(s: T): T {
  * symbols (HER2+/HER2−, α/β, CD4⁺/CD4⁻). NFC preserves superscripts/subscripts;
  * compatibility folding would silently turn these into ordinary characters.
  * Typographic hyphens are equivalent, but a hyphen/minus is never deleted.
+ * Only between Chinese characters, or doubled in a Chinese title, it is a mark
+ * like the colon that others print there.
  */
 export function normalizeTitle(s?: string): string {
-  return cleanText(s || "")
+  const title = cleanText(s || "")
     .normalize("NFC")
     .toLowerCase()
     .replace(/[‐‑‒–—﹘﹣－−]/g, "-")
     .replace(/[^\p{L}\p{M}\p{N}\p{S}-]/gu, "");
+  if (!title.includes("-") || !/\p{Script=Han}/u.test(title)) return title;
+  return title
+    .replace(
+      /(?<=\p{Script=Han})-+(?=\p{Script=Han})|(?<![\p{N}-])--+|--+(?![\p{N}-])/gu,
+      "",
+    )
+    .replace(/--+/g, "-");
 }
 
 /** Only exact normalized titles may promote a search result to metadata. */

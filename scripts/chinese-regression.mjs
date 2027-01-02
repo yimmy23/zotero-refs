@@ -686,6 +686,53 @@ const tests = [
     },
   ],
   [
+    "a title is the same whether a colon or a dash stands before its subtitle",
+    async () => {
+      const [main, sub] = ["教育公平研究", "以某省为例"];
+      const forms = ["：", ":", "——", "–", "-", "—", " —— ", "--"].map(
+        (mark) => main + mark + sub,
+      );
+      const { titlesMatch } = (await open()).printed;
+      for (const title of forms) {
+        const app = await open({
+          cnki: [{ authors: "张三", year: 2015, title: forms[0] }],
+        });
+        assert.equal((await answers(app, cited({ title }))).length, 1, title);
+      }
+      assert.ok(titlesMatch("ChatGPT——AI时代的教育", "ChatGPT：AI时代的教育"));
+      // In these a hyphen or a minus says something.
+      for (const [one, other] of [
+        ["Non-small cell", "Nonsmall cell"],
+        ["A trial -- results", "A trial: results"],
+        ["A trial—results", "A trial: results"],
+        ["CD4-的研究进展", "CD4的研究进展"],
+        ["2003-2013年的教育", "20032013年的教育"],
+        ["HER2-乳腺癌的治疗", "HER2+乳腺癌的治疗"],
+      ])
+        assert.ok(!titlesMatch(one, other), one);
+      assert.ok(titlesMatch("2003——2013年的教育", "2003—2013年的教育"));
+    },
+  ],
+  [
+    "the name under which an answer is kept is the one it had before",
+    async () => {
+      const { keysOf } = (await open()).keys;
+      for (const [title, name] of [
+        ["教育公平研究——以某省为例", "教育公平研究以某省为例"],
+        ["教育公平研究：以某省为例", "教育公平研究以某省为例"],
+        ["2003—2013年的教育公平-研究", "20032013年的教育公平研究"],
+        [
+          "Non-small cell lung cancer -- a trial",
+          "nonsmallcelllungcanceratrial",
+        ],
+      ])
+        assert.deepEqual(
+          plain(keysOf({ title, authors: ["张三"], year: 2015 })),
+          [`title:2015:张三:${name}`],
+        );
+    },
+  ],
+  [
     "a short title without a Chinese author belongs to nobody",
     async () => {
       const ask = async (title, more) => {
